@@ -1,0 +1,523 @@
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/+esm';
+
+const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
+const WEB = 'https://braierpropiedades.com';
+const VERSION = '1.0.0';
+
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+const S = { user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
+  op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false };
+
+const OPS = ['Todas', 'Venta', 'Alquiler', 'Temporal'];
+const ESTADOS = ['nuevo', 'contactado', 'visita', 'cerrado', 'descartado'];
+const ORIGENES = ['WhatsApp', 'ZonaProp', 'Marketplace', 'Instagram', 'Facebook', 'Web', 'La Voz', 'Cartel', 'Recomendación', 'Otro'];
+const TIPOS_P = ['Interesado', 'Propietario', 'Inquilino', 'Colega', 'Otro'];
+const INTERES = ['', 'Alquiler', 'Compra', 'Temporal', 'Vender', 'Poner en alquiler', 'Tasación', 'Otro'];
+const COMODIDADES = ['Balcón', 'Patio', 'Jardín', 'Terraza', 'Pileta', 'Quincho', 'Asador', 'Cochera', 'Baulera', 'Ascensor', 'Seguridad 24 h', 'Amoblado', 'Apto mascotas', 'Apto crédito', 'Gas natural', 'Aire acondicionado'];
+const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
+const stCls = (s) => 'st-' + String(s || '').split(' ')[0];
+const ICON = {
+  back: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  next: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+  search: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  share: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>',
+  pen: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/></svg>',
+  cam: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/></svg>',
+};
+
+/* ---------- utilidades ---------- */
+let toastT;
+function toast(msg, bad = false) {
+  const t = $('#toast'); t.textContent = msg; t.classList.toggle('bad', bad); t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), bad ? 4200 : 2600);
+}
+function errMsg(e) {
+  const m = String(e?.message || e || '');
+  if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Sin conexión. Probá de nuevo.';
+  if (/Acceso denegado|permission|42501|row-level/i.test(m)) return 'Tu usuario no tiene permiso para esto.';
+  if (/inválidos|22023/i.test(m)) return 'Algún dato no es válido. Revisalo.';
+  return 'No se pudo guardar. Probá de nuevo.';
+}
+const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const endToday = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return d; };
+function fmtWhen(iso) {
+  if (!iso) return '';
+  const d = new Date(iso), t0 = today0(), diff = Math.floor((d - t0) / 86400000);
+  const hh = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (diff === 0) return 'Hoy ' + hh;
+  if (diff === 1) return 'Mañana ' + hh;
+  if (diff === -1) return 'Ayer ' + hh;
+  return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) + ' ' + hh;
+}
+function fmtDay(iso) {
+  const d = new Date(iso), t0 = today0(), diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - t0) / 86400000);
+  const s = d.toLocaleDateString('es-AR', { day: 'numeric', month: 'long' });
+  return diff === 0 ? 'Hoy, ' + s : diff === -1 ? 'Ayer, ' + s : cap(s);
+}
+const toLocalInput = (iso) => { if (!iso) return ''; const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+function waNumber(tel) {
+  let d = String(tel || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('54')) { if (!d.startsWith('549')) d = '549' + d.slice(2); return d; }
+  if (d.startsWith('0')) d = d.slice(1);
+  d = d.replace(/^(\d{2,4})15(\d{6,8})$/, '$1$2');
+  return d.length === 10 ? '549' + d : d;
+}
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+/* ---------- datos ---------- */
+async function loadAll() {
+  const [p, d, pe, l, c] = await Promise.all([
+    sb.from('braier_properties').select('id,card_title,title,location,price_label,operation,property_type,commercial_status,commercial_offers,published,catalog_archived,description,contract'),
+    sb.from('crm_offer_details').select('*'),
+    sb.from('crm_people').select('*').eq('activo', true).order('created_at', { ascending: false }),
+    sb.from('crm_person_offers').select('*'),
+    sb.from('crm_changes').select('*').order('fecha_registro', { ascending: false }).limit(400),
+  ]);
+  for (const r of [p, d, pe, l, c]) if (r.error) throw r.error;
+  S.props = new Map(p.data.map((x) => [x.id, x]));
+  S.details = d.data; S.people = pe.data; S.links = l.data; S.changes = c.data;
+  S.offers = S.details.map((det) => {
+    const pr = S.props.get(det.property_id); if (!pr) return null;
+    const o = (pr.commercial_offers || {})[det.operation] || {};
+    return { key: det.property_id + '|' + det.operation, pid: det.property_id, op: det.operation, d: det, p: pr,
+      name: o.card_title || pr.card_title, loc: o.location ?? pr.location ?? '', price: o.price_label || pr.price_label || '',
+      status: o.commercial_status || pr.commercial_status || 'Disponible', desc: o.description ?? pr.description ?? '',
+      contract: o.contract ?? pr.contract ?? '' };
+  }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  S.byKey = new Map(S.offers.map((o) => [o.key, o]));
+  S.ready = true;
+}
+const leadsOf = (o) => S.links.filter((l) => l.property_id === o.pid && l.operation === o.op).map((l) => S.people.find((p) => p.id === l.person_id)).filter(Boolean);
+const offersOf = (person) => S.links.filter((l) => l.person_id === person.id).map((l) => S.byKey.get(l.property_id + '|' + l.operation)).filter(Boolean);
+const offerName = (pid, op) => S.byKey.get(pid + '|' + op)?.name || S.props.get(pid)?.card_title || 'Propiedad';
+const reloadSoon = debounce(async () => { try { await loadAll(); render(); } catch (e) { console.warn(e); } }, 700);
+
+async function saveOffer(o, fields) {
+  const { error } = await sb.rpc('crm_update_offer', { p_property_id: o.pid, p_operation: o.op, p_fields: fields });
+  if (error) throw error;
+}
+async function saveDetail(o, patch) {
+  const { error } = await sb.from('crm_offer_details').update({ ...patch, updated_by: S.user?.email || '' }).eq('property_id', o.pid).eq('operation', o.op);
+  if (error) throw error;
+}
+async function run(task, okMsg = 'Guardado') {
+  try { await task(); toast(okMsg); await loadAll(); render(); return true; }
+  catch (e) { console.warn(e); toast(errMsg(e), true); return false; }
+}
+
+/* ---------- ruteo ---------- */
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1) || 'inicio');
+  const [view, ...rest] = h.split('/');
+  return { view, arg: rest.join('/') };
+}
+window.addEventListener('hashchange', () => { closeSheet(true); render(); window.scrollTo(0, 0); });
+
+function render() {
+  if (!S.ready) return;
+  const { view, arg } = route();
+  document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (view === 'ficha' ? 'propiedades' : view)));
+  $('#shareBar').innerHTML = '';
+  if (view !== 'ficha') $('#tabs').classList.remove('hide'); // en la ficha, el botón Compartir ocupa su lugar
+  if (view === 'propiedades') return vProps();
+  if (view === 'ficha') return vFicha(arg);
+  if (view === 'personas') return vPersonas();
+  if (view === 'cambios') return vCambios();
+  return vInicio();
+}
+function top(title, sub = '', opts = {}) {
+  $('#top').innerHTML = `${opts.back ? `<button class="back" data-act="back">${ICON.back}${esc(opts.back)}</button>` : ''}
+    <div style="flex:1;min-width:0"><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>
+    ${opts.avatar ? `<button class="avatar" data-act="settings" aria-label="Ajustes">${S.user?.email === 'braieruriel@gmail.com' ? 'BP' : esc(initials(S.user?.email?.split('@')[0] || 'U'))}</button>` : ''}
+    ${opts.right || ''}`;
+}
+
+/* ---------- Inicio ---------- */
+function vInicio() {
+  const d = new Date();
+  top('Hola', cap(d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })), { avatar: true });
+  const n = (op) => S.offers.filter((o) => o.op === op).length;
+  const act = S.people.filter((p) => !['cerrado', 'descartado'].includes(p.estado));
+  const nuevos = S.people.filter((p) => p.estado === 'nuevo').length;
+  const hoy = act.filter((p) => p.proxima_fecha && new Date(p.proxima_fecha) <= endToday()).sort((a, b) => new Date(a.proxima_fecha) - new Date(b.proxima_fecha));
+  $('#main').innerHTML = `<div class="view">
+    <label class="search g">${ICON.search}<input id="gq" placeholder="Buscar propiedad o persona" enterkeyhint="search" aria-label="Buscar"></label>
+    <a href="#propiedades" class="stats g">
+      <div><p class="big">${S.offers.length}</p><p class="sm">En cartera</p></div>
+      <div><p class="mid">${n('Alquiler')}</p><p class="sm">Alquiler</p></div>
+      <div><p class="mid">${n('Venta')}</p><p class="sm">Venta</p></div>
+      <div><p class="mid">${n('Temporal')}</p><p class="sm">Temporal</p></div>
+    </a>
+    <div class="grid2">
+      <a href="#personas" class="tile gl" data-act="pf" data-v="nuevo"><p class="sm" style="margin:0">Leads nuevos</p><p class="v">${nuevos}</p></a>
+      <a href="#personas" class="tile gl" data-act="pf" data-v="Todos"><p class="sm" style="margin:0">Seguimientos hoy</p><p class="v">${hoy.length}</p></a>
+    </div>
+    <button class="btn" data-act="newLead">${ICON.plus}Nuevo lead</button>
+    <div class="row"><h2>Para hoy</h2><a href="#personas" class="mu" style="font-size:13px">Ver todo</a></div>
+    <div class="g" style="padding:2px 16px">${hoy.length ? hoy.slice(0, 8).map((p) => {
+      const late = new Date(p.proxima_fecha) < today0();
+      const ofs = offersOf(p);
+      return `<button class="task" data-act="person" data-id="${esc(p.id)}"><span class="time ${late ? 'late' : ''}">${late ? 'Vencido' : esc(new Date(p.proxima_fecha).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }))}</span>
+        <span style="min-width:0;display:block"><span style="display:block;font-size:15px;font-weight:550">${esc(p.proxima_accion || 'Seguimiento')}: ${esc(p.nombre)}</span>
+        <span class="mu" style="display:block;font-size:13px;margin-top:2px">${esc(ofs[0]?.name || p.busca || p.origen)}</span></span></button>`;
+    }).join('') : '<p class="empty">Sin tareas para hoy. Las próximas acciones de cada persona aparecen acá.</p>'}</div>
+  </div>`;
+  $('#gq').addEventListener('keydown', (e) => { if (e.key === 'Enter') globalSearch(e.target.value); });
+}
+function globalSearch(q) {
+  q = q.trim(); if (!q) return;
+  const ql = q.toLowerCase();
+  const hasPerson = S.people.some((p) => (p.nombre + ' ' + p.telefono).toLowerCase().includes(ql));
+  if (hasPerson) { S.pq = q; location.hash = 'personas'; } else { S.q = q; S.op = 'Todas'; location.hash = 'propiedades'; }
+}
+
+/* ---------- Propiedades ---------- */
+function vProps() {
+  top('Propiedades', `${S.offers.length} ofertas en ${new Set(S.details.map((d) => d.bp_physical_id)).size} propiedades`);
+  $('#main').innerHTML = `<div class="view">
+    <label class="search g">${ICON.search}<input id="pq" placeholder="Buscar por nombre o barrio" value="${esc(S.q)}" aria-label="Buscar propiedad"></label>
+    <div class="chips">${OPS.map((o) => `<button class="chip ${S.op === o ? 'on' : ''}" data-act="op" data-v="${o}">${o}</button>`).join('')}</div>
+    <div class="list" id="plist"></div></div>`;
+  const inp = $('#pq');
+  inp.addEventListener('input', debounce(() => { S.q = inp.value; listProps(); }, 150));
+  listProps();
+}
+function listProps() {
+  const q = S.q.trim().toLowerCase();
+  const rows = S.offers.filter((o) => (S.op === 'Todas' || o.op === S.op) && (!q || (o.name + ' ' + o.loc + ' ' + o.d.tipo).toLowerCase().includes(q)));
+  $('#plist').innerHTML = rows.length ? rows.map((o) => {
+    const n = leadsOf(o).length;
+    return `<a class="item card" href="#ficha/${encodeURIComponent(o.key)}">
+      <div class="row" style="align-items:flex-start"><div style="min-width:0"><p class="t">${esc(o.name)}</p><p class="s">${esc(o.op)} · ${esc(o.loc || o.d.tipo)}</p></div>
+      <span class="badge ${stCls(o.status)}">${esc(o.status)}</span></div>
+      <div class="row" style="margin-top:10px"><p style="margin:0;font-size:17px;font-weight:650">${esc(o.price || 'Precio a confirmar')}</p>
+      <p class="mu" style="margin:0;font-size:13px">${n ? n + (n === 1 ? ' interesado' : ' interesados') : (o.p.published ? 'En la web' : 'No publicada')}</p></div></a>`;
+  }).join('') : '<p class="empty">No hay propiedades con ese filtro.</p>';
+}
+
+/* ---------- Ficha editable ---------- */
+const STATUS_OPTS = (op) => op === 'Venta' ? ['Disponible', 'Reservada', 'Vendida', 'A confirmar', 'Suspendida'] : ['Disponible', 'Reservada', 'Alquilada', 'A confirmar', 'Suspendida'];
+const TILES = [['tipo', 'Tipo'], ['dormitorios', 'Dormitorios'], ['banos', 'Baños'], ['sup_cubierta', 'Sup. cubierta (m²)'], ['sup_terreno', 'Terreno (m²)'], ['cochera', 'Cochera'], ['antiguedad', 'Antigüedad']];
+const DETAIL_LABEL = { expensas: 'Expensas', requisitos: 'Requisitos y garantías', gastos_ingreso: 'Gastos de ingreso', deposito: 'Depósito', mascotas: 'Mascotas', contrato: 'Duración del contrato', ajuste: 'Ajuste', drive_url: 'Enlace a la carpeta de Drive', doc_url: 'Enlace al documento comercial', notas: 'Notas internas' };
+function vFicha(key) {
+  const o = S.byKey.get(key);
+  if (!o) { top('Propiedad', '', { back: 'Propiedades' }); $('#main').innerHTML = '<p class="empty">No se encontró esta propiedad.</p>'; return; }
+  const d = o.d, leads = leadsOf(o), rent = o.op !== 'Venta';
+  top('Ficha', o.op + ' · ' + o.status, { back: 'Propiedades' });
+  const tile = (k, l) => `<button class="tilef g" data-act="editD" data-k="${k}" data-l="${esc(l)}"><p class="sm" style="margin:0">${esc(l)}</p><p class="tv ${d[k] ? '' : 'ph'}">${esc(d[k] || 'Completar')}</p></button>`;
+  const txt = (k, l, val, act) => `<div class="row"><p class="lbl">${esc(l)}</p><button class="link" data-act="${act}" data-k="${k}" data-l="${esc(l)}">Editar</button></div>
+    <button class="txt g ${val ? '' : 'ph'}" data-act="${act}" data-k="${k}" data-l="${esc(l)}">${esc(val || 'Tocá para completar')}</button>`;
+  const lastCh = S.changes.find((c) => c.property_id === o.pid && c.operation === o.op);
+  $('#main').innerHTML = `<div class="view">
+    <div class="row">
+      <span class="badge" style="background:rgba(255,255,255,.1)">${esc(o.op)} · ${esc(d.tipo || 'Propiedad')}</span>
+      <button class="gl" style="height:38px;padding:0 12px 0 14px;border-radius:999px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:550" data-act="leadsOf">${leads.length} ${leads.length === 1 ? 'interesado' : 'interesados'}${ICON.next}</button>
+    </div>
+    <div class="hero g">${ICON.cam}<div><p style="margin:0;font-size:14px;font-weight:550">Fotos en Drive</p>
+      ${d.drive_url ? `<a class="link" href="${esc(d.drive_url)}" target="_blank" rel="noopener">Abrir carpeta</a>` : `<button class="link" data-act="editD" data-k="drive_url" data-l="${DETAIL_LABEL.drive_url}">Agregar enlace</button>`}</div></div>
+    <button class="g" style="padding:14px 16px;text-align:left;display:flex;justify-content:space-between;gap:10px" data-act="editName">
+      <span style="min-width:0"><span style="display:block;font-size:19px;font-weight:650;line-height:1.3">${esc(o.name)}</span><span class="mu" style="display:block;font-size:13px;margin-top:3px">${esc(o.loc || 'Agregar ubicación')}</span></span>${ICON.pen}</button>
+    <p class="lbl">Estado</p>
+    <div class="chips" style="flex-wrap:wrap">${STATUS_OPTS(o.op).map((s) => `<button class="chip ${o.status === s ? 'on' : ''}" data-act="status" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+    <p class="lbl">Precio y expensas</p>
+    <div class="pr gl"><button data-act="editPrice"><p class="sm" style="margin:0">${o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler mensual'}</p><p class="pv ${o.price ? '' : 'ph'}">${esc(o.price || 'Completar')}</p></button>
+      <button data-act="editD" data-k="expensas" data-l="Expensas"><p class="sm" style="margin:0">Expensas</p><p class="pv ${d.expensas ? '' : 'ph'}">${esc(d.expensas || 'Completar')}</p></button></div>
+    <p class="lbl">Datos principales</p>
+    <div class="grid2">${TILES.map(([k, l]) => tile(k, l)).join('')}${rent ? tile('mascotas', 'Mascotas') : ''}</div>
+    <p class="lbl">Comodidades</p>
+    <div class="chips" style="flex-wrap:wrap">${COMODIDADES.map((c) => `<button class="chip ${(d.comodidades || []).includes(c) ? 'x-on' : 'x-off'}" data-act="amen" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    ${txt('description', 'Características (se ven en la web)', o.desc, 'editWeb')}
+    ${rent ? txt('requisitos', 'Requisitos y garantías', d.requisitos, 'editDT') : ''}
+    ${rent ? `<div class="grid2">${tile('contrato', 'Contrato')}${tile('ajuste', 'Ajuste')}</div>` : ''}
+    ${rent ? txt('gastos_ingreso', 'Gastos de ingreso', d.gastos_ingreso, 'editDT') : ''}
+    ${rent ? `<div class="grid2">${tile('deposito', 'Depósito')}</div>` : ''}
+    ${txt('contract', 'Condiciones (se ven en la web)', o.contract, 'editWeb')}
+    ${txt('notas', 'Notas internas', d.notas, 'editDT')}
+    <p class="lbl">Publicación y archivos</p>
+    <div class="g" style="padding:2px 16px">
+      <button class="lrow" data-act="pub"><span>Publicada en la web</span><span class="sw ${o.p.published ? 'on' : ''}"></span></button>
+      ${d.drive_url ? `<a class="lrow" href="${esc(d.drive_url)}" target="_blank" rel="noopener"><span>Carpeta de Drive</span><span class="mu">Abrir</span></a>` : `<button class="lrow" data-act="editD" data-k="drive_url" data-l="${DETAIL_LABEL.drive_url}"><span>Carpeta de Drive</span><span class="mu">Agregar</span></button>`}
+      ${d.doc_url ? `<a class="lrow" href="${esc(d.doc_url)}" target="_blank" rel="noopener"><span>Documento comercial</span><span class="mu">Abrir</span></a>` : `<button class="lrow" data-act="editD" data-k="doc_url" data-l="${DETAIL_LABEL.doc_url}"><span>Documento comercial</span><span class="mu">Agregar</span></button>`}
+      <a class="lrow" href="${WEB}/" target="_blank" rel="noopener"><span>Ver la web</span><span class="mu">Abrir</span></a>
+    </div>
+    <p class="mu" style="margin:0;font-size:12px;text-align:center">${lastCh ? 'Último cambio: ' + esc(fmtDay(lastCh.fecha_registro)) + ' · ' + esc(lastCh.concepto) : 'Sin cambios registrados'}</p>
+    <div style="height:70px"></div>
+  </div>`;
+  $('#shareBar').innerHTML = `<div class="sharebar"><button class="btn" data-act="share" style="height:56px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)">${ICON.share}Compartir ficha</button></div>`;
+  $('#tabs').classList.add('hide');
+}
+
+function shareText(o) {
+  const d = o.d, bits = [];
+  if (d.dormitorios) bits.push(d.dormitorios + (d.dormitorios === '1' ? ' dormitorio' : ' dormitorios'));
+  if (d.banos) bits.push(d.banos + (d.banos === '1' ? ' baño' : ' baños'));
+  if (d.sup_cubierta) bits.push(d.sup_cubierta + ' m² cubiertos');
+  if (d.sup_terreno) bits.push(d.sup_terreno + ' m² de terreno');
+  const opTxt = o.op === 'Venta' ? 'en venta' : o.op === 'Temporal' ? 'en alquiler temporario' : 'en alquiler';
+  return `Hola, te paso la ficha de ${o.name}, ${opTxt}${o.price ? ' por ' + o.price : ''}.` +
+    (o.loc ? `\n📍 ${o.loc}` : '') + (bits.length ? `\n${bits.join(' · ')}` : '') + (d.expensas ? `\nExpensas: ${d.expensas}` : '') +
+    `\n\nMás fotos e info: ${WEB}/?propiedad=${encodeURIComponent(o.pid)}\nBraier Propiedades · WhatsApp +54 9 351 719 1888`;
+}
+function openShare(o) {
+  const text = shareText(o);
+  openSheet(`<div class="grab"></div><h3>Compartir ficha</h3>
+    <div style="padding:14px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:14px;line-height:1.5;white-space:pre-line;word-break:break-word">${esc(text)}</div>
+    <div class="grid2"><button class="btn2" id="cpy">Copiar mensaje</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Abrir WhatsApp</a></div>
+    ${navigator.share ? '<button class="btn2" id="nsh">Más opciones</button>' : ''}
+    <p class="mu" style="margin:0;font-size:12px;text-align:center">El cliente se elige dentro de WhatsApp. Nada se envía solo.</p>`);
+  $('#cpy').onclick = async () => { try { await navigator.clipboard.writeText(text); $('#cpy').textContent = 'Copiado'; } catch { toast('No se pudo copiar. Mantené apretado el texto.', true); } };
+  const n = $('#nsh'); if (n) n.onclick = () => navigator.share({ text }).catch(() => {});
+}
+
+/* ---------- Personas ---------- */
+function vPersonas() {
+  const offer = S.personOffer ? S.byKey.get(S.personOffer) : null;
+  top('Personas', offer ? 'Interesados en ' + offer.name : 'Leads, interesados y propietarios', offer ? { back: 'Volver' } : {});
+  $('#main').innerHTML = `<div class="view">
+    <label class="search g">${ICON.search}<input id="peq" placeholder="Buscar por nombre o teléfono" value="${esc(S.pq)}" aria-label="Buscar persona"></label>
+    <div class="chips">${['Todos', ...ESTADOS].map((e) => `<button class="chip ${S.pf === e ? 'on' : ''}" data-act="pfil" data-v="${e}">${e === 'Todos' ? e : cap(e)}</button>`).join('')}</div>
+    <div class="list" id="perlist"></div><div style="height:60px"></div></div>`;
+  const inp = $('#peq');
+  inp.addEventListener('input', debounce(() => { S.pq = inp.value; listPeople(); }, 150));
+  listPeople();
+  $('#shareBar').innerHTML = `<button class="btn" data-act="newLead" aria-label="Nuevo lead" style="position:fixed;right:20px;bottom:calc(98px + var(--safe-b));z-index:25;width:60px;height:60px;border-radius:50%;padding:0;box-shadow:0 10px 30px rgba(0,0,0,.4)">${ICON.plus}</button>`;
+}
+function listPeople() {
+  const q = S.pq.trim().toLowerCase();
+  let rows = S.people;
+  if (S.personOffer) { const o = S.byKey.get(S.personOffer); rows = o ? leadsOf(o) : []; }
+  rows = rows.filter((p) => (S.pf === 'Todos' || p.estado === S.pf) && (!q || (p.nombre + ' ' + p.telefono + ' ' + p.busca).toLowerCase().includes(q)));
+  $('#perlist').innerHTML = rows.length ? rows.map((p) => {
+    const ofs = offersOf(p), late = p.proxima_fecha && new Date(p.proxima_fecha) < today0() && !['cerrado', 'descartado'].includes(p.estado);
+    const what = [p.origen, ofs[0]?.name || p.busca].filter(Boolean).join(' · ');
+    return `<button class="item card" data-act="person" data-id="${esc(p.id)}" style="display:flex;gap:12px">
+      <span style="width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:650;flex-shrink:0">${esc(initials(p.nombre))}</span>
+      <span style="flex:1;min-width:0;display:block"><span class="row"><span class="t" style="font-size:15px;font-weight:650">${esc(p.nombre)}</span><span class="badge e-${esc(p.estado)}">${esc(p.estado)}</span></span>
+      <span class="s" style="display:block">${esc(what)}</span>
+      ${p.proxima_accion || p.proxima_fecha ? `<span style="display:block;margin-top:6px;font-size:13px;font-weight:550;color:${late ? '#FFB4B4' : 'var(--pe2)'}">${esc(p.proxima_accion || 'Seguimiento')}${p.proxima_fecha ? ' · ' + esc(late ? 'vencido ' + fmtWhen(p.proxima_fecha).toLowerCase() : fmtWhen(p.proxima_fecha)) : ''}</span>` : ''}</span></button>`;
+  }).join('') : `<p class="empty">${S.people.length ? 'Nadie con ese filtro.' : 'Todavía no hay personas cargadas. Tocá + para cargar el primer lead.'}</p>`;
+}
+const offerOptions = (sel = '') => `<option value="">Sin propiedad</option>` + S.offers.map((o) => `<option value="${esc(o.key)}" ${o.key === sel ? 'selected' : ''}>${esc(o.name)} · ${esc(o.op)}</option>`).join('');
+function openNewLead(preKey = '') {
+  openSheet(`<div class="grab"></div><h3>Nuevo lead</h3>
+    <form id="nl" style="display:flex;flex-direction:column;gap:12px" novalidate>
+      <label class="fl">Nombre<input class="f" name="nombre" autocomplete="off" placeholder="Juan Pérez" required></label>
+      <label class="fl">Teléfono<input class="f" name="telefono" inputmode="tel" placeholder="351 555 1234"></label>
+      <label class="fl">Origen<select class="f" name="origen">${ORIGENES.map((o) => `<option>${o}</option>`).join('')}</select></label>
+      <label class="fl">Qué busca<input class="f" name="busca" placeholder="Alquiler 2 dorm. en Nueva Córdoba"></label>
+      <label class="fl">Propiedad de interés<select class="f" name="offer">${offerOptions(preKey)}</select></label>
+      <p class="err hide" id="nlErr"></p>
+      <button class="btn" type="submit">Guardar lead</button></form>`);
+  const f = $('#nl');
+  f.nombre.focus();
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const nombre = f.nombre.value.trim();
+    if (!nombre) { $('#nlErr').textContent = 'Escribí el nombre.'; $('#nlErr').classList.remove('hide'); return; }
+    f.querySelector('button[type=submit]').disabled = true;
+    const ok = await run(async () => {
+      const { data, error } = await sb.from('crm_people').insert({ nombre, telefono: f.telefono.value.trim(), origen: f.origen.value, busca: f.busca.value.trim(), created_by: S.user?.email || '' }).select('id').single();
+      if (error) throw error;
+      if (f.offer.value) { const [pid, op] = f.offer.value.split('|'); const r = await sb.from('crm_person_offers').insert({ person_id: data.id, property_id: pid, operation: op }); if (r.error) throw r.error; }
+    }, 'Lead guardado');
+    if (ok) closeSheet(); else f.querySelector('button[type=submit]').disabled = false;
+  };
+}
+function openPerson(id) {
+  const p = S.people.find((x) => x.id === id); if (!p) return;
+  const ofs = offersOf(p), wa = waNumber(p.telefono);
+  openSheet(`<div class="grab"></div>
+    <div class="row"><h3 style="min-width:0">${esc(p.nombre)}</h3><span class="badge e-${esc(p.estado)}">${esc(p.estado)}</span></div>
+    <p class="mu" style="margin:-6px 0 0;font-size:13px">${esc([p.tipo, p.origen, p.telefono].filter(Boolean).join(' · '))}</p>
+    ${p.telefono ? `<div class="grid2"><a class="btn2" href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">Llamar</a><a class="btn" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a></div>` : ''}
+    <p class="lbl">Estado</p>
+    <div class="chips" style="flex-wrap:wrap">${ESTADOS.map((e) => `<button class="chip ${p.estado === e ? 'on' : ''}" data-pest="${e}">${cap(e)}</button>`).join('')}</div>
+    <form id="pf" style="display:flex;flex-direction:column;gap:12px" novalidate>
+      <div class="grid2"><label class="fl">Próxima acción<input class="f" name="proxima_accion" value="${esc(p.proxima_accion)}" placeholder="Llamar"></label>
+      <label class="fl">Cuándo<input class="f" type="datetime-local" name="proxima_fecha" value="${esc(toLocalInput(p.proxima_fecha))}"></label></div>
+      <div class="grid2"><label class="fl">Tipo<select class="f" name="tipo">${TIPOS_P.map((t) => `<option ${p.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="fl">Interés<select class="f" name="interes">${INTERES.map((t) => `<option value="${t}" ${p.interes === t ? 'selected' : ''}>${t || 'Sin definir'}</option>`).join('')}</select></label></div>
+      <div class="grid2"><label class="fl">Presupuesto<input class="f" name="presupuesto" value="${esc(p.presupuesto)}" placeholder="USD 100.000"></label>
+      <label class="fl">Origen<select class="f" name="origen">${ORIGENES.map((o) => `<option ${p.origen === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label></div>
+      <label class="fl">Nombre<input class="f" name="nombre" value="${esc(p.nombre)}"></label>
+      <label class="fl">Teléfono<input class="f" name="telefono" inputmode="tel" value="${esc(p.telefono)}"></label>
+      <label class="fl">Qué busca<input class="f" name="busca" value="${esc(p.busca)}"></label>
+      <label class="fl">Notas<textarea class="f" name="notas" style="min-height:96px">${esc(p.notas)}</textarea></label>
+      <button class="btn" type="submit">Guardar cambios</button></form>
+    <p class="lbl">Propiedades de interés</p>
+    <div class="g" style="padding:2px 16px">${ofs.length ? ofs.map((o) => `<div class="lrow"><a href="#ficha/${encodeURIComponent(o.key)}" style="min-width:0">${esc(o.name)} <span class="mu">· ${esc(o.op)}</span></a><button class="link" data-unlink="${esc(o.key)}">Quitar</button></div>`).join('') : '<p class="empty" style="padding:14px 0">Sin propiedades vinculadas.</p>'}</div>
+    <div class="row" style="gap:8px"><select class="f" id="addOf" style="flex:1">${offerOptions()}</select><button class="btn2" id="addOfBtn" style="width:auto;padding:0 16px">Vincular</button></div>
+    <button class="btn2" id="deact" style="color:#FFC9C9">Archivar persona</button>`);
+  document.querySelectorAll('[data-pest]').forEach((b) => b.onclick = async () => {
+    if (await run(async () => { const { error } = await sb.from('crm_people').update({ estado: b.dataset.pest }).eq('id', p.id); if (error) throw error; }, 'Estado actualizado')) openPerson(p.id);
+  });
+  const f = $('#pf');
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!f.nombre.value.trim()) { toast('El nombre no puede quedar vacío.', true); return; }
+    const patch = { nombre: f.nombre.value.trim(), telefono: f.telefono.value.trim(), busca: f.busca.value.trim(), notas: f.notas.value, tipo: f.tipo.value,
+      interes: f.interes.value, presupuesto: f.presupuesto.value.trim(), origen: f.origen.value, proxima_accion: f.proxima_accion.value.trim(),
+      proxima_fecha: f.proxima_fecha.value ? new Date(f.proxima_fecha.value).toISOString() : null };
+    if (await run(async () => { const { error } = await sb.from('crm_people').update(patch).eq('id', p.id); if (error) throw error; })) closeSheet();
+  };
+  document.querySelectorAll('[data-unlink]').forEach((b) => b.onclick = async () => {
+    const [pid, op] = b.dataset.unlink.split('|');
+    if (await run(async () => { const { error } = await sb.from('crm_person_offers').delete().match({ person_id: p.id, property_id: pid, operation: op }); if (error) throw error; }, 'Propiedad quitada')) openPerson(p.id);
+  });
+  $('#addOfBtn').onclick = async () => {
+    const v = $('#addOf').value; if (!v) return;
+    const [pid, op] = v.split('|');
+    if (await run(async () => { const { error } = await sb.from('crm_person_offers').upsert({ person_id: p.id, property_id: pid, operation: op }); if (error) throw error; }, 'Propiedad vinculada')) openPerson(p.id);
+  };
+  const de = $('#deact'); let armed = false;
+  de.onclick = async () => {
+    if (!armed) { armed = true; de.textContent = 'Tocá de nuevo para archivar'; return; }
+    if (await run(async () => { const { error } = await sb.from('crm_people').update({ activo: false }).eq('id', p.id); if (error) throw error; }, 'Persona archivada')) closeSheet();
+  };
+}
+
+/* ---------- Cambios ---------- */
+function vCambios() {
+  top('Cambios', 'Qué cambió en cada propiedad y cuándo');
+  const groups = new Map();
+  for (const c of S.changes) { const k = new Date(c.fecha_registro).toDateString(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
+  $('#main').innerHTML = `<div class="view">${groups.size ? [...groups.values()].map((list) => `<p class="lbl">${esc(fmtDay(list[0].fecha_registro))}</p>
+    <div class="list">${list.map((c) => `<a class="item card" ${c.property_id ? `href="#ficha/${encodeURIComponent(c.property_id + '|' + c.operation)}"` : ''}>
+      <div class="row" style="align-items:flex-start"><p class="t">${esc(c.property_id ? offerName(c.property_id, c.operation) : 'General')}</p><span class="badge" style="font-size:11px">${esc(c.categoria)}</span></div>
+      <p class="s">${esc(c.concepto)}${c.created_by && !['importado', 'carga inicial'].includes(c.created_by) ? ' · ' + esc(c.created_by.split('@')[0]) : ''}</p>
+      ${c.valor_nuevo ? `<p style="margin:8px 0 0;font-size:14px;line-height:1.45;word-break:break-word">${c.valor_anterior ? `<span style="color:rgba(237,244,246,.6);text-decoration:line-through">${esc(c.valor_anterior.slice(0, 140))}</span>  →  ` : ''}<span style="font-weight:650;color:var(--pe2)">${esc(c.valor_nuevo.slice(0, 220))}</span></p>` : ''}
+    </a>`).join('')}</div>`).join('') : '<p class="empty">Sin cambios registrados.</p>'}<div style="height:40px"></div></div>`;
+}
+
+/* ---------- hojas emergentes ---------- */
+function openSheet(html) {
+  const ov = $('#ov'), sh = $('#sheet');
+  sh.innerHTML = html; ov.classList.remove('hide'); sh.classList.remove('hide'); sh.scrollTop = 0;
+  requestAnimationFrame(() => { ov.classList.add('show'); sh.classList.add('show'); });
+}
+function closeSheet(instant = false) {
+  const ov = $('#ov'), sh = $('#sheet');
+  ov.classList.remove('show'); sh.classList.remove('show');
+  const done = () => { ov.classList.add('hide'); sh.classList.add('hide'); sh.innerHTML = ''; };
+  if (instant) done(); else setTimeout(done, 300);
+}
+$('#ov').addEventListener('click', () => closeSheet());
+function openEdit({ title, value = '', multi = false, hint = '', placeholder = '', onSave }) {
+  openSheet(`<div class="grab"></div><h3>${esc(title)}</h3>
+    <form id="ef" style="display:flex;flex-direction:column;gap:12px" novalidate>
+      ${multi ? `<textarea class="f" name="v" rows="8" aria-label="${esc(title)}" placeholder="${esc(placeholder)}">${esc(value)}</textarea>` : `<input class="f" name="v" value="${esc(value)}" aria-label="${esc(title)}" placeholder="${esc(placeholder)}">`}
+      ${hint ? `<p class="mu" style="margin:-4px 0 0;font-size:12px">${esc(hint)}</p>` : ''}
+      <div class="grid2"><button type="button" class="btn2" id="efc">Cancelar</button><button class="btn" type="submit">Guardar</button></div></form>`);
+  const f = $('#ef'); const inp = f.v;
+  setTimeout(() => { inp.focus(); if (!multi) inp.select(); }, 320);
+  $('#efc').onclick = () => closeSheet();
+  f.onsubmit = async (e) => { e.preventDefault(); const v = inp.value.trim(); if (v === String(value).trim()) { closeSheet(); return; } f.querySelector('button[type=submit]').disabled = true; if (await onSave(v)) closeSheet(); else f.querySelector('button[type=submit]').disabled = false; };
+}
+function openNameEdit(o) {
+  openSheet(`<div class="grab"></div><h3>Nombre y ubicación</h3><form id="nf" style="display:flex;flex-direction:column;gap:12px" novalidate>
+    <label class="fl">Nombre<input class="f" name="n" value="${esc(o.name)}"></label><label class="fl">Ubicación<input class="f" name="l" value="${esc(o.loc)}"></label>
+    <p class="mu" style="margin:-4px 0 0;font-size:12px">El nombre y la ubicación se publican en la web.</p>
+    <div class="grid2"><button type="button" class="btn2" id="nfc">Cancelar</button><button class="btn" type="submit">Guardar</button></div></form>`);
+  const f = $('#nf');
+  $('#nfc').onclick = () => closeSheet();
+  f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const n = f.n.value.trim(), l = f.l.value.trim();
+    if (!n) { toast('El nombre no puede quedar vacío.', true); return; }
+    const fields = {}; if (n !== o.name) fields.card_title = n; if (l !== o.loc) fields.location = l;
+    if (!Object.keys(fields).length) { closeSheet(); return; }
+    if (await run(() => saveOffer(o, fields), 'Guardado. Se ve en la web.')) closeSheet();
+  };
+}
+function openSettings() {
+  const lite = document.documentElement.classList.contains('lite');
+  openSheet(`<div class="grab"></div><h3>Ajustes</h3>
+    <p class="mu" style="margin:-6px 0 0;font-size:13px">${esc(S.user?.email || '')}</p>
+    <div class="g" style="padding:2px 16px"><button class="lrow" id="lite"><span>Modo liviano<span class="mu" style="display:block;font-size:12px">Menos efecto vidrio, más fluidez</span></span><span class="sw ${lite ? 'on' : ''}"></span></button>
+    <a class="lrow" href="${WEB}/admin/" target="_blank" rel="noopener"><span>Panel de la web</span><span class="mu">Abrir</span></a></div>
+    <button class="btn2" id="out">Cerrar sesión</button>
+    <p class="mu" style="margin:0;font-size:12px;text-align:center">CRM Braier · versión ${VERSION}</p>`);
+  $('#lite').onclick = () => { const on = !document.documentElement.classList.contains('lite'); document.documentElement.classList.toggle('lite', on); store.set('crm-lite', on ? '1' : '0'); $('#lite .sw').classList.toggle('on', on); };
+  $('#out').onclick = async () => { await sb.auth.signOut(); location.hash = ''; location.reload(); };
+}
+
+/* ---------- acciones ---------- */
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, { view, arg } = route(), o = view === 'ficha' ? S.byKey.get(arg) : null;
+  switch (act) {
+    case 'back': if (view === 'personas') { S.personOffer = null; render(); } else history.length > 1 ? history.back() : (location.hash = 'propiedades'); break;
+    case 'settings': openSettings(); break;
+    case 'op': S.op = b.dataset.v; vProps(); break;
+    case 'pf': S.pf = b.dataset.v; S.personOffer = null; break;
+    case 'pfil': S.pf = b.dataset.v; vPersonas(); break;
+    case 'newLead': openNewLead(view === 'ficha' ? arg : (S.personOffer || '')); break;
+    case 'person': openPerson(b.dataset.id); break;
+    case 'leadsOf': S.personOffer = arg; S.pf = 'Todos'; S.pq = ''; location.hash = 'personas'; break;
+    case 'share': if (o) openShare(o); break;
+    case 'status': if (o && b.dataset.v !== o.status) run(() => saveOffer(o, { commercial_status: b.dataset.v }), 'Estado guardado. Se ve en la web.'); break;
+    case 'editPrice': if (o) openEdit({ title: o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler mensual', value: o.price, placeholder: 'USD 110.000 o $500.000', hint: 'Escribilo como querés que aparezca en la web. Ej: USD 110.000, $500.000 o Consultar precio.', onSave: (v) => run(() => saveOffer(o, { price_label: v || 'Consultar precio' }), 'Precio guardado. Se ve en la web.') }); break;
+    case 'editName': if (o) openNameEdit(o); break;
+    case 'editD': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l || DETAIL_LABEL[k] || k, value: o.d[k] || '', placeholder: k.endsWith('_url') ? 'https://…' : '', onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;
+    case 'editDT': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l || DETAIL_LABEL[k], value: o.d[k] || '', multi: true, onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;
+    case 'editWeb': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l, value: k === 'description' ? o.desc : o.contract, multi: true, hint: 'Este texto se publica en la web.', onSave: (v) => run(() => saveOffer(o, { [k]: v }), 'Guardado. Se ve en la web.') }); } break;
+    case 'amen': if (o) { const set = new Set(o.d.comodidades || []); set.has(b.dataset.v) ? set.delete(b.dataset.v) : set.add(b.dataset.v); b.classList.toggle('x-on'); b.classList.toggle('x-off'); run(() => saveDetail(o, { comodidades: [...set] })); } break;
+    case 'pub': if (o) {
+      const both = o.p.operation === 'Venta Alquiler';
+      run(async () => {
+        const next = !o.p.published;
+        const { error } = await sb.from('braier_properties').update({ published: next }).eq('id', o.pid); if (error) throw error;
+        await sb.from('crm_changes').insert({ property_id: o.pid, operation: o.op, bp_offer_id: o.d.bp_offer_id, categoria: 'Estado comercial', concepto: next ? 'Publicada en la web' : 'Oculta de la web', valor_anterior: next ? 'Oculta' : 'Publicada', valor_nuevo: next ? 'Publicada' : 'Oculta', created_by: S.user?.email || '' });
+      }, (o.p.published ? 'Oculta de la web' : 'Publicada en la web') + (both ? ' (venta y alquiler)' : ''));
+    } break;
+  }
+});
+
+/* ---------- inicio de sesión ---------- */
+async function start(session) {
+  S.user = session?.user || null;
+  if (!S.user) { $('#appView').classList.add('hide'); $('#loginView').classList.remove('hide'); return; }
+  $('#loginView').classList.add('hide'); $('#appView').classList.remove('hide');
+  const { data: isAdmin, error } = await sb.rpc('is_braier_admin');
+  if (error || !isAdmin) {
+    top('Sin acceso', S.user.email);
+    $('#main').innerHTML = `<div class="g" style="padding:20px"><p style="margin:0 0 14px">Esta cuenta no tiene permiso para usar el CRM.</p><button class="btn2" id="so">Cerrar sesión</button></div>`;
+    $('#so').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+    return;
+  }
+  try { await loadAll(); } catch (e) { console.warn(e); $('#main').innerHTML = '<p class="empty">No se pudieron cargar los datos. Revisá la conexión y recargá.</p>'; return; }
+  render();
+  sb.channel('crm-live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_people' }, reloadSoon)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_person_offers' }, reloadSoon)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_offer_details' }, reloadSoon)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'crm_changes' }, reloadSoon)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'braier_properties' }, reloadSoon)
+    .subscribe();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reloadSoon(); });
+}
+$('#loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, err = $('#loginError'), btn = $('#loginBtn');
+  const email = f.email.value.trim(), password = f.password.value;
+  if (!email || !password) { err.textContent = 'Completá email y contraseña.'; err.classList.remove('hide'); return; }
+  btn.disabled = true; btn.textContent = 'Entrando…'; err.classList.add('hide');
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  btn.disabled = false; btn.textContent = 'Entrar';
+  if (error) { err.textContent = /Invalid login/i.test(error.message) ? 'Email o contraseña incorrectos.' : 'No se pudo entrar. Revisá la conexión.'; err.classList.remove('hide'); return; }
+  start(data.session);
+});
+
+if (store.get('crm-lite') === '1' || (navigator.deviceMemory && navigator.deviceMemory <= 2 && store.get('crm-lite') !== '0')) document.documentElement.classList.add('lite');
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {}));
+sb.auth.getSession().then(({ data }) => start(data.session));

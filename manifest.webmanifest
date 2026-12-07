@@ -1,0 +1,17 @@
+{
+  "name": "CRM Braier Propiedades",
+  "short_name": "CRM Braier",
+  "description": "Gestión de propiedades y leads de Braier Propiedades",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0C1113",
+  "theme_color": "#0C1113",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" },
+    { "src": "https://braierpropiedades.com/media/ui/logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
