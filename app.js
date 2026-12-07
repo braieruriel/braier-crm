@@ -3,7 +3,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -19,7 +19,7 @@ const ESTADOS = ['nuevo', 'contactado', 'visita', 'cerrado', 'descartado'];
 const ORIGENES = ['WhatsApp', 'ZonaProp', 'Marketplace', 'Instagram', 'Facebook', 'Web', 'La Voz', 'Cartel', 'Recomendación', 'Otro'];
 const TIPOS_P = ['Interesado', 'Propietario', 'Inquilino', 'Colega', 'Otro'];
 const INTERES = ['', 'Alquiler', 'Compra', 'Temporal', 'Vender', 'Poner en alquiler', 'Tasación', 'Otro'];
-const COMODIDADES = ['Balcón', 'Patio', 'Jardín', 'Terraza', 'Pileta', 'Quincho', 'Asador', 'Cochera', 'Baulera', 'Ascensor', 'Seguridad 24 h', 'Amoblado', 'Apto mascotas', 'Apto crédito', 'Gas natural', 'Aire acondicionado'];
+const COMODIDADES = ['Balcón', 'Patio', 'Jardín', 'Terraza', 'Pileta', 'Quincho', 'Asador', 'Cochera', 'Baulera', 'Ascensor', 'Seguridad 24 h', 'Amoblado', 'Apto crédito', 'Gas natural', 'Aire acondicionado'];
 const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
 const stCls = (s) => 'st-' + String(s || '').split(' ')[0];
 const ICON = {
@@ -128,7 +128,7 @@ function render() {
   const { view, arg } = route();
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (view === 'ficha' ? 'propiedades' : view)));
   $('#shareBar').innerHTML = '';
-  if (view !== 'ficha') $('#tabs').classList.remove('hide'); // en la ficha, el botón Compartir ocupa su lugar
+  $('#tabs').classList.remove('hide');
   if (view === 'propiedades') return vProps();
   if (view === 'ficha') return vFicha(arg);
   if (view === 'personas') return vPersonas();
@@ -208,13 +208,29 @@ function listProps() {
 /* ---------- Ficha editable ---------- */
 const STATUS_OPTS = (op) => op === 'Venta' ? ['Disponible', 'Reservada', 'Vendida', 'A confirmar', 'Suspendida'] : ['Disponible', 'Reservada', 'Alquilada', 'A confirmar', 'Suspendida'];
 const TILES = [['tipo', 'Tipo'], ['dormitorios', 'Dormitorios'], ['banos', 'Baños'], ['sup_cubierta', 'Sup. cubierta (m²)'], ['sup_terreno', 'Terreno (m²)'], ['cochera', 'Cochera'], ['antiguedad', 'Antigüedad']];
+const TIPOS = ['Departamento', 'Dúplex', 'PH', 'Casa', 'Loft', 'Local comercial', 'Oficina', 'Galpón', 'Predio comercial', 'Predio industrial', 'Terreno'];
+const OPTS = {
+  tipo: { t: 'Tipo de propiedad', cols: 2, o: TIPOS.map((v) => [v, v]) },
+  dormitorios: { t: 'Dormitorios', cols: 3, o: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6+', '6 o más'], ['Monoambiente', 'Monoambiente', true]] },
+  banos: { t: 'Baños', cols: 3, o: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5+', '5 o más']] },
+};
+const MASC = ['Acepta', 'Acepta mascota chica', 'Consultar', 'No acepta'];
+const PICKED = new Set(['tipo', 'dormitorios', 'banos', 'cochera', 'antiguedad']);
+const SHOW = {
+  antiguedad: (v) => /^\d+$/.test(v) ? v + (v === '1' ? ' año' : ' años') : v,
+  dormitorios: (v) => v === '6+' ? '6 o más' : v,
+  banos: (v) => v === '5+' ? '5 o más' : v,
+  sup_cubierta: (v) => /^[\d.,]+$/.test(v) ? v + ' m²' : v,
+  sup_terreno: (v) => /^[\d.,]+$/.test(v) ? v + ' m²' : v,
+};
+const fmtTile = (k, v) => v ? (SHOW[k] ? SHOW[k](v) : v) : '';
 const DETAIL_LABEL = { expensas: 'Expensas', requisitos: 'Requisitos y garantías', gastos_ingreso: 'Gastos de ingreso', deposito: 'Depósito', mascotas: 'Mascotas', contrato: 'Duración del contrato', ajuste: 'Ajuste', drive_url: 'Enlace a la carpeta de Drive', doc_url: 'Enlace al documento comercial', notas: 'Notas internas' };
 function vFicha(key) {
   const o = S.byKey.get(key);
   if (!o) { top('Propiedad', '', { back: 'Propiedades' }); $('#main').innerHTML = '<p class="empty">No se encontró esta propiedad.</p>'; return; }
   const d = o.d, leads = leadsOf(o), rent = o.op !== 'Venta';
   top('Ficha', o.op + ' · ' + o.status, { back: 'Propiedades' });
-  const tile = (k, l) => `<button class="tilef g" data-act="editD" data-k="${k}" data-l="${esc(l)}"><p class="sm" style="margin:0">${esc(l)}</p><p class="tv ${d[k] ? '' : 'ph'}">${esc(d[k] || 'Completar')}</p></button>`;
+  const tile = (k, l) => `<button class="tilef g" data-act="${PICKED.has(k) ? 'pick' : 'editD'}" data-k="${k}" data-l="${esc(l)}"><p class="sm" style="margin:0">${esc(l)}</p><p class="tv ${d[k] ? '' : 'ph'}">${esc(fmtTile(k, d[k]) || (PICKED.has(k) ? 'Elegir' : 'Completar'))}</p></button>`;
   const txt = (k, l, val, act) => `<div class="row"><p class="lbl">${esc(l)}</p><button class="link" data-act="${act}" data-k="${k}" data-l="${esc(l)}">Editar</button></div>
     <button class="txt g ${val ? '' : 'ph'}" data-act="${act}" data-k="${k}" data-l="${esc(l)}">${esc(val || 'Tocá para completar')}</button>`;
   const lastCh = S.changes.find((c) => c.property_id === o.pid && c.operation === o.op);
@@ -233,9 +249,10 @@ function vFicha(key) {
     <div class="pr gl"><button data-act="editPrice"><p class="sm" style="margin:0">${o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler mensual'}</p><p class="pv ${o.price ? '' : 'ph'}">${esc(o.price || 'Completar')}</p></button>
       <button data-act="editD" data-k="expensas" data-l="Expensas"><p class="sm" style="margin:0">Expensas</p><p class="pv ${d.expensas ? '' : 'ph'}">${esc(d.expensas || 'Completar')}</p></button></div>
     <p class="lbl">Datos principales</p>
-    <div class="grid2">${TILES.map(([k, l]) => tile(k, l)).join('')}${rent ? tile('mascotas', 'Mascotas') : ''}</div>
+    <div class="grid2">${TILES.map(([k, l]) => tile(k, l)).join('')}</div>
     <p class="lbl">Comodidades</p>
     <div class="chips" style="flex-wrap:wrap">${COMODIDADES.map((c) => `<button class="chip ${(d.comodidades || []).includes(c) ? 'x-on' : 'x-off'}" data-act="amen" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    ${rent ? `<p class="lbl">Mascotas</p><div class="chips" style="flex-wrap:wrap">${[...MASC, ...(d.mascotas && !MASC.includes(d.mascotas) ? [d.mascotas] : [])].map((m) => `<button class="chip ${d.mascotas === m ? 'on' : ''}" data-act="masc" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>` : ''}
     ${txt('description', 'Características (se ven en la web)', o.desc, 'editWeb')}
     ${rent ? txt('requisitos', 'Requisitos y garantías', d.requisitos, 'editDT') : ''}
     ${rent ? `<div class="grid2">${tile('contrato', 'Contrato')}${tile('ajuste', 'Ajuste')}</div>` : ''}
@@ -251,16 +268,16 @@ function vFicha(key) {
       <a class="lrow" href="${WEB}/" target="_blank" rel="noopener"><span>Ver la web</span><span class="mu">Abrir</span></a>
     </div>
     <p class="mu" style="margin:0;font-size:12px;text-align:center">${lastCh ? 'Último cambio: ' + esc(fmtDay(lastCh.fecha_registro)) + ' · ' + esc(lastCh.concepto) : 'Sin cambios registrados'}</p>
-    <div style="height:70px"></div>
+    <div style="height:84px"></div>
   </div>`;
-  $('#shareBar').innerHTML = `<div class="sharebar"><button class="btn" data-act="share" style="height:56px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)">${ICON.share}Compartir ficha</button></div>`;
-  $('#tabs').classList.add('hide');
+  $('#shareBar').innerHTML = `<div class="sharebar"><button class="btn" data-act="share" style="height:52px;border-radius:18px;box-shadow:0 10px 30px rgba(2,14,18,.40)">${ICON.share}Compartir ficha</button></div>`;
 }
 
 function shareText(o) {
   const d = o.d, bits = [];
-  if (d.dormitorios) bits.push(d.dormitorios + (d.dormitorios === '1' ? ' dormitorio' : ' dormitorios'));
-  if (d.banos) bits.push(d.banos + (d.banos === '1' ? ' baño' : ' baños'));
+  if (d.dormitorios) bits.push(/^monoamb/i.test(d.dormitorios) ? 'Monoambiente' : (d.dormitorios === '6+' ? '6 o más' : d.dormitorios) + (d.dormitorios === '1' ? ' dormitorio' : ' dormitorios'));
+  if (d.banos) bits.push((d.banos === '5+' ? '5 o más' : d.banos) + (d.banos === '1' ? ' baño' : ' baños'));
+  if (d.cochera && !/^sin cochera$/i.test(d.cochera)) bits.push('Cochera: ' + d.cochera);
   if (d.sup_cubierta) bits.push(d.sup_cubierta + ' m² cubiertos');
   if (d.sup_terreno) bits.push(d.sup_terreno + ' m² de terreno');
   const opTxt = o.op === 'Venta' ? 'en venta' : o.op === 'Temporal' ? 'en alquiler temporario' : 'en alquiler';
@@ -412,10 +429,10 @@ function closeSheet(instant = false) {
   if (instant) done(); else setTimeout(done, 300);
 }
 $('#ov').addEventListener('click', () => closeSheet());
-function openEdit({ title, value = '', multi = false, hint = '', placeholder = '', onSave }) {
+function openEdit({ title, value = '', multi = false, hint = '', placeholder = '', mode = '', onSave }) {
   openSheet(`<div class="grab"></div><h3>${esc(title)}</h3>
     <form id="ef" style="display:flex;flex-direction:column;gap:12px" novalidate>
-      ${multi ? `<textarea class="f" name="v" rows="8" aria-label="${esc(title)}" placeholder="${esc(placeholder)}">${esc(value)}</textarea>` : `<input class="f" name="v" value="${esc(value)}" aria-label="${esc(title)}" placeholder="${esc(placeholder)}">`}
+      ${multi ? `<textarea class="f" name="v" rows="8" aria-label="${esc(title)}" placeholder="${esc(placeholder)}">${esc(value)}</textarea>` : `<input class="f" name="v" value="${esc(value)}" aria-label="${esc(title)}" placeholder="${esc(placeholder)}"${mode ? ` inputmode="${mode}"` : ''}>`}
       ${hint ? `<p class="mu" style="margin:-4px 0 0;font-size:12px">${esc(hint)}</p>` : ''}
       <div class="grid2"><button type="button" class="btn2" id="efc">Cancelar</button><button class="btn" type="submit">Guardar</button></div></form>`);
   const f = $('#ef'); const inp = f.v;
@@ -423,6 +440,57 @@ function openEdit({ title, value = '', multi = false, hint = '', placeholder = '
   $('#efc').onclick = () => closeSheet();
   f.onsubmit = async (e) => { e.preventDefault(); const v = inp.value.trim(); if (v === String(value).trim()) { closeSheet(); return; } f.querySelector('button[type=submit]').disabled = true; if (await onSave(v)) closeSheet(); else f.querySelector('button[type=submit]').disabled = false; };
 }
+/* ---------- selectores ---------- */
+function openPick(o, k) {
+  if (k === 'cochera') return openCochera(o);
+  if (k === 'antiguedad') return openAntig(o);
+  const c = OPTS[k], cur = o.d[k] || '';
+  const list = c.o.slice(); if (cur && !list.some(([v]) => v === cur)) list.unshift([cur, cur, true]);
+  openSheet(`<div class="grab"></div><h3>${esc(c.t)}</h3>
+    <div class="opts c${c.cols}">${list.map(([v, l, w]) => `<button class="opt ${v === cur ? 'on' : ''} ${w ? 'wide' : ''}" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>
+    <div class="grid2" style="${k === 'tipo' || cur ? '' : 'display:none'}">${cur ? '<button class="btn2" id="pkc">Dejar sin dato</button>' : ''}${k === 'tipo' ? '<button class="btn2" id="pko">Otro…</button>' : ''}</div>`);
+  const save = async (v) => { if (v === cur) { closeSheet(); return; } if (await run(() => saveDetail(o, { [k]: v }))) closeSheet(); };
+  $('#sheet').querySelectorAll('.opt').forEach((b) => { b.onclick = () => { b.classList.add('on'); save(b.dataset.v); }; });
+  const c1 = $('#pkc'); if (c1) c1.onclick = () => save('');
+  const c2 = $('#pko'); if (c2) c2.onclick = () => { closeSheet(); setTimeout(() => openEdit({ title: c.t, value: cur, onSave: (v) => run(() => saveDetail(o, { [k]: v })) }), 360); };
+}
+const COCH_T = ['Sin cochera', 'Cubierta', 'Semicubierta', 'Descubierta'];
+function parseCochera(v) {
+  const s = String(v || '').trim(); if (!s) return { t: '', n: '' };
+  if (/^sin cochera$/i.test(s)) return { t: 'Sin cochera', n: '' };
+  const m = s.match(/^(\d\+?)\s+(cubierta|semicubierta|descubierta)s?$/i);
+  return m ? { t: cap(m[2].toLowerCase()), n: m[1] } : { t: '', n: '', raw: s };
+}
+const fmtCochera = (t, n) => t === 'Sin cochera' ? 'Sin cochera' : `${n} ${t.toLowerCase()}${n === '1' ? '' : 's'}`;
+function openCochera(o) {
+  const cur = parseCochera(o.d.cochera); let t = cur.t, n = cur.n || '1';
+  openSheet(`<div class="grab"></div><h3>Cochera</h3>
+    ${cur.raw ? `<p class="mu" style="margin:0;font-size:13px">Actual: ${esc(cur.raw)}</p>` : ''}
+    <p class="lbl" style="margin:0">Tipo</p>
+    <div class="opts c2" id="ct">${COCH_T.map((x) => `<button class="opt ${x === t ? 'on' : ''}" data-v="${x}">${x}</button>`).join('')}</div>
+    <div id="cq" style="display:${t && t !== 'Sin cochera' ? 'flex' : 'none'};flex-direction:column;gap:10px"><p class="lbl" style="margin:0">Cantidad</p>
+      <div class="opts c4">${['1', '2', '3', '4+'].map((x) => `<button class="opt ${x === n ? 'on' : ''}" data-v="${x}">${x}</button>`).join('')}</div></div>
+    <div class="grid2"><button class="btn2" id="cc">Cancelar</button><button class="btn" id="cs">Guardar</button></div>`);
+  const sheet = $('#sheet');
+  sheet.querySelectorAll('#ct .opt').forEach((b) => { b.onclick = () => { t = b.dataset.v; sheet.querySelectorAll('#ct .opt').forEach((x) => x.classList.toggle('on', x === b)); $('#cq').style.display = t === 'Sin cochera' ? 'none' : 'flex'; }; });
+  sheet.querySelectorAll('#cq .opt').forEach((b) => { b.onclick = () => { n = b.dataset.v; sheet.querySelectorAll('#cq .opt').forEach((x) => x.classList.toggle('on', x === b)); }; });
+  $('#cc').onclick = () => closeSheet();
+  $('#cs').onclick = async () => { if (!t) { closeSheet(); return; } const v = fmtCochera(t, n); if (v === (o.d.cochera || '')) { closeSheet(); return; } if (await run(() => saveDetail(o, { cochera: v }))) closeSheet(); };
+}
+function openAntig(o) {
+  const cur = String(o.d.antiguedad || ''); let est = /^a estrenar$/i.test(cur);
+  openSheet(`<div class="grab"></div><h3>Antigüedad</h3><form id="af" style="display:flex;flex-direction:column;gap:12px" novalidate>
+    <label class="fl">Años de antigüedad<input class="f" name="n" type="text" inputmode="numeric" maxlength="3" placeholder="Ej: 12" value="${/^\d+$/.test(cur) ? esc(cur) : ''}"></label>
+    <div class="opts c2"><button type="button" class="opt ${est ? 'on' : ''}" id="ae">A estrenar</button></div>
+    <div class="grid2"><button type="button" class="btn2" id="ac">Cancelar</button><button class="btn" type="submit">Guardar</button></div></form>`);
+  const f = $('#af');
+  setTimeout(() => { if (!est) f.n.focus(); }, 320);
+  $('#ae').onclick = () => { est = !est; $('#ae').classList.toggle('on', est); if (est) f.n.value = ''; };
+  f.n.oninput = () => { f.n.value = f.n.value.replace(/\D/g, ''); if (f.n.value) { est = false; $('#ae').classList.remove('on'); } };
+  $('#ac').onclick = () => closeSheet();
+  f.onsubmit = async (ev) => { ev.preventDefault(); const v = est ? 'A estrenar' : f.n.value.trim(); if (v === cur) { closeSheet(); return; } if (await run(() => saveDetail(o, { antiguedad: v }))) closeSheet(); };
+}
+
 function openNameEdit(o) {
   openSheet(`<div class="grab"></div><h3>Nombre y ubicación</h3><form id="nf" style="display:flex;flex-direction:column;gap:12px" novalidate>
     <label class="fl">Nombre<input class="f" name="n" value="${esc(o.name)}"></label><label class="fl">Ubicación<input class="f" name="l" value="${esc(o.loc)}"></label>
@@ -489,9 +557,11 @@ document.addEventListener('click', async (e) => {
     case 'status': if (o && b.dataset.v !== o.status) run(() => saveOffer(o, { commercial_status: b.dataset.v }), 'Estado guardado. Se ve en la web.'); break;
     case 'editPrice': if (o) openEdit({ title: o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler mensual', value: o.price, placeholder: 'USD 110.000 o $500.000', hint: 'Escribilo como querés que aparezca en la web. Ej: USD 110.000, $500.000 o Consultar precio.', onSave: (v) => run(() => saveOffer(o, { price_label: v || 'Consultar precio' }), 'Precio guardado. Se ve en la web.') }); break;
     case 'editName': if (o) openNameEdit(o); break;
-    case 'editD': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l || DETAIL_LABEL[k] || k, value: o.d[k] || '', placeholder: k.endsWith('_url') ? 'https://…' : '', onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;
+    case 'editD': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l || DETAIL_LABEL[k] || k, value: o.d[k] || '', placeholder: k.endsWith('_url') ? 'https://…' : '', mode: /^sup_/.test(k) ? 'decimal' : '', onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;
     case 'editDT': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l || DETAIL_LABEL[k], value: o.d[k] || '', multi: true, onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;
     case 'editWeb': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l, value: k === 'description' ? o.desc : o.contract, multi: true, hint: 'Este texto se publica en la web.', onSave: (v) => run(() => saveOffer(o, { [k]: v }), 'Guardado. Se ve en la web.') }); } break;
+    case 'pick': if (o) openPick(o, b.dataset.k); break;
+    case 'masc': if (o) { const v = b.dataset.v; run(() => saveDetail(o, { mascotas: o.d.mascotas === v ? '' : v })); } break;
     case 'amen': if (o) { const set = new Set(o.d.comodidades || []); set.has(b.dataset.v) ? set.delete(b.dataset.v) : set.add(b.dataset.v); b.classList.toggle('x-on'); b.classList.toggle('x-off'); run(() => saveDetail(o, { comodidades: [...set] })); } break;
     case 'pub': if (o) {
       const both = o.p.operation === 'Venta Alquiler';
