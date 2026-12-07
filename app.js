@@ -3,7 +3,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -444,11 +444,32 @@ function openSettings() {
   openSheet(`<div class="grab"></div><h3>Ajustes</h3>
     <p class="mu" style="margin:-6px 0 0;font-size:13px">${esc(S.user?.email || '')}</p>
     <div class="g" style="padding:2px 16px"><button class="lrow" id="lite"><span>Modo liviano<span class="mu" style="display:block;font-size:12px">Menos efecto vidrio, más fluidez</span></span><span class="sw ${lite ? 'on' : ''}"></span></button>
+    <button class="lrow" id="pw"><span>Cambiar contraseña</span><span class="mu">Cambiar</span></button>
     <a class="lrow" href="${WEB}/admin/" target="_blank" rel="noopener"><span>Panel de la web</span><span class="mu">Abrir</span></a></div>
     <button class="btn2" id="out">Cerrar sesión</button>
     <p class="mu" style="margin:0;font-size:12px;text-align:center">CRM Braier · versión ${VERSION}</p>`);
   $('#lite').onclick = () => { const on = !document.documentElement.classList.contains('lite'); document.documentElement.classList.toggle('lite', on); store.set('crm-lite', on ? '1' : '0'); $('#lite .sw').classList.toggle('on', on); };
   $('#out').onclick = async () => { await sb.auth.signOut(); location.hash = ''; location.reload(); };
+  $('#pw').onclick = () => openPassword();
+}
+
+function openPassword() {
+  openSheet(`<div class="grab"></div><h3>Cambiar contraseña</h3><form id="pf2" style="display:flex;flex-direction:column;gap:12px" novalidate>
+    <label class="fl">Contraseña nueva<input class="f" name="a" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></label>
+    <label class="fl">Repetila<input class="f" name="b" type="password" autocomplete="new-password"></label>
+    <p class="mu" style="margin:-4px 0 0;font-size:12px">También cambia la clave del panel de la web. Si tu papá usa tu mismo usuario, avisale la nueva.</p>
+    <div class="grid2"><button type="button" class="btn2" id="pfc">Cancelar</button><button class="btn" type="submit">Guardar</button></div></form>`);
+  const f = $('#pf2');
+  $('#pfc').onclick = () => closeSheet();
+  f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const a = f.a.value, b = f.b.value;
+    if (a.length < 8) { toast('Usá al menos 8 caracteres.', true); return; }
+    if (a !== b) { toast('Las dos contraseñas no coinciden.', true); return; }
+    const { error } = await sb.auth.updateUser({ password: a });
+    if (error) { toast(/different from the old/i.test(error.message) ? 'La nueva tiene que ser distinta de la actual.' : 'No se pudo cambiar. Probá de nuevo.', true); return; }
+    toast('Contraseña cambiada.'); closeSheet();
+  };
 }
 
 /* ---------- acciones ---------- */
