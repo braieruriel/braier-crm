@@ -3,7 +3,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -12,7 +12,8 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 
 const S = { user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
-  op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false };
+  op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
+  matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '' };
 
 const OPS = ['Todas', 'Venta', 'Alquiler', 'Temporal'];
 const ESTADOS = ['nuevo', 'contactado', 'visita', 'cerrado', 'descartado'];
@@ -20,6 +21,11 @@ const ORIGENES = ['WhatsApp', 'ZonaProp', 'Marketplace', 'Instagram', 'Facebook'
 const TIPOS_P = ['Interesado', 'Propietario', 'Inquilino', 'Colega', 'Otro'];
 const INTERES = ['', 'Alquiler', 'Compra', 'Temporal', 'Vender', 'Poner en alquiler', 'Tasación', 'Otro'];
 const COMODIDADES = ['Balcón', 'Patio', 'Jardín', 'Terraza', 'Pileta', 'Quincho', 'Asador', 'Cochera', 'Baulera', 'Ascensor', 'Seguridad 24 h', 'Amoblado', 'Apto crédito', 'Gas natural', 'Aire acondicionado'];
+const ZONAS = ['Valle Escondido', 'Centro', 'Nueva Córdoba', 'Cofico', 'Alta Córdoba', 'Güemes', 'Alberdi', 'Alto Paz', 'Maipú', 'Chacra de la Merced', 'Zona Sur / Quintas de los Nores', 'Río Ceballos', 'Unquillo', 'Potrero de Garay', 'Parque Industrial / Monte Cristo', 'Otra'];
+const SEARCH_INTS = ['Compra', 'Alquiler', 'Temporal'];
+const CONTACTOS = ['Inmobiliaria', 'Colega', 'Propietario', 'Otro'];
+const DORM_MIN = [['', 'Cualquiera'], ['1', '1 o más'], ['2', '2 o más'], ['3', '3 o más'], ['4', '4 o más'], ['5', '5 o más']];
+const BANOS_MIN = [['', 'Cualquiera'], ['1', '1 o más'], ['2', '2 o más'], ['3', '3 o más'], ['4', '4 o más']];
 const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
 const stCls = (s) => 'st-' + String(s || '').split(' ')[0];
 const ICON = {
@@ -69,21 +75,45 @@ function waNumber(tel) {
   if (d.startsWith('00')) d = d.slice(2);
   if (d.startsWith('54')) { if (!d.startsWith('549')) d = '549' + d.slice(2); return d; }
   if (d.startsWith('0')) d = d.slice(1);
-  d = d.replace(/^(\d{2,4})15(\d{6,8})$/, '$1$2');
+  if (d.length === 12) d = d.replace(/^(\d{2,4})15(\d{6,8})$/, '$1$2'); // código de área + 15 + número
+  if (d.length === 7 || d.length === 8) return '549351' + d;
   return d.length === 10 ? '549' + d : d;
 }
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
+const fmtMoney = (n, cur) => (cur === 'USD' ? 'USD ' : '$') + Number(n).toLocaleString('es-AR');
+const numOf = (v) => { const n = parseInt(String(v ?? '').replace(/\D/g, ''), 10); return Number.isFinite(n) && n > 0 ? n : null; };
+function searchSummary(p) {
+  const b = [];
+  if (p.busca_tipos?.length) b.push(p.busca_tipos.join(', '));
+  if (p.busca_zonas?.length) b.push(p.busca_zonas.join(', '));
+  if (p.busca_dorm_min) b.push(p.busca_dorm_min + '+ dorm.');
+  if (p.busca_banos_min) b.push(p.busca_banos_min + '+ baños');
+  if (p.presupuesto_max) b.push('hasta ' + fmtMoney(p.presupuesto_max, p.presupuesto_moneda));
+  if (p.busca_cochera) b.push('cochera');
+  if (p.busca_mascotas) b.push('mascotas');
+  return b.join(' · ');
+}
+const hasSearch = (p) => SEARCH_INTS.includes(p.interes) && !!searchSummary(p);
+function waLink(tel, text) {
+  const n = waNumber(tel);
+  return 'https://wa.me/' + (n.length >= 10 ? n : '') + '?text=' + encodeURIComponent(text);
+}
+function openWa(url) { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
 
 /* ---------- datos ---------- */
 async function loadAll() {
-  const [p, d, pe, l, c] = await Promise.all([
+  const [p, d, pe, l, c, mt, ex] = await Promise.all([
     sb.from('braier_properties').select('id,card_title,title,location,price_label,operation,property_type,commercial_status,commercial_offers,published,catalog_archived,description,contract,created_at'),
     sb.from('crm_offer_details').select('*'),
     sb.from('crm_people').select('*').eq('activo', true).order('created_at', { ascending: false }),
     sb.from('crm_person_offers').select('*'),
     sb.from('crm_changes').select('*').order('fecha_registro', { ascending: false }).limit(400),
+    sb.from('crm_matches').select('*').order('created_at', { ascending: false }),
+    sb.from('crm_external_listings').select('*').order('created_at', { ascending: false }),
   ]);
-  for (const r of [p, d, pe, l, c]) if (r.error) throw r.error;
+  for (const r of [p, d, pe, l, c, mt, ex]) if (r.error) throw r.error;
+  S.matches = mt.data; S.externals = ex.data;
   S.props = new Map(p.data.map((x) => [x.id, x]));
   S.details = d.data; S.people = pe.data; S.links = l.data; S.changes = c.data;
   S.offers = S.details.map((det) => {
@@ -126,11 +156,14 @@ window.addEventListener('hashchange', () => { closeSheet(true); render(); window
 function render() {
   if (!S.ready) return;
   const { view, arg } = route();
-  document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (view === 'ficha' ? 'propiedades' : view)));
+  const tabOf = { ficha: 'propiedades', externas: 'propiedades', matches: 'inicio' };
+  document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (tabOf[view] || view)));
   $('#shareBar').innerHTML = '';
   $('#tabs').classList.remove('hide');
   if (view === 'propiedades') return vProps();
   if (view === 'ficha') return vFicha(arg);
+  if (view === 'externas') return vExternas();
+  if (view === 'matches') return vMatches();
   if (view === 'personas') return vPersonas();
   if (view === 'cambios') return vCambios();
   return vInicio();
@@ -149,7 +182,7 @@ function vInicio() {
   const n = (op) => S.offers.filter((o) => o.op === op).length;
   const act = S.people.filter((p) => !['cerrado', 'descartado'].includes(p.estado));
   const hoy = act.filter((p) => p.proxima_fecha && new Date(p.proxima_fecha) <= endToday()).sort((a, b) => new Date(a.proxima_fecha) - new Date(b.proxima_fecha));
-  const nm = (S.matches || []).filter((m) => m.estado === 'nuevo').length;
+  const nm = S.matches.filter((m) => m.estado === 'nuevo' && S.people.some((p) => p.id === m.person_id)).length;
   $('#main').innerHTML = `<div class="view">
     <label class="search g">${ICON.search}<input id="gq" placeholder="Buscar propiedad o persona" enterkeyhint="search" aria-label="Buscar"></label>
     <a href="#propiedades" class="stats g">
@@ -160,7 +193,7 @@ function vInicio() {
     </a>
     <button class="tile gl" data-act="matches" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
       <span><span class="sm" style="display:block;margin:0">Matches para revisar</span><span class="v" style="display:block">${nm}</span></span>
-      <span class="mu" style="font-size:12px;text-align:right;max-width:55%">${S.matches ? (nm ? 'Leads que coinciden con propiedades' : 'Sin matches nuevos') : 'Se activan cuando los leads tengan su búsqueda cargada'}</span></button>
+      <span class="mu" style="font-size:12px;text-align:right;max-width:55%">${nm ? 'Leads que coinciden con propiedades. Tocá para revisar' : S.matches.length ? 'Sin matches nuevos' : 'Se activan al cargar qué busca cada lead'}</span></button>
     <button class="btn btnk" data-act="newLead">${ICON.plus}Nuevo lead</button>
     ${hoy.length ? `<div class="row"><h2>Para hoy</h2><a href="#personas" class="mu" style="font-size:13px">Ver todo</a></div>
     <div class="g" style="padding:2px 16px">${hoy.slice(0, 8).map((p) => {
@@ -168,7 +201,7 @@ function vInicio() {
       const ofs = offersOf(p);
       return `<button class="task" data-act="person" data-id="${esc(p.id)}"><span class="time ${late ? 'late' : ''}">${late ? 'Vencido' : esc(new Date(p.proxima_fecha).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }))}</span>
         <span style="min-width:0;display:block"><span style="display:block;font-size:15px;font-weight:550">${esc(p.proxima_accion || 'Seguimiento')}: ${esc(p.nombre)}</span>
-        <span class="mu" style="display:block;font-size:13px;margin-top:2px">${esc(ofs[0]?.name || p.busca || p.origen)}</span></span></button>`;
+        <span class="mu" style="display:block;font-size:13px;margin-top:2px">${esc(ofs[0]?.name || searchSummary(p) || p.origen)}</span></span></button>`;
     }).join('')}</div>` : ''}
     <h2 style="margin-top:10px">Números</h2>
     ${chartIntent()}
@@ -188,12 +221,17 @@ function globalSearch(q) {
 function vProps() {
   top('Propiedades', `${S.offers.length} ofertas en ${new Set(S.details.map((d) => d.bp_physical_id)).size} propiedades`);
   $('#main').innerHTML = `<div class="view">
+    ${segProps('propiedades')}
     <label class="search g">${ICON.search}<input id="pq" placeholder="Buscar por nombre o barrio" value="${esc(S.q)}" aria-label="Buscar propiedad"></label>
     <div class="chips">${OPS.map((o) => `<button class="chip ${S.op === o ? 'on' : ''}" data-act="op" data-v="${o}">${o}</button>`).join('')}</div>
     <div class="list" id="plist"></div></div>`;
   const inp = $('#pq');
   inp.addEventListener('input', debounce(() => { S.q = inp.value; listProps(); }, 150));
   listProps();
+}
+function segProps(on) {
+  const n = S.externals.filter((e) => e.activa).length;
+  return `<div class="chips"><button class="chip ${on === 'propiedades' ? 'on' : ''}" data-act="seg" data-v="propiedades">Cartera propia</button><button class="chip ${on === 'externas' ? 'on' : ''}" data-act="seg" data-v="externas">Captaciones externas${n ? ' · ' + n : ''}</button></div>`;
 }
 function listProps() {
   const q = S.q.trim().toLowerCase();
@@ -210,15 +248,16 @@ function listProps() {
 
 /* ---------- Ficha editable ---------- */
 const STATUS_OPTS = (op) => op === 'Venta' ? ['Disponible', 'Reservada', 'Vendida', 'A confirmar', 'Suspendida'] : ['Disponible', 'Reservada', 'Alquilada', 'A confirmar', 'Suspendida'];
-const TILES = [['tipo', 'Tipo'], ['dormitorios', 'Dormitorios'], ['banos', 'Baños'], ['sup_cubierta', 'Sup. cubierta (m²)'], ['sup_terreno', 'Terreno (m²)'], ['cochera', 'Cochera'], ['antiguedad', 'Antigüedad']];
+const TILES = [['tipo', 'Tipo'], ['zona', 'Zona'], ['dormitorios', 'Dormitorios'], ['banos', 'Baños'], ['sup_cubierta', 'Sup. cubierta (m²)'], ['sup_terreno', 'Terreno (m²)'], ['cochera', 'Cochera'], ['antiguedad', 'Antigüedad']];
 const TIPOS = ['Departamento', 'Dúplex', 'PH', 'Casa', 'Loft', 'Local comercial', 'Oficina', 'Galpón', 'Predio comercial', 'Predio industrial', 'Terreno'];
 const OPTS = {
   tipo: { t: 'Tipo de propiedad', cols: 2, o: TIPOS.map((v) => [v, v]) },
+  zona: { t: 'Zona', cols: 2, o: ZONAS.map((v) => [v, v]) },
   dormitorios: { t: 'Dormitorios', cols: 3, o: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6+', '6 o más'], ['Monoambiente', 'Monoambiente', true]] },
   banos: { t: 'Baños', cols: 3, o: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5+', '5 o más']] },
 };
 const MASC = ['Acepta', 'Acepta mascota chica', 'Consultar', 'No acepta'];
-const PICKED = new Set(['tipo', 'dormitorios', 'banos', 'cochera', 'antiguedad']);
+const PICKED = new Set(['tipo', 'zona', 'dormitorios', 'banos', 'cochera', 'antiguedad']);
 const SHOW = {
   antiguedad: (v) => /^\d+$/.test(v) ? v + (v === '1' ? ' año' : ' años') : v,
   dormitorios: (v) => v === '6+' ? '6 o más' : v,
@@ -276,14 +315,18 @@ function vFicha(key) {
   $('#shareBar').innerHTML = `<div class="sharebar"><button class="btn" data-act="share" style="height:52px;border-radius:18px;box-shadow:0 10px 30px rgba(2,14,18,.40)">${ICON.share}Compartir ficha</button></div>`;
 }
 
-function shareText(o) {
+function offerBits(o) {
   const d = o.d, bits = [];
   if (d.dormitorios) bits.push(/^monoamb/i.test(d.dormitorios) ? 'Monoambiente' : (d.dormitorios === '6+' ? '6 o más' : d.dormitorios) + (d.dormitorios === '1' ? ' dormitorio' : ' dormitorios'));
   if (d.banos) bits.push((d.banos === '5+' ? '5 o más' : d.banos) + (d.banos === '1' ? ' baño' : ' baños'));
   if (d.cochera && !/^sin cochera$/i.test(d.cochera)) bits.push('Cochera: ' + d.cochera);
   if (d.sup_cubierta) bits.push(d.sup_cubierta + ' m² cubiertos');
   if (d.sup_terreno) bits.push(d.sup_terreno + ' m² de terreno');
-  const opTxt = o.op === 'Venta' ? 'en venta' : o.op === 'Temporal' ? 'en alquiler temporario' : 'en alquiler';
+  return bits;
+}
+const opText = (op) => op === 'Venta' ? 'en venta' : op === 'Temporal' ? 'en alquiler temporario' : 'en alquiler';
+function shareText(o) {
+  const d = o.d, bits = offerBits(o), opTxt = opText(o.op);
   return `Hola, te paso la ficha de ${o.name}, ${opTxt}${o.price ? ' por ' + o.price : ''}.` +
     (o.loc ? `\n📍 ${o.loc}` : '') + (bits.length ? `\n${bits.join(' · ')}` : '') + (d.expensas ? `\nExpensas: ${d.expensas}` : '') +
     `\n\nMás fotos e info: ${WEB}/?propiedad=${encodeURIComponent(o.pid)}\nBraier Propiedades · WhatsApp +54 9 351 719 1888`;
@@ -316,10 +359,10 @@ function listPeople() {
   const q = S.pq.trim().toLowerCase();
   let rows = S.people;
   if (S.personOffer) { const o = S.byKey.get(S.personOffer); rows = o ? leadsOf(o) : []; }
-  rows = rows.filter((p) => (S.pf === 'Todos' || p.estado === S.pf) && (!q || (p.nombre + ' ' + p.telefono + ' ' + p.busca).toLowerCase().includes(q)));
+  rows = rows.filter((p) => (S.pf === 'Todos' || p.estado === S.pf) && (!q || (p.nombre + ' ' + p.telefono + ' ' + searchSummary(p) + ' ' + p.busca).toLowerCase().includes(q)));
   $('#perlist').innerHTML = rows.length ? rows.map((p) => {
     const ofs = offersOf(p), late = p.proxima_fecha && new Date(p.proxima_fecha) < today0() && !['cerrado', 'descartado'].includes(p.estado);
-    const what = [p.origen, ofs[0]?.name || p.busca].filter(Boolean).join(' · ');
+    const what = [p.origen, ofs[0]?.name || searchSummary(p) || p.busca].filter(Boolean).join(' · ');
     return `<button class="item card" data-act="person" data-id="${esc(p.id)}" style="display:flex;gap:12px">
       <span style="width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:650;flex-shrink:0">${esc(initials(p.nombre))}</span>
       <span style="flex:1;min-width:0;display:block"><span class="row"><span class="t" style="font-size:15px;font-weight:650">${esc(p.nombre)}</span><span class="badge e-${esc(p.estado)}">${esc(p.estado)}</span></span>
@@ -335,8 +378,9 @@ function openNewLead(preKey = '') {
       <label class="fl">Teléfono<input class="f" name="telefono" inputmode="tel" placeholder="351 555 1234"></label>
       <label class="fl">Origen<select class="f" name="origen">${ORIGENES.map((o) => `<option>${o}</option>`).join('')}</select></label>
       <label class="fl">Interés<select class="f" name="interes">${INTERES.map((t) => `<option value="${t}">${t || 'Sin definir'}</option>`).join('')}</select></label>
-      <label class="fl">Qué busca<input class="f" name="busca" placeholder="Alquiler 2 dorm. en Nueva Córdoba"></label>
+      <label class="fl">Nota rápida<input class="f" name="notas" placeholder="Lo que te contó en el primer mensaje"></label>
       <label class="fl">Propiedad de interés<select class="f" name="offer">${offerOptions(preKey)}</select></label>
+      <p class="mu" style="margin:-4px 0 0;font-size:12px">Si elegís Compra, Alquiler o Temporal, después te abro la ficha para cargar qué busca y activar los matches.</p>
       <p class="err hide" id="nlErr"></p>
       <button class="btn" type="submit">Guardar lead</button></form>`);
   const f = $('#nl');
@@ -346,12 +390,45 @@ function openNewLead(preKey = '') {
     const nombre = f.nombre.value.trim();
     if (!nombre) { $('#nlErr').textContent = 'Escribí el nombre.'; $('#nlErr').classList.remove('hide'); return; }
     f.querySelector('button[type=submit]').disabled = true;
+    const intr = f.interes.value; let newId = null;
     const ok = await run(async () => {
-      const { data, error } = await sb.from('crm_people').insert({ nombre, telefono: f.telefono.value.trim(), origen: f.origen.value, interes: f.interes.value, busca: f.busca.value.trim(), created_by: S.user?.email || '' }).select('id').single();
+      const { data, error } = await sb.from('crm_people').insert({ nombre, telefono: f.telefono.value.trim(), origen: f.origen.value, interes: intr, notas: f.notas.value.trim(), created_by: S.user?.email || '' }).select('id').single();
       if (error) throw error;
+      newId = data.id;
       if (f.offer.value) { const [pid, op] = f.offer.value.split('|'); const r = await sb.from('crm_person_offers').insert({ person_id: data.id, property_id: pid, operation: op }); if (r.error) throw r.error; }
     }, 'Lead guardado');
-    if (ok) closeSheet(); else f.querySelector('button[type=submit]').disabled = false;
+    if (ok) { closeSheet(); if (newId && SEARCH_INTS.includes(intr)) setTimeout(() => openPerson(newId), 380); } else f.querySelector('button[type=submit]').disabled = false;
+  };
+}
+function searchFields(p) {
+  const zs = new Set(p.busca_zonas || []), ts = new Set(p.busca_tipos || []);
+  const chip = (attr, v, on) => `<button type="button" class="chip ${on ? 'x-on' : 'x-off'}" ${attr}="${esc(v)}">${esc(v)}</button>`;
+  const sel = (name, opts, cur) => `<select class="f" name="${name}">${opts.map(([v, l]) => `<option value="${v}" ${String(cur ?? '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  return `<div id="sf" class="${SEARCH_INTS.includes(p.interes) ? '' : 'hide'}" style="display:flex;flex-direction:column;gap:12px">
+    <p class="lbl">Qué busca (activa los matches)</p>
+    <p class="mu" style="margin:-6px 0 0;font-size:12px">Marcá lo que le sirve. Lo que dejes sin marcar no se tiene en cuenta.</p>
+    <p class="sm" style="margin:0">Zonas</p>
+    <div class="chips" style="flex-wrap:wrap">${ZONAS.map((z) => chip('data-zs', z, zs.has(z))).join('')}</div>
+    <p class="sm" style="margin:0">Tipo de propiedad</p>
+    <div class="chips" style="flex-wrap:wrap">${TIPOS.map((t) => chip('data-ts', t, ts.has(t))).join('')}</div>
+    <div class="grid2"><label class="fl">Dormitorios${sel('dmin', DORM_MIN, p.busca_dorm_min)}</label><label class="fl">Baños${sel('bmin', BANOS_MIN, p.busca_banos_min)}</label></div>
+    <div class="grid2"><label class="fl">Presupuesto máximo<input class="f" name="pmax" inputmode="numeric" placeholder="Ej: 80.000" value="${p.presupuesto_max ? esc(Number(p.presupuesto_max).toLocaleString('es-AR')) : ''}"></label>
+      <label class="fl">Moneda${sel('pmon', [['ARS', 'Pesos ($)'], ['USD', 'Dólares (USD)']], p.presupuesto_moneda || 'ARS')}</label></div>
+    <div class="chips" style="flex-wrap:wrap"><button type="button" class="chip ${p.busca_cochera ? 'x-on' : 'x-off'}" data-tg="coch">Necesita cochera</button><button type="button" class="chip ${p.busca_mascotas ? 'x-on' : 'x-off'}" data-tg="masc">Con mascotas</button></div>
+  </div>`;
+}
+function wireSearch(f) {
+  f.querySelectorAll('[data-zs],[data-ts],[data-tg]').forEach((b) => { b.onclick = () => { b.classList.toggle('x-on'); b.classList.toggle('x-off'); }; });
+  f.interes.addEventListener('change', () => $('#sf').classList.toggle('hide', !SEARCH_INTS.includes(f.interes.value)));
+}
+function readSearch(f) {
+  return {
+    busca_zonas: [...f.querySelectorAll('[data-zs].x-on')].map((b) => b.dataset.zs),
+    busca_tipos: [...f.querySelectorAll('[data-ts].x-on')].map((b) => b.dataset.ts),
+    busca_dorm_min: numOf(f.dmin.value), busca_banos_min: numOf(f.bmin.value),
+    presupuesto_max: numOf(f.pmax.value), presupuesto_moneda: f.pmon.value,
+    busca_cochera: f.querySelector('[data-tg="coch"]').classList.contains('x-on'),
+    busca_mascotas: f.querySelector('[data-tg="masc"]').classList.contains('x-on'),
   };
 }
 function openPerson(id) {
@@ -368,11 +445,10 @@ function openPerson(id) {
       <label class="fl">Cuándo<input class="f" type="datetime-local" name="proxima_fecha" value="${esc(toLocalInput(p.proxima_fecha))}"></label></div>
       <div class="grid2"><label class="fl">Tipo<select class="f" name="tipo">${TIPOS_P.map((t) => `<option ${p.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="fl">Interés<select class="f" name="interes">${INTERES.map((t) => `<option value="${t}" ${p.interes === t ? 'selected' : ''}>${t || 'Sin definir'}</option>`).join('')}</select></label></div>
-      <div class="grid2"><label class="fl">Presupuesto<input class="f" name="presupuesto" value="${esc(p.presupuesto)}" placeholder="USD 100.000"></label>
-      <label class="fl">Origen<select class="f" name="origen">${ORIGENES.map((o) => `<option ${p.origen === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label></div>
+      ${searchFields(p)}
+      <label class="fl">Origen<select class="f" name="origen">${ORIGENES.map((o) => `<option ${p.origen === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
       <label class="fl">Nombre<input class="f" name="nombre" value="${esc(p.nombre)}"></label>
       <label class="fl">Teléfono<input class="f" name="telefono" inputmode="tel" value="${esc(p.telefono)}"></label>
-      <label class="fl">Qué busca<input class="f" name="busca" value="${esc(p.busca)}"></label>
       <label class="fl">Notas<textarea class="f" name="notas" style="min-height:96px">${esc(p.notas)}</textarea></label>
       <button class="btn" type="submit">Guardar cambios</button></form>
     <p class="lbl">Propiedades de interés</p>
@@ -383,12 +459,13 @@ function openPerson(id) {
     if (await run(async () => { const { error } = await sb.from('crm_people').update({ estado: b.dataset.pest }).eq('id', p.id); if (error) throw error; }, 'Estado actualizado')) openPerson(p.id);
   });
   const f = $('#pf');
+  wireSearch(f);
   f.onsubmit = async (e) => {
     e.preventDefault();
     if (!f.nombre.value.trim()) { toast('El nombre no puede quedar vacío.', true); return; }
-    const patch = { nombre: f.nombre.value.trim(), telefono: f.telefono.value.trim(), busca: f.busca.value.trim(), notas: f.notas.value, tipo: f.tipo.value,
-      interes: f.interes.value, presupuesto: f.presupuesto.value.trim(), origen: f.origen.value, proxima_accion: f.proxima_accion.value.trim(),
-      proxima_fecha: f.proxima_fecha.value ? new Date(f.proxima_fecha.value).toISOString() : null };
+    const patch = { nombre: f.nombre.value.trim(), telefono: f.telefono.value.trim(), notas: f.notas.value, tipo: f.tipo.value,
+      interes: f.interes.value, origen: f.origen.value, proxima_accion: f.proxima_accion.value.trim(),
+      proxima_fecha: f.proxima_fecha.value ? new Date(f.proxima_fecha.value).toISOString() : null, ...readSearch(f) };
     if (await run(async () => { const { error } = await sb.from('crm_people').update(patch).eq('id', p.id); if (error) throw error; })) closeSheet();
   };
   document.querySelectorAll('[data-unlink]').forEach((b) => b.onclick = async () => {
@@ -405,6 +482,158 @@ function openPerson(id) {
     if (!armed) { armed = true; de.textContent = 'Tocá de nuevo para archivar'; return; }
     if (await run(async () => { const { error } = await sb.from('crm_people').update({ activo: false }).eq('id', p.id); if (error) throw error; }, 'Persona archivada')) closeSheet();
   };
+}
+
+/* ---------- Captaciones externas ---------- */
+const extPrice = (e) => e.precio ? fmtMoney(e.precio, e.moneda) : '';
+function vExternas() {
+  const act = S.externals.filter((e) => e.activa).length;
+  top('Propiedades', `Captaciones externas · ${act} ${act === 1 ? 'activa' : 'activas'}`);
+  const f = ['Todas', 'Venta', 'Alquiler', 'Temporal', 'Archivadas'];
+  $('#main').innerHTML = `<div class="view">
+    ${segProps('externas')}
+    <label class="search g">${ICON.search}<input id="eq" placeholder="Buscar por zona o contacto" value="${esc(S.eq)}" aria-label="Buscar captación"></label>
+    <div class="chips">${f.map((o) => `<button class="chip ${S.eop === o ? 'on' : ''}" data-act="eop" data-v="${o}">${o}</button>`).join('')}</div>
+    <div class="list" id="elist"></div><div style="height:60px"></div></div>`;
+  const inp = $('#eq');
+  inp.addEventListener('input', debounce(() => { S.eq = inp.value; listExternas(); }, 150));
+  listExternas();
+  $('#shareBar').innerHTML = `<button class="btn" data-act="newExt" aria-label="Nueva captación externa" style="position:fixed;right:20px;bottom:calc(98px + var(--safe-b));z-index:25;width:60px;height:60px;border-radius:50%;padding:0;box-shadow:0 10px 30px rgba(0,0,0,.4)">${ICON.plus}</button>`;
+}
+function listExternas() {
+  const q = S.eq.trim().toLowerCase(), arch = S.eop === 'Archivadas';
+  const rows = S.externals.filter((e) => (arch ? !e.activa : e.activa) && (arch || S.eop === 'Todas' || e.operation === S.eop)
+    && (!q || [e.propiedad, e.zona, e.tipo, e.contacto].join(' ').toLowerCase().includes(q)));
+  $('#elist').innerHTML = rows.length ? rows.map((e) => `<button class="item card" data-act="ext" data-id="${esc(e.id)}">
+      <div class="row" style="margin-bottom:8px"><span class="opk opk-${esc(e.operation)}">${esc(e.operation)}</span><span class="badge">${esc(e.contacto_tipo)}</span></div>
+      <p class="t">${esc(e.propiedad)}</p>
+      <p class="s">${esc([e.tipo, e.zona, e.dormitorios === 0 ? 'Monoambiente' : e.dormitorios ? e.dormitorios + (e.dormitorios === 1 ? ' dorm.' : ' dorms.') : ''].filter(Boolean).join(' · ') || 'Sin datos de la propiedad')}</p>
+      <div class="row" style="margin-top:10px"><p style="margin:0;font-size:17px;font-weight:650">${esc(extPrice(e) || 'Precio a confirmar')}</p>
+      <p class="mu" style="margin:0;font-size:13px;text-align:right">${esc([e.contacto, e.comision ? 'Comisión ' + e.comision : ''].filter(Boolean).join(' · '))}</p></div></button>`).join('')
+    : `<p class="empty">${S.externals.length ? 'No hay captaciones con ese filtro.' : 'Todavía no cargaste captaciones externas. Tocá + para agregar una propiedad de otra inmobiliaria, un colega o un dueño.'}</p>`;
+}
+function openExternal(id = '') {
+  const e = id ? S.externals.find((x) => x.id === id) : null; if (id && !e) return;
+  const v = (k) => esc(e && e[k] != null ? e[k] : '');
+  const sel = (name, opts, cur) => `<select class="f" name="${name}">${opts.map(([val, l]) => `<option value="${esc(val)}" ${String(cur ?? '') === String(val) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const wa = e && e.telefono ? waNumber(e.telefono) : '';
+  openSheet(`<div class="grab"></div><h3>${e ? 'Captación externa' : 'Nueva captación externa'}</h3>
+    ${e && (wa.length >= 10 || e.link) ? `<div class="grid2">${wa.length >= 10 ? `<a class="btn2" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : '<span></span>'}${e.link ? `<a class="btn2" href="${esc(e.link)}" target="_blank" rel="noopener">Ver aviso</a>` : '<span></span>'}</div>` : ''}
+    <form id="xf" style="display:flex;flex-direction:column;gap:12px" novalidate>
+      <div class="grid2"><label class="fl">De quién es${sel('contacto_tipo', CONTACTOS.map((c) => [c, c]), e?.contacto_tipo || 'Inmobiliaria')}</label>
+        <label class="fl">Operación${sel('operation', ['Venta', 'Alquiler', 'Temporal'].map((c) => [c, c]), e?.operation || 'Venta')}</label></div>
+      <label class="fl">Nombre del contacto<input class="f" name="contacto" autocomplete="off" placeholder="Inmobiliaria, colega o dueño" value="${v('contacto')}"></label>
+      <label class="fl">Teléfono<input class="f" name="telefono" inputmode="tel" placeholder="351 555 1234" value="${v('telefono')}"></label>
+      <label class="fl">Propiedad<input class="f" name="propiedad" autocomplete="off" placeholder="Depto 2 dorm. en Nueva Córdoba" value="${v('propiedad')}"></label>
+      <div class="grid2"><label class="fl">Tipo${sel('tipo', [['', 'Sin definir'], ...TIPOS.map((t) => [t, t])], e?.tipo)}</label>
+        <label class="fl">Zona${sel('zona', [['', 'Sin definir'], ...ZONAS.map((z) => [z, z])], e?.zona)}</label></div>
+      <div class="grid2"><label class="fl">Dormitorios${sel('dormitorios', [['', 'Sin dato'], ['0', 'Monoambiente'], ...[1, 2, 3, 4, 5, 6].map((n) => [String(n), String(n)])], e?.dormitorios)}</label>
+        <label class="fl">Baños${sel('banos', [['', 'Sin dato'], ...[1, 2, 3, 4, 5].map((n) => [String(n), String(n)])], e?.banos)}</label></div>
+      <div class="grid2"><label class="fl">Precio<input class="f" name="precio" inputmode="numeric" placeholder="Ej: 85.000" value="${e?.precio ? esc(Number(e.precio).toLocaleString('es-AR')) : ''}"></label>
+        <label class="fl">Moneda${sel('moneda', [['USD', 'Dólares (USD)'], ['ARS', 'Pesos ($)']], e?.moneda || 'USD')}</label></div>
+      <label class="fl">Comisión<input class="f" name="comision" placeholder="Ej: 50/50, 3% o A convenir" value="${v('comision')}"></label>
+      <label class="fl">Enlace del aviso<input class="f" name="link" inputmode="url" placeholder="https://…" value="${v('link')}"></label>
+      <label class="fl">Notas<textarea class="f" name="notas" style="min-height:80px">${v('notas')}</textarea></label>
+      <p class="mu" style="margin:-4px 0 0;font-size:12px">Los matches con tus leads se calculan solos. Al contacto nunca se le mandan datos del lead.</p>
+      <p class="err hide" id="xErr"></p>
+      <button class="btn" type="submit">Guardar</button></form>
+    ${e ? `<button class="btn2" id="xarch" style="${e.activa ? 'color:#FFC9C9' : ''}">${e.activa ? 'Archivar captación' : 'Reactivar captación'}</button>` : ''}`);
+  const f = $('#xf');
+  f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const d = Object.fromEntries(new FormData(f)), err = $('#xErr');
+    if (!d.contacto.trim() || !d.propiedad.trim()) { err.textContent = 'Completá el nombre del contacto y la propiedad.'; err.classList.remove('hide'); return; }
+    const intOrNull = (x) => x === '' ? null : parseInt(x, 10);
+    const row = { contacto_tipo: d.contacto_tipo, operation: d.operation, contacto: d.contacto.trim(), telefono: d.telefono.trim(), propiedad: d.propiedad.trim(),
+      tipo: d.tipo, zona: d.zona || null, dormitorios: intOrNull(d.dormitorios), banos: intOrNull(d.banos), precio: numOf(d.precio), moneda: d.moneda,
+      comision: d.comision.trim(), link: d.link.trim(), notas: d.notas.trim() };
+    f.querySelector('button[type=submit]').disabled = true;
+    const ok = await run(async () => {
+      const r = e ? await sb.from('crm_external_listings').update(row).eq('id', e.id) : await sb.from('crm_external_listings').insert({ ...row, created_by: S.user?.email || '' });
+      if (r.error) throw r.error;
+    }, 'Captación guardada. Se revisan los matches solos.');
+    if (ok) closeSheet(); else f.querySelector('button[type=submit]').disabled = false;
+  };
+  const ar = $('#xarch');
+  if (ar) { let armed = !e.activa ? true : false; ar.onclick = async () => {
+    if (!armed) { armed = true; ar.textContent = 'Tocá de nuevo para archivar'; return; }
+    if (await run(async () => { const r = await sb.from('crm_external_listings').update({ activa: !e.activa }).eq('id', e.id); if (r.error) throw r.error; }, e.activa ? 'Captación archivada' : 'Captación reactivada')) closeSheet();
+  }; }
+}
+
+/* ---------- Matches ---------- */
+const MF = [['nuevo', 'Para revisar'], ['preparado', 'Preparados'], ['enviado', 'Enviados'], ['descartado', 'Descartados']];
+function matchParts(m) {
+  const p = S.people.find((x) => x.id === m.person_id); if (!p) return null;
+  const ext = m.external_id ? S.externals.find((e) => e.id === m.external_id) : null;
+  const o = ext ? null : S.byKey.get(m.property_id + '|' + m.operation);
+  if (!ext && !o) return null;
+  return { p, ext, o };
+}
+function vMatches() {
+  top('Matches', 'Leads que coinciden con propiedades', { back: 'Inicio', right: '<button class="link" data-act="mrefresh" style="padding:8px 4px;color:#0A1619">Actualizar</button>' });
+  const rows = S.matches.filter(matchParts);
+  const cnt = (k) => rows.filter((m) => m.estado === k).length;
+  const cur = rows.filter((m) => m.estado === S.mf);
+  $('#main').innerHTML = `<div class="view">
+    <div class="chips">${MF.map(([k, l]) => `<button class="chip ${S.mf === k ? 'on' : ''}" data-act="mf" data-v="${k}">${l} · ${cnt(k)}</button>`).join('')}</div>
+    <div class="list">${cur.length ? cur.map(matchCard).join('') : `<p class="empty">${S.mf === 'nuevo' ? (S.people.some(hasSearch) ? 'No hay matches para revisar por ahora. Se actualizan solos cuando cambia un lead, una propiedad o una captación.' : 'Todavía no hay matches. Cargá qué busca cada lead (zonas, tipo, presupuesto) y aparecen acá.') : 'Nada en esta lista.'}</p>`}</div>
+    <div style="height:40px"></div></div>`;
+}
+function matchCard(m) {
+  const { p, ext, o } = matchParts(m);
+  const name = ext ? ext.propiedad : o.name, op = ext ? ext.operation : o.op;
+  const price = ext ? extPrice(ext) : o.price, zona = ext ? ext.zona : o.d.zona;
+  const when = m.prepared_at ? fmtWhen(m.prepared_at) : '';
+  let btns = '';
+  if (m.estado === 'nuevo') btns = ext
+    ? `<div class="grid2"><button class="btn" style="height:46px;font-size:14px" data-act="mprep" data-id="${esc(m.id)}" data-to="lead">Mensaje al lead</button><button class="btn2" style="height:46px;font-size:14px" data-act="mprep" data-id="${esc(m.id)}" data-to="ext">Mensaje al externo</button></div>`
+    : `<button class="btn" style="height:46px;font-size:15px" data-act="mprep" data-id="${esc(m.id)}" data-to="lead">Preparar mensaje</button>`;
+  else if (m.estado === 'preparado') btns = `<div class="grid2"><button class="btn2" style="height:46px;font-size:14px" data-act="mprep" data-id="${esc(m.id)}" data-to="lead">Abrir WhatsApp</button><button class="btn" style="height:46px;font-size:14px" data-act="mdone" data-id="${esc(m.id)}">Marcar enviado</button></div>${ext ? `<button class="btn2" style="height:42px;font-size:13px" data-act="mprep" data-id="${esc(m.id)}" data-to="ext">Mensaje al externo</button>` : ''}`;
+  else if (m.estado === 'descartado') btns = `<button class="btn2" style="height:44px;font-size:14px" data-act="mrec" data-id="${esc(m.id)}">Recuperar</button>`;
+  return `<div class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+    <div class="row"><span style="display:flex;gap:8px;align-items:center"><span class="opk opk-${esc(op)}">${esc(op)}</span>${ext ? `<span class="badge">Externa · ${esc(ext.contacto_tipo)}</span>` : ''}</span>${m.estado === 'enviado' || m.estado === 'preparado' ? `<span class="mu" style="font-size:12px">${esc(m.estado === 'enviado' ? 'Enviado' : 'Preparado')}${when ? ' · ' + esc(when) : ''}</span>` : ''}</div>
+    <div style="min-width:0"><p class="t" style="margin:0;font-size:16px;font-weight:650">${esc(p.nombre)}</p>
+      <p class="s" style="margin:3px 0 0">${esc(name)}</p>
+      <p class="s" style="margin:3px 0 0">${esc([zona, price].filter(Boolean).join(' · '))}</p></div>
+    ${m.motivo ? `<p style="margin:0;font-size:13px;color:var(--pe2)">Coincide: ${esc(m.motivo)}</p>` : ''}
+    ${m.revisar ? `<p class="mwarn" style="margin:0;font-size:13px">A confirmar antes de ofrecer: ${esc(m.revisar)}</p>` : ''}
+    ${btns}
+    ${m.estado === 'nuevo' || m.estado === 'preparado' ? `<button class="link" style="align-self:flex-start;color:rgba(237,244,246,.7)" data-act="mdisc" data-id="${esc(m.id)}">Descartar</button>` : ''}
+  </div>`;
+}
+function msgLead(p, o) {
+  const bits = offerBits(o);
+  return `Hola ${firstName(p.nombre)}, ¿cómo estás? Te escribo de Braier Propiedades. Tengo ${o.name}, ${opText(o.op)}${o.price ? ' por ' + o.price : ''}, y creo que encaja con lo que estás buscando.` +
+    (o.loc ? `\n📍 ${o.loc}` : '') + (bits.length ? `\n${bits.join(' · ')}` : '') + (o.d.expensas ? `\nExpensas: ${o.d.expensas}` : '') +
+    `\n\nMás fotos e info: ${WEB}/?propiedad=${encodeURIComponent(o.pid)}\n\n¿Querés que coordinemos una visita?\nBraier Propiedades · WhatsApp +54 9 351 719 1888`;
+}
+function msgLeadExternal(p, e) {
+  const bits = [e.tipo, e.zona, e.dormitorios === 0 ? 'Monoambiente' : e.dormitorios ? e.dormitorios + (e.dormitorios === 1 ? ' dormitorio' : ' dormitorios') : '', e.banos ? e.banos + (e.banos === 1 ? ' baño' : ' baños') : ''].filter(Boolean);
+  return `Hola ${firstName(p.nombre)}, ¿cómo estás? Te escribo de Braier Propiedades. Tengo una opción que puede interesarte: ${e.propiedad}, ${opText(e.operation)}${extPrice(e) ? ' por ' + extPrice(e) : ''}.` +
+    (bits.length ? `\n${bits.join(' · ')}` : '') + `\n\n¿Querés que te pase más información?\nBraier Propiedades · WhatsApp +54 9 351 719 1888`;
+}
+// Mensaje a la inmobiliaria, colega o dueño: nunca recibe datos del lead.
+function msgToExternal(e) {
+  const donde = [opText(e.operation), e.zona ? 'en ' + e.zona : ''].filter(Boolean).join(' ');
+  const comis = e.contacto_tipo === 'Inmobiliaria' || e.contacto_tipo === 'Colega' ? ' Si sigue disponible, ¿trabajás con comisión compartida?' : '';
+  return `Hola ${firstName(e.contacto)}, ¿cómo estás? Te escribo de Braier Propiedades. Vi tu propiedad "${e.propiedad}" (${donde}) y tengo un cliente interesado en algo así. ¿Sigue disponible?${comis}\n\nQuedo atento, ¡gracias!`;
+}
+async function setMatch(id, estado) {
+  const patch = { estado }; if (estado === 'preparado') patch.prepared_at = new Date().toISOString();
+  const { error } = await sb.from('crm_matches').update(patch).eq('id', id);
+  if (error) throw error;
+}
+function prepMatch(id, to) {
+  const m = S.matches.find((x) => x.id === id), parts = m && matchParts(m); if (!parts) return;
+  const { p, ext, o } = parts;
+  const toExt = to === 'ext' && ext;
+  const tel = toExt ? ext.telefono : p.telefono;
+  const text = toExt ? msgToExternal(ext) : ext ? msgLeadExternal(p, ext) : msgLead(p, o);
+  const hasTel = waNumber(tel).length >= 10;
+  openWa(waLink(tel, text));
+  const msg = hasTel ? 'WhatsApp abierto con el mensaje listo. Nada se envía solo.' : 'Falta el teléfono: elegí el contacto dentro de WhatsApp.';
+  if (m.estado === 'nuevo') run(() => setMatch(m.id, 'preparado'), msg); else toast(msg);
 }
 
 /* ---------- Cambios ---------- */
@@ -604,7 +833,7 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act, { view, arg } = route(), o = view === 'ficha' ? S.byKey.get(arg) : null;
   switch (act) {
-    case 'back': if (view === 'personas') { S.personOffer = null; render(); } else history.length > 1 ? history.back() : (location.hash = 'propiedades'); break;
+    case 'back': if (view === 'personas') { S.personOffer = null; render(); } else history.length > 1 ? history.back() : (location.hash = view === 'matches' ? 'inicio' : 'propiedades'); break;
     case 'settings': openSettings(); break;
     case 'op': S.op = b.dataset.v; vProps(); break;
     case 'pf': S.pf = b.dataset.v; S.personOffer = null; break;
@@ -619,7 +848,17 @@ document.addEventListener('click', async (e) => {
     case 'editD': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l || DETAIL_LABEL[k] || k, value: o.d[k] || '', placeholder: k.endsWith('_url') ? 'https://…' : '', mode: /^sup_/.test(k) ? 'decimal' : '', onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;
     case 'editDT': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l || DETAIL_LABEL[k], value: o.d[k] || '', multi: true, onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;
     case 'editWeb': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l, value: k === 'description' ? o.desc : o.contract, multi: true, hint: 'Este texto se publica en la web.', onSave: (v) => run(() => saveOffer(o, { [k]: v }), 'Guardado. Se ve en la web.') }); } break;
-    case 'matches': toast(S.matches ? 'Abriendo matches…' : 'Las alertas de match se activan en el próximo paso.'); break;
+    case 'matches': location.hash = 'matches'; break;
+    case 'mf': S.mf = b.dataset.v; vMatches(); break;
+    case 'mprep': prepMatch(b.dataset.id, b.dataset.to); break;
+    case 'mdone': run(() => setMatch(b.dataset.id, 'enviado'), 'Marcado como enviado'); break;
+    case 'mdisc': run(() => setMatch(b.dataset.id, 'descartado'), 'Match descartado'); break;
+    case 'mrec': run(() => setMatch(b.dataset.id, 'nuevo'), 'Match recuperado'); break;
+    case 'mrefresh': run(async () => { const { error } = await sb.rpc('crm_match_refresh'); if (error) throw error; }, 'Matches actualizados'); break;
+    case 'seg': location.hash = b.dataset.v; break;
+    case 'eop': S.eop = b.dataset.v; vExternas(); break;
+    case 'newExt': openExternal(); break;
+    case 'ext': openExternal(b.dataset.id); break;
     case 'copyTxt': if (o) copyText(b.dataset.k === 'description' ? o.desc : (o.d[b.dataset.k] || '')); break;
     case 'pick': if (o) openPick(o, b.dataset.k); break;
     case 'masc': if (o) { const v = b.dataset.v; run(() => saveDetail(o, { mascotas: o.d.mascotas === v ? '' : v })); } break;
@@ -653,6 +892,8 @@ async function start(session) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_people' }, reloadSoon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_person_offers' }, reloadSoon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_offer_details' }, reloadSoon)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_matches' }, reloadSoon)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_external_listings' }, reloadSoon)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'crm_changes' }, reloadSoon)
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'braier_properties' }, reloadSoon)
     .subscribe();
