@@ -1,10 +1,11 @@
 import { parseLead, findDuplicates } from './leadparse.js';
+import { parseCsv, csvKind, buildLaVozCandidates } from './lavoz.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/+esm';
 
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -349,6 +350,7 @@ function vPersonas() {
   top('Personas', offer ? 'Interesados en ' + offer.name : 'Leads, interesados y propietarios', offer ? { back: 'Volver' } : {});
   $('#main').innerHTML = `<div class="view">
     <label class="search g">${ICON.search}<input id="peq" placeholder="Buscar por nombre o teléfono" value="${esc(S.pq)}" aria-label="Buscar persona"></label>
+    <button class="btn2" data-act="laVoz" style="margin-bottom:10px">Importar consultas de La Voz (CSV)</button>
     <div class="chips">${['Todos', ...ESTADOS].map((e) => `<button class="chip ${S.pf === e ? 'on' : ''}" data-act="pfil" data-v="${e}">${e === 'Todos' ? e : cap(e)}</button>`).join('')}</div>
     <div class="list" id="perlist"></div><div style="height:60px"></div></div>`;
   const inp = $('#peq');
@@ -452,6 +454,73 @@ function openNewLead(preKey = '') {
     if (ok) closeSheet(); else f.querySelector('button[type=submit]').disabled = false;
   };
 }
+/* ---------- Importar La Voz ---------- */
+function openLaVoz() {
+  const st = { I: [], C: [], cands: [] };
+  openSheet(`<div class="grab"></div><h3>Importar La Voz</h3>
+    <p class="mu" style="margin:-6px 0 0;font-size:13px">Elegí los dos archivos que bajás de La Voz: "interesados" y "consultas recibidas". Podés subir uno solo. Antes de guardar vas a ver todo y decidís vos.</p>
+    <input type="file" id="lvFile" accept=".csv,text/csv" multiple class="f" style="padding:14px">
+    <div id="lvOut"></div>`);
+  const render = () => {
+    const cs = st.cands;
+    if (!cs.length) { $('#lvOut').innerHTML = '<p class="empty">No encontré consultas en los archivos.</p>'; return; }
+    const personas = cs.filter((c) => c.tipo === 'persona');
+    $('#lvOut').innerHTML = `<p class="mu" style="font-size:13px">${cs.length} contactos. Revisá la acción de cada uno.</p>` + cs.map((c, i) => {
+      const opts = [];
+      if (c.dups[0]) opts.push(['sumar', `Sumar a ${c.dups[0].p.nombre}`]);
+      opts.push(['nuevo', 'Crear lead nuevo']);
+      if (c.tipo === 'telefono') personas.forEach((p) => opts.push(['unir:' + p.mail, `Es ${p.nombre} (usar este teléfono)`]));
+      opts.push(['omitir', 'No importar']);
+      const hint = c.dups[0] ? `<p style="margin:6px 0 0;font-size:13px;color:${c.dups[0].nivel === 'seguro' ? '#FFB4B4' : 'var(--pe2)'}">${c.dups[0].nivel === 'seguro' ? 'Ya cargado' : 'Posible duplicado'}: ${esc(c.dups[0].p.nombre)}${c.tipo === 'persona' && !c.nuevas.length ? ' (sin consultas nuevas)' : ''}</p>` : '';
+      const pos = c.posibles?.length ? `<p style="margin:6px 0 0;font-size:13px;color:var(--pe2)">Posible: ${esc(personas.find((p) => p.mail === c.posibles[0].mail)?.nombre || '')} (mismo aviso, ${c.posibles[0].horas} h de diferencia). Confirmalo vos.</p>` : '';
+      return `<div class="g" style="padding:12px 14px;margin-top:10px"><p style="margin:0;font-weight:650">${esc(c.nombreFinal)}</p>
+        <p class="mu" style="margin:2px 0 0;font-size:13px">${esc([c.telefono, c.mail].filter(Boolean).join(' · '))} · ${c.consultas.length} consulta${c.consultas.length > 1 ? 's' : ''}</p>
+        <p class="mu" style="margin:2px 0 0;font-size:12px">${esc(c.consultas[0].titulo.slice(0, 70))}${c.consultas.length > 1 ? ' y más' : ''}</p>${hint}${pos}
+        <select class="f" data-lv="${i}" style="margin-top:8px">${opts.map(([v, l]) => `<option value="${esc(v)}" ${(c.accion || c.accionInicial) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
+    }).join('') + `<p class="err hide" id="lvErr"></p><button class="btn" id="lvGo" style="margin-top:14px">Guardar lo elegido</button>`;
+    document.querySelectorAll('[data-lv]').forEach((sel) => sel.onchange = () => { cs[+sel.dataset.lv].accion = sel.value; });
+    $('#lvGo').onclick = save;
+  };
+  const save = async () => {
+    const cs = st.cands, by = new Map(cs.filter((c) => c.tipo === 'persona').map((c) => [c.mail, c]));
+    const ops = []; const phoneFor = new Map();
+    for (const c of cs) { const a = c.accion || c.accionInicial; if (a.startsWith('unir:')) { const t = by.get(a.slice(5)); if (t) { phoneFor.set(t.mail, c); } } }
+    for (const c of cs) {
+      const a = c.accion || c.accionInicial; if (a === 'omitir' || a.startsWith('unir:')) continue;
+      let lineas = c.nuevas, tel = c.telefono, extra = [];
+      if (a === 'nuevo') lineas = c.lineas;
+      const joined = c.tipo === 'persona' ? phoneFor.get(c.mail) : null;
+      if (joined) { tel = tel || joined.telefono; lineas = [...lineas, ...(a === 'nuevo' ? joined.lineas : joined.lineas.filter((l) => !(c.dups[0]?.p.notas || '').includes(l)))]; }
+      ops.push({ c, a, lineas, tel });
+    }
+    if (!ops.length) { toast('No hay nada para guardar.', true); return; }
+    $('#lvGo').disabled = true;
+    let n = 0, m = 0;
+    const ok = await run(async () => {
+      for (const { c, a, lineas, tel } of ops) {
+        if (a === 'sumar') {
+          const p = c.dups[0].p; if (!lineas.length) continue;
+          const patch = { notas: [p.notas, ...(c.mail && !(p.notas || '').toLowerCase().includes(c.mail) ? ['Mail: ' + c.mail] : []), ...lineas].filter(Boolean).join('\n') };
+          if (!p.telefono && tel) patch.telefono = tel; if (!p.interes && c.interes) patch.interes = c.interes;
+          const { error } = await sb.from('crm_people').update(patch).eq('id', p.id); if (error) throw error; m++;
+        } else {
+          const notas = [c.mail ? 'Mail: ' + c.mail : '', ...lineas].filter(Boolean).join('\n');
+          const { error } = await sb.from('crm_people').insert({ nombre: c.nombreFinal, telefono: tel || '', origen: 'La Voz', interes: c.interes, notas, created_by: S.user?.email || '' }); if (error) throw error; n++;
+        }
+      }
+    }, 'Listo');
+    if (ok) { toast(`${n} leads nuevos, ${m} actualizados`); closeSheet(); } else $('#lvGo').disabled = false;
+  };
+  $('#lvFile').onchange = async (e) => {
+    for (const f of e.target.files) {
+      const rows = parseCsv(await f.text()), k = csvKind(rows);
+      if (k === 'interesados') st.I = rows; else if (k === 'consultas') st.C = rows; else toast('No reconozco el archivo ' + f.name, true);
+    }
+    st.cands = buildLaVozCandidates(st.I, st.C, S.people);
+    render();
+  };
+}
+
 function searchFields(p) {
   const zs = new Set(p.busca_zonas || []), ts = new Set(p.busca_tipos || []);
   const chip = (attr, v, on) => `<button type="button" class="chip ${on ? 'x-on' : 'x-off'}" ${attr}="${esc(v)}">${esc(v)}</button>`;
@@ -890,6 +959,7 @@ document.addEventListener('click', async (e) => {
     case 'op': S.op = b.dataset.v; vProps(); break;
     case 'pf': S.pf = b.dataset.v; S.personOffer = null; break;
     case 'pfil': S.pf = b.dataset.v; vPersonas(); break;
+    case 'laVoz': openLaVoz(); break;
     case 'newLead': openNewLead(view === 'ficha' ? arg : (S.personOffer || '')); break;
     case 'person': openPerson(b.dataset.id); break;
     case 'leadsOf': S.personOffer = arg; S.pf = 'Todos'; S.pq = ''; location.hash = 'personas'; break;
