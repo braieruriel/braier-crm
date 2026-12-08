@@ -3,7 +3,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -171,8 +171,9 @@ function vInicio() {
         <span class="mu" style="display:block;font-size:13px;margin-top:2px">${esc(ofs[0]?.name || p.busca || p.origen)}</span></span></button>`;
     }).join('')}</div>` : ''}
     <h2 style="margin-top:10px">Números</h2>
+    ${chartIntent()}
+    ${chartWeeks()}
     ${chartFunnel()}
-    ${chartDays()}
   </div>`;
   $('#gq').addEventListener('keydown', (e) => { if (e.key === 'Enter') globalSearch(e.target.value); });
 }
@@ -333,6 +334,7 @@ function openNewLead(preKey = '') {
       <label class="fl">Nombre<input class="f" name="nombre" autocomplete="off" placeholder="Juan Pérez" required></label>
       <label class="fl">Teléfono<input class="f" name="telefono" inputmode="tel" placeholder="351 555 1234"></label>
       <label class="fl">Origen<select class="f" name="origen">${ORIGENES.map((o) => `<option>${o}</option>`).join('')}</select></label>
+      <label class="fl">Interés<select class="f" name="interes">${INTERES.map((t) => `<option value="${t}">${t || 'Sin definir'}</option>`).join('')}</select></label>
       <label class="fl">Qué busca<input class="f" name="busca" placeholder="Alquiler 2 dorm. en Nueva Córdoba"></label>
       <label class="fl">Propiedad de interés<select class="f" name="offer">${offerOptions(preKey)}</select></label>
       <p class="err hide" id="nlErr"></p>
@@ -345,7 +347,7 @@ function openNewLead(preKey = '') {
     if (!nombre) { $('#nlErr').textContent = 'Escribí el nombre.'; $('#nlErr').classList.remove('hide'); return; }
     f.querySelector('button[type=submit]').disabled = true;
     const ok = await run(async () => {
-      const { data, error } = await sb.from('crm_people').insert({ nombre, telefono: f.telefono.value.trim(), origen: f.origen.value, busca: f.busca.value.trim(), created_by: S.user?.email || '' }).select('id').single();
+      const { data, error } = await sb.from('crm_people').insert({ nombre, telefono: f.telefono.value.trim(), origen: f.origen.value, interes: f.interes.value, busca: f.busca.value.trim(), created_by: S.user?.email || '' }).select('id').single();
       if (error) throw error;
       if (f.offer.value) { const [pid, op] = f.offer.value.split('|'); const r = await sb.from('crm_person_offers').insert({ person_id: data.id, property_id: pid, operation: op }); if (r.error) throw r.error; }
     }, 'Lead guardado');
@@ -452,18 +454,35 @@ function chartFunnel() {
     : '<p class="empty" style="padding:8px 0">Todavía no hay leads cargados. Cuando cargues, vas a ver cuántos hay en cada etapa.</p>';
   return `<div class="g chart"><h3>Embudo de leads</h3><p class="cs">Cuántas personas hay en cada etapa</p>${body}</div>`;
 }
-function chartDays() {
-  const now = Date.now();
-  const rows = S.offers.filter((o) => o.status === 'Disponible' && o.p.created_at)
-    .map((o) => ({ o, d: Math.max(0, Math.floor((now - new Date(o.p.created_at)) / 864e5)) }))
-    .sort((a, b) => b.d - a.d);
-  if (!rows.length) return '';
-  const top8 = rows.slice(0, 8), max = Math.max(1, top8[0].d), hot = rows.filter((r) => r.d > 60).length;
-  const avg = Math.round(rows.reduce((a, r) => a + r.d, 0) / rows.length);
-  return `<div class="g chart"><h3>Días en cartera</h3><p class="cs">Disponibles con más tiempo sin cerrar · promedio ${avg} días</p>
-    <div class="bars">${top8.map(({ o, d }) => `<a class="bar" href="#ficha/${encodeURIComponent(o.key)}" title="${esc(o.name)} · ${esc(o.op)}: ${d} días"><span class="bl">${esc(o.name)}</span><span class="bt"><span class="bf ${d > 60 ? 'hot' : ''}" style="display:block;width:${Math.max(3, d / max * 100)}%"></span></span><span class="bv">${d}${d > 60 ? ' ⚠' : ''}</span></a>`).join('')}</div>
-    <div class="key"><span><i style="background:#2AA9BC"></i>Hasta 60 días</span><span><i style="background:#DE7A30"></i>Más de 60 días${hot ? ` (${hot})` : ''}</span></div>
-    ${rows.length > 8 ? `<p class="mu" style="margin:10px 0 0;font-size:12px">Se muestran 8 de ${rows.length} disponibles.</p>` : ''}</div>`;
+const GRUPOS = [
+  ['Compra', ['Compra'], '#4A8FE0'],
+  ['Alquiler', ['Alquiler'], '#D0822A'],
+  ['Temporal', ['Temporal'], '#9B72E8'],
+  ['Propietarios y otros', ['Vender', 'Poner en alquiler', 'Tasación', 'Otro', ''], '#8A9AA0'],
+];
+function chartIntent() {
+  const tot = S.people.length;
+  const cnt = GRUPOS.map(([l, ks, c]) => [l, S.people.filter((p) => ks.includes(p.interes || '')).length, c]);
+  const sub = 'Qué busca cada persona cargada';
+  if (!tot) return `<div class="g chart"><h3>Leads por interés</h3><p class="cs">${sub}</p><p class="empty" style="padding:8px 0">Todavía no hay leads. Cuando cargues, vas a ver cuántos quieren comprar, alquilar o temporal.</p></div>`;
+  const pct = (v) => Math.round(v / tot * 100) + '%';
+  return `<div class="g chart"><div class="row" style="align-items:flex-end"><div><h3>Leads por interés</h3><p class="cs" style="margin-bottom:0">${sub}</p></div><p class="big" style="margin:0">${tot}</p></div>
+    <div class="seg" style="margin-top:14px">${cnt.filter(([, v]) => v).map(([l, v, c]) => `<i title="${esc(l)}: ${v}" style="flex:${v};background:${c}"></i>`).join('')}</div>
+    <div class="leg">${cnt.map(([l, v, c]) => `<div class="lg"><i style="background:${c}"></i><span>${esc(l)}</span><span class="n">${v}</span><span class="pc">${pct(v)}</span></div>`).join('')}</div>
+    ${S.people.some((p) => !p.interes) ? `<p class="mu" style="margin:12px 0 0;font-size:12px">${S.people.filter((p) => !p.interes).length} sin interés definido. Se completa en la ficha de cada persona.</p>` : ''}</div>`;
+}
+function chartWeeks() {
+  const mon = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+  const cur = mon(new Date()), W = 8;
+  const starts = Array.from({ length: W }, (_, i) => { const x = new Date(cur); x.setDate(x.getDate() - 7 * (W - 1 - i)); return x; });
+  const n = starts.map((st, i) => { const en = i < W - 1 ? starts[i + 1] : new Date(cur.getTime() + 7 * 864e5); return S.people.filter((p) => { const t = new Date(p.created_at); return t >= st && t < en; }).length; });
+  const total = n.reduce((a, b) => a + b, 0), max = Math.max(1, ...n);
+  const lab = (d) => d.getDate() + '/' + (d.getMonth() + 1);
+  const body = total
+    ? `<div class="cols">${n.map((v, i) => `<div class="c" title="Semana del ${lab(starts[i])}: ${v}"><span class="cv">${v || ''}</span><span class="cb ${i === W - 1 ? 'now' : ''} ${v ? '' : 'z'}" style="height:${v ? Math.max(8, v / max * 82) : 3}%"></span></div>`).join('')}</div>
+      <div class="cx">${starts.map((d) => `<span>${lab(d)}</span>`).join('')}</div>`
+    : '<p class="empty" style="padding:8px 0">Todavía no hay leads en las últimas 8 semanas.</p>';
+  return `<div class="g chart"><h3>Leads nuevos por semana</h3><p class="cs">Últimas 8 semanas${total ? ' · ' + n[W - 1] + ' esta semana' : ''}</p>${body}</div>`;
 }
 
 /* ---------- copiar texto ---------- */
@@ -549,12 +568,14 @@ function openSettings() {
   const lite = document.documentElement.classList.contains('lite');
   openSheet(`<div class="grab"></div><h3>Ajustes</h3>
     <p class="mu" style="margin:-6px 0 0;font-size:13px">${esc(S.user?.email || '')}</p>
-    <div class="g" style="padding:2px 16px"><button class="lrow" id="lite"><span>Modo liviano<span class="mu" style="display:block;font-size:12px">Menos efecto vidrio, más fluidez</span></span><span class="sw ${lite ? 'on' : ''}"></span></button>
+    <div class="g" style="padding:2px 16px"><button class="lrow" id="lite"><span>Modo liviano<span class="mu" style="display:block;font-size:12px">Sin desenfoque, más fluidez</span></span><span class="sw ${lite ? 'on' : ''}"></span></button>
+    <button class="lrow" id="dark"><span>Modo oscuro<span class="mu" style="display:block;font-size:12px">Fondo y tarjetas mucho más oscuros</span></span><span class="sw ${document.documentElement.classList.contains('dark') ? 'on' : ''}"></span></button>
     <button class="lrow" id="pw"><span>Cambiar contraseña</span><span class="mu">Cambiar</span></button>
     <a class="lrow" href="${WEB}/admin/" target="_blank" rel="noopener"><span>Panel de la web</span><span class="mu">Abrir</span></a></div>
     <button class="btn2" id="out">Cerrar sesión</button>
     <p class="mu" style="margin:0;font-size:12px;text-align:center">CRM Braier · versión ${VERSION}</p>`);
   $('#lite').onclick = () => { const on = !document.documentElement.classList.contains('lite'); document.documentElement.classList.toggle('lite', on); store.set('crm-lite', on ? '1' : '0'); $('#lite .sw').classList.toggle('on', on); };
+  $('#dark').onclick = () => { const on = !document.documentElement.classList.contains('dark'); setDark(on); store.set('crm-dark', on ? '1' : '0'); $('#dark .sw').classList.toggle('on', on); };
   $('#out').onclick = async () => { await sb.auth.signOut(); location.hash = ''; location.reload(); };
   $('#pw').onclick = () => openPassword();
 }
@@ -649,6 +670,11 @@ $('#loginForm').addEventListener('submit', async (e) => {
   start(data.session);
 });
 
+function setDark(on) {
+  document.documentElement.classList.toggle('dark', on);
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = on ? '#04090A' : '#0F4552';
+}
+if (store.get('crm-dark') === '1') setDark(true);
 if (store.get('crm-lite') === '1' || (navigator.deviceMemory && navigator.deviceMemory <= 2 && store.get('crm-lite') !== '0')) document.documentElement.classList.add('lite');
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {}));
 sb.auth.getSession().then(({ data }) => start(data.session));
