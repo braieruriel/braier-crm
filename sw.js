@@ -1,6 +1,6 @@
 // CRM Braier: guarda la pantalla para abrir rápido y sin conexión. Los datos siempre vienen de Supabase.
-const CACHE = 'crm-braier-v7';
-const SHELL = ['./', './app.js', './manifest.webmanifest', './icon.svg', './icon-maskable.svg'];
+const CACHE = 'crm-braier-v8';
+const SHELL = ['./', './app.js', './leadparse.js', './manifest.webmanifest', './icon.svg', './icon-maskable.svg'];
 const SCOPE = self.registration.scope;
 
 self.addEventListener('install', (e) => {

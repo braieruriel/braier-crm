@@ -1,9 +1,10 @@
+import { parseLead, findDuplicates } from './leadparse.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/+esm';
 
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -17,7 +18,7 @@ const S = { user: null, props: new Map(), details: [], offers: [], byKey: new Ma
 
 const OPS = ['Todas', 'Venta', 'Alquiler', 'Temporal'];
 const ESTADOS = ['nuevo', 'contactado', 'visita', 'cerrado', 'descartado'];
-const ORIGENES = ['WhatsApp', 'ZonaProp', 'Marketplace', 'Instagram', 'Facebook', 'Web', 'La Voz', 'Cartel', 'Recomendación', 'Otro'];
+const ORIGENES = ['WhatsApp', 'WhatsApp Business', 'ZonaProp', 'Marketplace', 'Instagram', 'Facebook', 'Web', 'La Voz', 'Cartel', 'Recomendación', 'Otro'];
 const TIPOS_P = ['Interesado', 'Propietario', 'Inquilino', 'Colega', 'Otro'];
 const INTERES = ['', 'Alquiler', 'Compra', 'Temporal', 'Vender', 'Poner en alquiler', 'Tasación', 'Otro'];
 const COMODIDADES = ['Balcón', 'Patio', 'Jardín', 'Terraza', 'Pileta', 'Quincho', 'Asador', 'Cochera', 'Baulera', 'Ascensor', 'Seguridad 24 h', 'Amoblado', 'Apto crédito', 'Gas natural', 'Aire acondicionado'];
@@ -374,17 +375,68 @@ const offerOptions = (sel = '') => `<option value="">Sin propiedad</option>` + S
 function openNewLead(preKey = '') {
   openSheet(`<div class="grab"></div><h3>Nuevo lead</h3>
     <form id="nl" style="display:flex;flex-direction:column;gap:12px" novalidate>
-      <label class="fl">Nombre<input class="f" name="nombre" autocomplete="off" placeholder="Juan Pérez" required></label>
-      <label class="fl">Teléfono<input class="f" name="telefono" inputmode="tel" placeholder="351 555 1234"></label>
-      <label class="fl">Origen<select class="f" name="origen">${ORIGENES.map((o) => `<option>${o}</option>`).join('')}</select></label>
+      <label class="fl">Contame del cliente (dictá o pegá el chat)
+        <textarea class="f" name="raw" id="nlRaw" style="min-height:130px;font-size:17px" placeholder="Ej: Juan Pérez, 351 555 1234, busca alquilar depto de 2 dormitorios en Nueva Córdoba hasta $400.000, con cochera"></textarea></label>
+      <button class="btn2" type="button" id="nlParse">Interpretar y completar los campos</button>
+      <p class="mu" id="nlHint" style="margin:-4px 0 0;font-size:12px">Tocá el micrófono del teclado para dictar. Después revisá los campos de abajo: nada se guarda hasta que toques Guardar.</p>
+      <div id="nlDup"></div>
+      <label class="fl">Nombre<input class="f" name="nombre" autocomplete="off" placeholder="Juan Pérez" required style="font-size:17px"></label>
+      <label class="fl">Teléfono<input class="f" name="telefono" inputmode="tel" placeholder="351 555 1234" style="font-size:17px"></label>
+      <label class="fl">Fuente<select class="f" name="origen">${ORIGENES.map((o) => `<option>${o}</option>`).join('')}</select></label>
       <label class="fl">Interés<select class="f" name="interes">${INTERES.map((t) => `<option value="${t}">${t || 'Sin definir'}</option>`).join('')}</select></label>
-      <label class="fl">Nota rápida<input class="f" name="notas" placeholder="Lo que te contó en el primer mensaje"></label>
+      ${searchFields({})}
+      <label class="fl">Notas<textarea class="f" name="notas" style="min-height:80px" placeholder="Lo que te contó en el primer mensaje"></textarea></label>
       <label class="fl">Propiedad de interés<select class="f" name="offer">${offerOptions(preKey)}</select></label>
-      <p class="mu" style="margin:-4px 0 0;font-size:12px">Si elegís Compra, Alquiler o Temporal, después te abro la ficha para cargar qué busca y activar los matches.</p>
       <p class="err hide" id="nlErr"></p>
       <button class="btn" type="submit">Guardar lead</button></form>`);
   const f = $('#nl');
-  f.nombre.focus();
+  wireSearch(f);
+  $('#nlRaw').focus();
+  const setChips = (attr, vals) => f.querySelectorAll(`[${attr}]`).forEach((b) => { const on = vals.includes(b.getAttribute(attr)); b.classList.toggle('x-on', on); b.classList.toggle('x-off', !on); });
+  const guessOrigen = (t) => { t = t.toLowerCase(); return /zona\s?prop/.test(t) ? 'ZonaProp' : /la voz|clasificados/.test(t) ? 'La Voz' : /marketplace/.test(t) ? 'Marketplace' : /instagram/.test(t) ? 'Instagram' : /facebook/.test(t) ? 'Facebook' : ''; };
+  let nlDupPick = null;
+  const checkDup = () => {
+    const found = findDuplicates(S.people, { nombre: f.nombre.value.trim(), telefono: f.telefono.value });
+    const box = $('#nlDup');
+    if (!found.length || nlDupPick === 'distinto') { box.innerHTML = ''; return; }
+    const top = found[0], p = top.p;
+    box.innerHTML = `<div class="g" style="padding:14px 16px;border:1px solid ${top.nivel === 'seguro' ? '#FFB4B4' : 'var(--pe2)'}">
+      <p style="margin:0;font-weight:650">${top.nivel === 'seguro' ? 'Ya existe: mismo teléfono' : 'Posible duplicado'}</p>
+      <p class="mu" style="margin:4px 0 10px;font-size:13px">${esc(p.nombre)} · ${esc([p.origen, p.telefono, cap(p.estado)].filter(Boolean).join(' · '))}${found.length > 1 ? ` · y ${found.length - 1} más` : ''}</p>
+      <div class="grid2"><button type="button" class="btn" id="dupJoin">Sumar a ${esc(firstName(p.nombre))}</button><button type="button" class="btn2" id="dupNo">Es otra persona</button></div></div>`;
+    $('#dupNo').onclick = () => { nlDupPick = 'distinto'; box.innerHTML = ''; };
+    $('#dupJoin').onclick = async () => {
+      const nota = f.notas.value.trim() || $('#nlRaw').value.trim();
+      const fecha = new Date().toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
+      const patch = { notas: [p.notas, `[${fecha}] Nueva consulta por ${f.origen.value}${nota ? ': ' + nota : ''}`].filter(Boolean).join('\n') };
+      if (!p.telefono && f.telefono.value.trim()) patch.telefono = f.telefono.value.trim();
+      if (!p.interes && f.interes.value) patch.interes = f.interes.value;
+      if (await run(async () => {
+        const { error } = await sb.from('crm_people').update(patch).eq('id', p.id); if (error) throw error;
+        if (f.offer.value) { const [pid, op] = f.offer.value.split('|'); const r = await sb.from('crm_person_offers').upsert({ person_id: p.id, property_id: pid, operation: op }); if (r.error) throw r.error; }
+      }, 'Consulta sumada a ' + firstName(p.nombre))) { closeSheet(); setTimeout(() => openPerson(p.id), 380); }
+    };
+  };
+  f.nombre.addEventListener('input', debounce(checkDup, 250));
+  f.telefono.addEventListener('input', debounce(checkDup, 250));
+  $('#nlParse').onclick = () => {
+    const raw = $('#nlRaw').value;
+    if (!raw.trim()) { $('#nlHint').textContent = 'Primero dictá o pegá algo en el cuadro de arriba.'; return; }
+    const r = parseLead(raw, { zonas: ZONAS, tipos: TIPOS });
+    if (r.nombre) f.nombre.value = r.nombre;
+    if (r.telefono) f.telefono.value = r.telefono;
+    const og = guessOrigen(raw); if (og) f.origen.value = og;
+    if (r.interes) { f.interes.value = r.interes; f.interes.dispatchEvent(new Event('change')); }
+    setChips('data-zs', r.zonas); setChips('data-ts', r.tipos);
+    if (r.dorm) f.dmin.value = String(Math.min(r.dorm, 5));
+    if (r.banos) f.bmin.value = String(Math.min(r.banos, 4));
+    if (r.pmax) { f.pmax.value = r.pmax.toLocaleString('es-AR'); f.pmon.value = r.pmon; }
+    f.querySelector('[data-tg="coch"]').classList.toggle('x-on', r.cochera); f.querySelector('[data-tg="coch"]').classList.toggle('x-off', !r.cochera);
+    f.querySelector('[data-tg="masc"]').classList.toggle('x-on', r.mascotas); f.querySelector('[data-tg="masc"]').classList.toggle('x-off', !r.mascotas);
+    if (!f.notas.value) f.notas.value = raw.trim().slice(-1500);
+    $('#nlHint').textContent = 'Listo. Revisá cada campo y corregí lo que haga falta antes de guardar.';
+    nlDupPick = null; checkDup();
+  };
   f.onsubmit = async (e) => {
     e.preventDefault();
     const nombre = f.nombre.value.trim();
@@ -392,12 +444,12 @@ function openNewLead(preKey = '') {
     f.querySelector('button[type=submit]').disabled = true;
     const intr = f.interes.value; let newId = null;
     const ok = await run(async () => {
-      const { data, error } = await sb.from('crm_people').insert({ nombre, telefono: f.telefono.value.trim(), origen: f.origen.value, interes: intr, notas: f.notas.value.trim(), created_by: S.user?.email || '' }).select('id').single();
+      const { data, error } = await sb.from('crm_people').insert({ nombre, telefono: f.telefono.value.trim(), origen: f.origen.value, interes: intr, notas: f.notas.value.trim(), created_by: S.user?.email || '', ...readSearch(f) }).select('id').single();
       if (error) throw error;
       newId = data.id;
       if (f.offer.value) { const [pid, op] = f.offer.value.split('|'); const r = await sb.from('crm_person_offers').insert({ person_id: data.id, property_id: pid, operation: op }); if (r.error) throw r.error; }
     }, 'Lead guardado');
-    if (ok) { closeSheet(); if (newId && SEARCH_INTS.includes(intr)) setTimeout(() => openPerson(newId), 380); } else f.querySelector('button[type=submit]').disabled = false;
+    if (ok) closeSheet(); else f.querySelector('button[type=submit]').disabled = false;
   };
 }
 function searchFields(p) {
