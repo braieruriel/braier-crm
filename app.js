@@ -3,7 +3,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -77,7 +77,7 @@ const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = se
 /* ---------- datos ---------- */
 async function loadAll() {
   const [p, d, pe, l, c] = await Promise.all([
-    sb.from('braier_properties').select('id,card_title,title,location,price_label,operation,property_type,commercial_status,commercial_offers,published,catalog_archived,description,contract'),
+    sb.from('braier_properties').select('id,card_title,title,location,price_label,operation,property_type,commercial_status,commercial_offers,published,catalog_archived,description,contract,created_at'),
     sb.from('crm_offer_details').select('*'),
     sb.from('crm_people').select('*').eq('activo', true).order('created_at', { ascending: false }),
     sb.from('crm_person_offers').select('*'),
@@ -148,8 +148,8 @@ function vInicio() {
   top('Hola', cap(d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })), { avatar: true });
   const n = (op) => S.offers.filter((o) => o.op === op).length;
   const act = S.people.filter((p) => !['cerrado', 'descartado'].includes(p.estado));
-  const nuevos = S.people.filter((p) => p.estado === 'nuevo').length;
   const hoy = act.filter((p) => p.proxima_fecha && new Date(p.proxima_fecha) <= endToday()).sort((a, b) => new Date(a.proxima_fecha) - new Date(b.proxima_fecha));
+  const nm = (S.matches || []).filter((m) => m.estado === 'nuevo').length;
   $('#main').innerHTML = `<div class="view">
     <label class="search g">${ICON.search}<input id="gq" placeholder="Buscar propiedad o persona" enterkeyhint="search" aria-label="Buscar"></label>
     <a href="#propiedades" class="stats g">
@@ -158,19 +158,21 @@ function vInicio() {
       <div><p class="mid">${n('Venta')}</p><p class="sm">Venta</p></div>
       <div><p class="mid">${n('Temporal')}</p><p class="sm">Temporal</p></div>
     </a>
-    <div class="grid2">
-      <a href="#personas" class="tile gl" data-act="pf" data-v="nuevo"><p class="sm" style="margin:0">Leads nuevos</p><p class="v">${nuevos}</p></a>
-      <a href="#personas" class="tile gl" data-act="pf" data-v="Todos"><p class="sm" style="margin:0">Seguimientos hoy</p><p class="v">${hoy.length}</p></a>
-    </div>
-    <button class="btn" data-act="newLead">${ICON.plus}Nuevo lead</button>
-    <div class="row"><h2>Para hoy</h2><a href="#personas" class="mu" style="font-size:13px">Ver todo</a></div>
-    <div class="g" style="padding:2px 16px">${hoy.length ? hoy.slice(0, 8).map((p) => {
+    <button class="tile gl" data-act="matches" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <span><span class="sm" style="display:block;margin:0">Matches para revisar</span><span class="v" style="display:block">${nm}</span></span>
+      <span class="mu" style="font-size:12px;text-align:right;max-width:55%">${S.matches ? (nm ? 'Leads que coinciden con propiedades' : 'Sin matches nuevos') : 'Se activan cuando los leads tengan su búsqueda cargada'}</span></button>
+    <button class="btn btnk" data-act="newLead">${ICON.plus}Nuevo lead</button>
+    ${hoy.length ? `<div class="row"><h2>Para hoy</h2><a href="#personas" class="mu" style="font-size:13px">Ver todo</a></div>
+    <div class="g" style="padding:2px 16px">${hoy.slice(0, 8).map((p) => {
       const late = new Date(p.proxima_fecha) < today0();
       const ofs = offersOf(p);
       return `<button class="task" data-act="person" data-id="${esc(p.id)}"><span class="time ${late ? 'late' : ''}">${late ? 'Vencido' : esc(new Date(p.proxima_fecha).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }))}</span>
         <span style="min-width:0;display:block"><span style="display:block;font-size:15px;font-weight:550">${esc(p.proxima_accion || 'Seguimiento')}: ${esc(p.nombre)}</span>
         <span class="mu" style="display:block;font-size:13px;margin-top:2px">${esc(ofs[0]?.name || p.busca || p.origen)}</span></span></button>`;
-    }).join('') : '<p class="empty">Sin tareas para hoy. Las próximas acciones de cada persona aparecen acá.</p>'}</div>
+    }).join('')}</div>` : ''}
+    <h2 style="margin-top:10px">Números</h2>
+    ${chartFunnel()}
+    ${chartDays()}
   </div>`;
   $('#gq').addEventListener('keydown', (e) => { if (e.key === 'Enter') globalSearch(e.target.value); });
 }
@@ -198,8 +200,8 @@ function listProps() {
   $('#plist').innerHTML = rows.length ? rows.map((o) => {
     const n = leadsOf(o).length;
     return `<a class="item card" href="#ficha/${encodeURIComponent(o.key)}">
-      <div class="row" style="align-items:flex-start"><div style="min-width:0"><p class="t">${esc(o.name)}</p><p class="s">${esc(o.op)} · ${esc(o.loc || o.d.tipo)}</p></div>
-      <span class="badge ${stCls(o.status)}">${esc(o.status)}</span></div>
+      <div class="row" style="margin-bottom:8px"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span class="badge ${stCls(o.status)}">${esc(o.status)}</span></div>
+      <div style="min-width:0"><p class="t">${esc(o.name)}</p><p class="s">${esc([o.d.tipo, o.loc].filter(Boolean).join(' · '))}</p></div>
       <div class="row" style="margin-top:10px"><p style="margin:0;font-size:17px;font-weight:650">${esc(o.price || 'Precio a confirmar')}</p>
       <p class="mu" style="margin:0;font-size:13px">${n ? n + (n === 1 ? ' interesado' : ' interesados') : (o.p.published ? 'En la web' : 'No publicada')}</p></div></a>`;
   }).join('') : '<p class="empty">No hay propiedades con ese filtro.</p>';
@@ -236,7 +238,7 @@ function vFicha(key) {
   const lastCh = S.changes.find((c) => c.property_id === o.pid && c.operation === o.op);
   $('#main').innerHTML = `<div class="view">
     <div class="row">
-      <span class="badge" style="background:rgba(255,255,255,.1)">${esc(o.op)} · ${esc(d.tipo || 'Propiedad')}</span>
+      <span style="display:flex;align-items:center;gap:8px;min-width:0"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span class="mu" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.tipo || '')}</span></span>
       <button class="gl" style="height:38px;padding:0 12px 0 14px;border-radius:999px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:550" data-act="leadsOf">${leads.length} ${leads.length === 1 ? 'interesado' : 'interesados'}${ICON.next}</button>
     </div>
     <div class="hero g">${ICON.cam}<div><p style="margin:0;font-size:14px;font-weight:550">Fotos en Drive</p>
@@ -440,6 +442,30 @@ function openEdit({ title, value = '', multi = false, hint = '', placeholder = '
   $('#efc').onclick = () => closeSheet();
   f.onsubmit = async (e) => { e.preventDefault(); const v = inp.value.trim(); if (v === String(value).trim()) { closeSheet(); return; } f.querySelector('button[type=submit]').disabled = true; if (await onSave(v)) closeSheet(); else f.querySelector('button[type=submit]').disabled = false; };
 }
+/* ---------- gráficos ---------- */
+const ETAPAS = [['nuevo', 'Nuevos'], ['contactado', 'Contactados'], ['visita', 'Con visita'], ['cerrado', 'Cerrados']];
+function chartFunnel() {
+  const c = ETAPAS.map(([k, l]) => [l, S.people.filter((p) => p.estado === k).length]);
+  const max = Math.max(1, ...c.map(([, v]) => v));
+  const body = S.people.length
+    ? `<div class="bars">${c.map(([l, v]) => `<div class="bar" title="${esc(l)}: ${v}"><span class="bl">${esc(l)}</span><span class="bt"><span class="bf" style="display:block;width:${v ? Math.max(3, v / max * 100) : 0}%"></span></span><span class="bv">${v}</span></div>`).join('')}</div>`
+    : '<p class="empty" style="padding:8px 0">Todavía no hay leads cargados. Cuando cargues, vas a ver cuántos hay en cada etapa.</p>';
+  return `<div class="g chart"><h3>Embudo de leads</h3><p class="cs">Cuántas personas hay en cada etapa</p>${body}</div>`;
+}
+function chartDays() {
+  const now = Date.now();
+  const rows = S.offers.filter((o) => o.status === 'Disponible' && o.p.created_at)
+    .map((o) => ({ o, d: Math.max(0, Math.floor((now - new Date(o.p.created_at)) / 864e5)) }))
+    .sort((a, b) => b.d - a.d);
+  if (!rows.length) return '';
+  const top8 = rows.slice(0, 8), max = Math.max(1, top8[0].d), hot = rows.filter((r) => r.d > 60).length;
+  const avg = Math.round(rows.reduce((a, r) => a + r.d, 0) / rows.length);
+  return `<div class="g chart"><h3>Días en cartera</h3><p class="cs">Disponibles con más tiempo sin cerrar · promedio ${avg} días</p>
+    <div class="bars">${top8.map(({ o, d }) => `<a class="bar" href="#ficha/${encodeURIComponent(o.key)}" title="${esc(o.name)} · ${esc(o.op)}: ${d} días"><span class="bl">${esc(o.name)}</span><span class="bt"><span class="bf ${d > 60 ? 'hot' : ''}" style="display:block;width:${Math.max(3, d / max * 100)}%"></span></span><span class="bv">${d}${d > 60 ? ' ⚠' : ''}</span></a>`).join('')}</div>
+    <div class="key"><span><i style="background:#2AA9BC"></i>Hasta 60 días</span><span><i style="background:#DE7A30"></i>Más de 60 días${hot ? ` (${hot})` : ''}</span></div>
+    ${rows.length > 8 ? `<p class="mu" style="margin:10px 0 0;font-size:12px">Se muestran 8 de ${rows.length} disponibles.</p>` : ''}</div>`;
+}
+
 /* ---------- copiar texto ---------- */
 async function copyText(t) {
   if (!t) { toast('No hay texto para copiar.', true); return; }
@@ -572,6 +598,7 @@ document.addEventListener('click', async (e) => {
     case 'editD': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l || DETAIL_LABEL[k] || k, value: o.d[k] || '', placeholder: k.endsWith('_url') ? 'https://…' : '', mode: /^sup_/.test(k) ? 'decimal' : '', onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;
     case 'editDT': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l || DETAIL_LABEL[k], value: o.d[k] || '', multi: true, onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;
     case 'editWeb': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l, value: k === 'description' ? o.desc : o.contract, multi: true, hint: 'Este texto se publica en la web.', onSave: (v) => run(() => saveOffer(o, { [k]: v }), 'Guardado. Se ve en la web.') }); } break;
+    case 'matches': toast(S.matches ? 'Abriendo matches…' : 'Las alertas de match se activan en el próximo paso.'); break;
     case 'copyTxt': if (o) copyText(b.dataset.k === 'description' ? o.desc : (o.d[b.dataset.k] || '')); break;
     case 'pick': if (o) openPick(o, b.dataset.k); break;
     case 'masc': if (o) { const v = b.dataset.v; run(() => saveDetail(o, { mascotas: o.d.mascotas === v ? '' : v })); } break;
