@@ -3,7 +3,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -231,7 +231,7 @@ function vFicha(key) {
   const d = o.d, leads = leadsOf(o), rent = o.op !== 'Venta';
   top('Ficha', o.op + ' · ' + o.status, { back: 'Propiedades' });
   const tile = (k, l) => `<button class="tilef g" data-act="${PICKED.has(k) ? 'pick' : 'editD'}" data-k="${k}" data-l="${esc(l)}"><p class="sm" style="margin:0">${esc(l)}</p><p class="tv ${d[k] ? '' : 'ph'}">${esc(fmtTile(k, d[k]) || (PICKED.has(k) ? 'Elegir' : 'Completar'))}</p></button>`;
-  const txt = (k, l, val, act) => `<div class="row"><p class="lbl">${esc(l)}</p><button class="link" data-act="${act}" data-k="${k}" data-l="${esc(l)}">Editar</button></div>
+  const txt = (k, l, val, act) => `<div class="row"><p class="lbl">${esc(l)}</p><span style="display:flex;gap:16px">${['description', 'condiciones_requisitos'].includes(k) ? `<button class="link" data-act="copyTxt" data-k="${k}">Copiar</button>` : ''}<button class="link" data-act="${act}" data-k="${k}" data-l="${esc(l)}">Editar</button></span></div>
     <button class="txt g ${val ? '' : 'ph'}" data-act="${act}" data-k="${k}" data-l="${esc(l)}">${esc(val || 'Tocá para completar')}</button>`;
   const lastCh = S.changes.find((c) => c.property_id === o.pid && c.operation === o.op);
   $('#main').innerHTML = `<div class="view">
@@ -253,12 +253,12 @@ function vFicha(key) {
     <p class="lbl">Comodidades</p>
     <div class="chips" style="flex-wrap:wrap">${COMODIDADES.map((c) => `<button class="chip ${(d.comodidades || []).includes(c) ? 'x-on' : 'x-off'}" data-act="amen" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     ${rent ? `<p class="lbl">Mascotas</p><div class="chips" style="flex-wrap:wrap">${[...MASC, ...(d.mascotas && !MASC.includes(d.mascotas) ? [d.mascotas] : [])].map((m) => `<button class="chip ${d.mascotas === m ? 'on' : ''}" data-act="masc" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>` : ''}
-    ${txt('description', 'Características (se ven en la web)', o.desc, 'editWeb')}
+    ${txt('description', 'Descripción comercial (se ve en la web)', o.desc, 'editWeb')}
     ${rent ? txt('requisitos', 'Requisitos y garantías', d.requisitos, 'editDT') : ''}
     ${rent ? `<div class="grid2">${tile('contrato', 'Contrato')}${tile('ajuste', 'Ajuste')}</div>` : ''}
     ${rent ? txt('gastos_ingreso', 'Gastos de ingreso', d.gastos_ingreso, 'editDT') : ''}
     ${rent ? `<div class="grid2">${tile('deposito', 'Depósito')}</div>` : ''}
-    ${txt('contract', 'Condiciones (se ven en la web)', o.contract, 'editWeb')}
+    ${txt('condiciones_requisitos', 'Condiciones y requisitos', d.condiciones_requisitos, 'editDT')}
     ${txt('notas', 'Notas internas', d.notas, 'editDT')}
     <p class="lbl">Publicación y archivos</p>
     <div class="g" style="padding:2px 16px">
@@ -440,6 +440,18 @@ function openEdit({ title, value = '', multi = false, hint = '', placeholder = '
   $('#efc').onclick = () => closeSheet();
   f.onsubmit = async (e) => { e.preventDefault(); const v = inp.value.trim(); if (v === String(value).trim()) { closeSheet(); return; } f.querySelector('button[type=submit]').disabled = true; if (await onSave(v)) closeSheet(); else f.querySelector('button[type=submit]').disabled = false; };
 }
+/* ---------- copiar texto ---------- */
+async function copyText(t) {
+  if (!t) { toast('No hay texto para copiar.', true); return; }
+  try { await navigator.clipboard.writeText(t); }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove();
+    if (!ok) { toast('No se pudo copiar. Mantené apretado el texto.', true); return; }
+  }
+  toast('Copiado. Listo para pegar.');
+}
+
 /* ---------- selectores ---------- */
 function openPick(o, k) {
   if (k === 'cochera') return openCochera(o);
@@ -560,6 +572,7 @@ document.addEventListener('click', async (e) => {
     case 'editD': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l || DETAIL_LABEL[k] || k, value: o.d[k] || '', placeholder: k.endsWith('_url') ? 'https://…' : '', mode: /^sup_/.test(k) ? 'decimal' : '', onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;
     case 'editDT': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l || DETAIL_LABEL[k], value: o.d[k] || '', multi: true, onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;
     case 'editWeb': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l, value: k === 'description' ? o.desc : o.contract, multi: true, hint: 'Este texto se publica en la web.', onSave: (v) => run(() => saveOffer(o, { [k]: v }), 'Guardado. Se ve en la web.') }); } break;
+    case 'copyTxt': if (o) copyText(b.dataset.k === 'description' ? o.desc : (o.d[b.dataset.k] || '')); break;
     case 'pick': if (o) openPick(o, b.dataset.k); break;
     case 'masc': if (o) { const v = b.dataset.v; run(() => saveDetail(o, { mascotas: o.d.mascotas === v ? '' : v })); } break;
     case 'amen': if (o) { const set = new Set(o.d.comodidades || []); set.has(b.dataset.v) ? set.delete(b.dataset.v) : set.add(b.dataset.v); b.classList.toggle('x-on'); b.classList.toggle('x-off'); run(() => saveDetail(o, { comodidades: [...set] })); } break;
