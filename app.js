@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -370,13 +370,14 @@ function openShare(o) {
 }
 
 /* ---------- Personas ---------- */
+// Etiquetas visibles. Las viejas (caliente, sinresp, sinpres) quedan guardadas en el dato pero no se muestran.
 const TAGS = [
-  { id: 'caliente', label: 'Caliente' },
-  { id: 'sinresp', label: 'Sin responder' },
+  { id: 'muyint', label: 'Muy interesado' },
+  { id: 'norespondio', label: 'No respondió' },
   { id: 'paseo', label: 'Solo paseo' },
-  { id: 'sinpres', label: 'Sin presupuesto' },
 ];
 const TAG_LABEL = Object.fromEntries(TAGS.map((t) => [t.id, t.label]));
+const shownTags = (p) => (p.etiquetas || []).filter((t) => TAG_LABEL[t]);
 const WHO = {
   uriel: { label: 'Uriel', ini: 'U', cls: 'w-uriel' },
   papa: { label: 'Bernardo', ini: 'B', cls: 'w-papa' },
@@ -476,14 +477,14 @@ function listPeople() {
   const withMove = rows.map((p) => ({ p, lm: lastMove(p) })).sort((a, b) => new Date(b.lm.at) - new Date(a.lm.at));
   $('#pcount').textContent = rows.length === 1 ? '1 persona' : rows.length + ' personas';
   $('#perlist').innerHTML = withMove.length ? withMove.map(({ p, lm }) => {
-    const r = who(p.responsable || ''), tags = p.etiquetas || [];
+    const r = who(p.responsable || ''), tags = shownTags(p);
     const late = p.proxima_fecha && new Date(p.proxima_fecha) < today0() && !['cerrado', 'descartado'].includes(p.estado);
     return `<button class="item card" data-act="person" data-id="${esc(p.id)}" style="display:flex;gap:12px">
       <span class="wav ${r.cls}" aria-label="Responsable: ${esc(r.label)}">${esc(r.ini)}</span>
       <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px">
         <span class="row" style="align-items:baseline"><span class="t" style="font-size:16px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.nombre)}</span><span class="mu" style="font-size:12px;white-space:nowrap">${esc(fmtAgo(lm.at))}</span></span>
         <span class="s" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0">${esc([origenLabel(p), p.interes].filter(Boolean).join(' · '))}<span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
-        ${tags.length ? `<span style="display:flex;flex-wrap:wrap;gap:4px">${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t] || t)}</span>`).join('')}</span>` : ''}
+        ${tags.length ? `<span style="display:flex;flex-wrap:wrap;gap:4px">${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>` : ''}
         <span style="font-size:13px;color:rgba(237,244,246,.88);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${esc(lm.label)}:</b> ${esc(lm.text)}</span>
         ${p.proxima_accion || p.proxima_fecha ? `<span style="font-size:13px;font-weight:550;color:${late ? '#FFB4B4' : 'var(--pe2)'}">${esc(p.proxima_accion || 'Seguimiento')}${p.proxima_fecha ? ' · ' + esc(late ? 'vencido ' + fmtWhen(p.proxima_fecha).toLowerCase() : fmtWhen(p.proxima_fecha)) : ''}</span>` : ''}
       </span></button>`;
