@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.9.1';
+const VERSION = '1.10.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -53,6 +53,7 @@ function errMsg(e) {
   if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Sin conexión. Probá de nuevo.';
   if (/Acceso denegado|permission|42501|row-level/i.test(m)) return 'Tu usuario no tiene permiso para esto.';
   if (/inválidos|22023/i.test(m)) return 'Algún dato no es válido. Revisalo.';
+  if (/"Ambos"/.test(m)) return m;
   return 'No se pudo guardar. Probá de nuevo.';
 }
 const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
@@ -379,6 +380,7 @@ const TAG_LABEL = Object.fromEntries(TAGS.map((t) => [t.id, t.label]));
 const WHO = {
   uriel: { label: 'Uriel', ini: 'U', cls: 'w-uriel' },
   papa: { label: 'Bernardo', ini: 'B', cls: 'w-papa' },
+  ambos: { label: 'Ambos', ini: 'UB', cls: 'w-ambos' },
   '': { label: 'Sin asignar', ini: '?', cls: 'w-none' },
   registro: { label: 'Registro', ini: '•', cls: 'w-reg' },
 };
@@ -416,9 +418,20 @@ async function addNote(p, texto, tipo = 'nota', autor = viewer()) {
   const { error } = await sb.from('crm_person_notes').insert({ person_id: p.id, autor: autor || 'registro', tipo, texto, created_by: S.user?.email || '' });
   if (error) throw error;
 }
-async function patchPerson(p, patch) {
-  const { error } = await sb.from('crm_people').update(patch).eq('id', p.id); if (error) throw error;
+// Une responsables: si ya era de uno y llega del otro, queda "ambos".
+const mergeOwner = (a, b) => (!a ? (b || '') : (!b || a === b || a === 'ambos') ? a : 'ambos');
+const AMBOS_PEND = 'La opción "Ambos" todavía no está activada en la base. Se activa en unos días.';
+// Guarda cambios de una persona. Si la base todavía no acepta "ambos", guarda lo demás igual.
+async function savePerson(id, patch) {
+  let { error } = await sb.from('crm_people').update(patch).eq('id', id);
+  if (error && error.code === '23514' && patch.responsable === 'ambos') {
+    const { responsable, ...rest } = patch;
+    if (!Object.keys(rest).length) throw new Error(AMBOS_PEND);
+    ({ error } = await sb.from('crm_people').update(rest).eq('id', id));
+  }
+  if (error) throw error;
 }
+async function patchPerson(p, patch) { await savePerson(p.id, patch); }
 function askViewer(then) {
   openSheet(`<div class="grab"></div><h3>¿Quién usa este dispositivo?</h3>
     <p class="mu" style="margin:-4px 0 0;font-size:14px">Así las notas y los mensajes quedan a tu nombre. Se recuerda en este celular y lo podés cambiar arriba, en Personas.</p>
@@ -432,11 +445,12 @@ function vPersonas() {
   const offer = S.personOffer ? S.byKey.get(S.personOffer) : null;
   top('Personas', offer ? 'Interesados en ' + offer.name : 'Usando como ' + (viewer() ? WHO[viewer()].label : '—'), offer ? { back: 'Volver', right: viewerToggle() } : { right: viewerToggle() });
   const base = S.people;
-  const nResp = (k) => base.filter((p) => k === 'todos' || (p.responsable || '') === k).length;
+  const ofResp = (p, k) => k === 'todos' || (p.responsable || '') === k || ((k === 'uriel' || k === 'papa') && p.responsable === 'ambos');
+  const nResp = (k) => base.filter((p) => ofResp(p, k)).length;
   $('#main').innerHTML = `<div class="view">
     <label class="search g">${ICON.search}<input id="peq" placeholder="Buscar por nombre o teléfono" value="${esc(S.pq)}" aria-label="Buscar persona"></label>
     <p class="lbl" style="margin:0">¿De quién es?</p>
-    <div class="chips">${[['todos', 'Todos'], ['uriel', 'Uriel'], ['papa', 'Bernardo'], ['', 'Sin asignar']].map(([k, l]) => `<button class="chip ${S.fResp === k ? 'on' : ''}" data-act="fresp" data-v="${k}">${l} <span class="mu" style="font-weight:500">${nResp(k)}</span></button>`).join('')}</div>
+    <div class="chips">${[['todos', 'Todos'], ['uriel', 'Uriel'], ['papa', 'Bernardo'], ['ambos', 'Ambos'], ['', 'Sin asignar']].map(([k, l]) => `<button class="chip ${S.fResp === k ? 'on' : ''}" data-act="fresp" data-v="${k}">${l} <span class="mu" style="font-weight:500">${nResp(k)}</span></button>`).join('')}</div>
     <p class="lbl" style="margin:0">Etiqueta</p>
     <div class="chips">${TAGS.map((t) => `<button class="chip ${S.fTag === t.id ? 'on' : ''}" data-act="ftag" data-v="${t.id}">${t.label} <span class="mu" style="font-weight:500">${base.filter((p) => (p.etiquetas || []).includes(t.id)).length}</span></button>`).join('')}</div>
     <p class="lbl" style="margin:0">Estado</p>
@@ -456,7 +470,7 @@ function listPeople() {
   let rows = S.people;
   if (S.personOffer) { const o = S.byKey.get(S.personOffer); rows = o ? leadsOf(o) : []; }
   rows = rows.filter((p) => (S.pf === 'Todos' || p.estado === S.pf)
-    && (S.fResp === 'todos' || (p.responsable || '') === S.fResp)
+    && (S.fResp === 'todos' || (p.responsable || '') === S.fResp || ((S.fResp === 'uriel' || S.fResp === 'papa') && p.responsable === 'ambos'))
     && (!S.fTag || (p.etiquetas || []).includes(S.fTag))
     && (!q || (p.nombre + ' ' + p.telefono + ' ' + searchSummary(p) + ' ' + p.busca).toLowerCase().includes(q)));
   const withMove = rows.map((p) => ({ p, lm: lastMove(p) })).sort((a, b) => new Date(b.lm.at) - new Date(a.lm.at));
@@ -515,8 +529,9 @@ function openNewLead(preKey = '') {
       const patch = { notas: [p.notas, `[${fecha}] Nueva consulta por ${f.origen.value}${nota ? ': ' + nota : ''}`].filter(Boolean).join('\n') };
       if (!p.telefono && f.telefono.value.trim()) patch.telefono = f.telefono.value.trim();
       if (!p.interes && f.interes.value) patch.interes = f.interes.value;
+      const own = mergeOwner(p.responsable || '', viewer()); if (own !== (p.responsable || '')) patch.responsable = own;
       if (await run(async () => {
-        const { error } = await sb.from('crm_people').update(patch).eq('id', p.id); if (error) throw error;
+        await savePerson(p.id, patch);
         if (f.offer.value) { const [pid, op] = f.offer.value.split('|'); const r = await sb.from('crm_person_offers').upsert({ person_id: p.id, property_id: pid, operation: op }); if (r.error) throw r.error; }
       }, 'Consulta sumada a ' + firstName(p.nombre))) { closeSheet(); setTimeout(() => openPerson(p.id), 380); }
     };
@@ -604,10 +619,11 @@ function openLaVoz() {
           const p = c.dups[0].p; if (!lineas.length) continue;
           const patch = { notas: [p.notas, ...(c.mail && !(p.notas || '').toLowerCase().includes(c.mail) ? ['Mail: ' + c.mail] : []), ...lineas].filter(Boolean).join('\n') };
           if (!p.telefono && tel) patch.telefono = tel; if (!p.interes && c.interes) patch.interes = c.interes;
-          const { error } = await sb.from('crm_people').update(patch).eq('id', p.id); if (error) throw error; m++;
+          const own = mergeOwner(p.responsable || '', 'uriel'); if (own !== (p.responsable || '')) patch.responsable = own;
+          await savePerson(p.id, patch); m++;
         } else {
           const notas = [c.mail ? 'Mail: ' + c.mail : '', ...lineas].filter(Boolean).join('\n');
-          const { error } = await sb.from('crm_people').insert({ nombre: c.nombreFinal, telefono: tel || '', origen: 'La Voz', interes: c.interes, notas, created_by: S.user?.email || '' }); if (error) throw error; n++;
+          const { error } = await sb.from('crm_people').insert({ nombre: c.nombreFinal, telefono: tel || '', origen: 'La Voz', interes: c.interes, notas, created_by: S.user?.email || '', responsable: 'uriel' }); if (error) throw error; n++;
         }
       }
     }, 'Listo');
@@ -687,7 +703,7 @@ function openPerson(id, keep = false) {
       : '<p class="mu" style="margin:0;font-size:13px">Sin teléfono cargado. Agregalo en "Editar datos" para poder escribirle.</p>'}
     <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
       <p class="lbl" style="margin:0">¿Quién lo sigue?</p>
-      <div class="opts c3">${['uriel', 'papa', ''].map((k) => `<button class="opt ${resp === k ? 'on ' + WHO[k].cls : ''}" data-presp="${k}" style="font-size:15px">${WHO[k].label}</button>`).join('')}</div>
+      <div class="opts c4">${['uriel', 'papa', 'ambos', ''].map((k) => `<button class="opt ${resp === k ? 'on ' + WHO[k].cls : ''}" data-presp="${k}" style="font-size:14px;padding-left:4px;padding-right:4px">${WHO[k].label}</button>`).join('')}</div>
       <p class="lbl" style="margin:4px 0 0">Estado</p>
       <div class="chips" style="flex-wrap:wrap">${ESTADOS.map((e) => `<button class="chip ${p.estado === e ? 'on' : ''}" data-pest="${e}">${cap(e)}</button>`).join('')}</div>
     </div>
