@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.12.0';
+const VERSION = '1.13.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -16,7 +16,7 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const S = { user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
   op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
-  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, viewer: null,
+  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, viewer: null,
   pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas' } };
 S.viewer = (() => { const v = store.get('crm-viewer'); return v === 'uriel' || v === 'papa' ? v : null; })();
 
@@ -34,6 +34,7 @@ const BANOS_MIN = [['', 'Cualquiera'], ['1', '1 o más'], ['2', '2 o más'], ['3
 const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
 const stCls = (s) => 'st-' + String(s || '').split(' ')[0];
 const ICON = {
+  wa: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6a9.4 9.4 0 0 0-8.1 14.1L2.6 21.4l4.8-1.3A9.4 9.4 0 1 0 12 2.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path transform="translate(6.3 6.3) scale(.48)" fill="currentColor" d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1z"/></svg>',
   back: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   next: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
   search: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
@@ -79,9 +80,10 @@ function waNumber(tel) {
   let d = String(tel || '').replace(/\D/g, '');
   if (!d) return '';
   if (d.startsWith('00')) d = d.slice(2);
-  if (d.startsWith('54')) { if (!d.startsWith('549')) d = '549' + d.slice(2); return d; }
+  if (d.startsWith('549') && d.length >= 12) d = d.slice(3); else if (d.startsWith('54') && d.length >= 12) d = d.slice(2); // ya trae el 54: normalizar el resto
   if (d.startsWith('0')) d = d.slice(1);
   if (d.length === 12) d = d.replace(/^(\d{2,4})15(\d{6,8})$/, '$1$2'); // código de área + 15 + número
+  if ((d.length === 9 || d.length === 10) && d.startsWith('15')) d = d.slice(2); // 15 + número local de Córdoba
   if (d.length === 7 || d.length === 8) return '549351' + d;
   return d.length === 10 ? '549' + d : d;
 }
@@ -100,6 +102,9 @@ function searchSummary(p) {
   if (p.busca_mascotas) b.push('mascotas');
   return b.join(' · ');
 }
+const INT_F = [['Todas', 'Todas'], ['Compra', 'Compra'], ['Alquiler', 'Alquiler'], ['Temporal', 'Temporal'], ['Otros', 'Otros']];
+const ofInt = (p, k) => k === 'Todas' || (k === 'Otros' ? !SEARCH_INTS.includes(p.interes || '') : p.interes === k);
+const ofTipo = (p, t) => !t || (p.busca_tipos || []).includes(t);
 const hasSearch = (p) => SEARCH_INTS.includes(p.interes) && !!searchSummary(p);
 function waLink(tel, text) {
   const n = waNumber(tel);
@@ -547,6 +552,10 @@ function vPersonas() {
     <label class="search g">${ICON.search}<input id="peq" placeholder="Buscar por nombre o teléfono" value="${esc(S.pq)}" aria-label="Buscar persona"></label>
     <p class="lbl" style="margin:0">¿De quién es?</p>
     <div class="chips">${[['todos', 'Todos'], ['uriel', 'Uriel'], ['papa', 'Bernardo'], ['ambos', 'Ambos'], ['', 'Sin asignar']].map(([k, l]) => `<button class="chip ${S.fResp === k ? 'on' : ''}" data-act="fresp" data-v="${k}">${l} <span class="mu" style="font-weight:500">${nResp(k)}</span></button>`).join('')}</div>
+    <p class="lbl" style="margin:0">¿Qué busca?</p>
+    <div class="chips">${INT_F.map(([k, l]) => `<button class="chip ${S.fInt === k ? 'on' : ''}" data-act="fint" data-v="${k}">${l} <span class="mu" style="font-weight:500">${base.filter((p) => ofInt(p, k)).length}</span></button>`).join('')}</div>
+    ${(() => { const pool = base.filter((p) => ofInt(p, S.fInt)), ts = TIPOS.map((t) => [t, pool.filter((p) => ofTipo(p, t)).length]).filter(([t, n]) => n || S.fTipo === t);
+      return ts.length ? `<div class="chips" aria-label="Tipo de propiedad">${ts.map(([t, n]) => `<button class="chip ${S.fTipo === t ? 'on' : ''}" data-act="ftipo" data-v="${esc(t)}">${esc(t)} <span class="mu" style="font-weight:500">${n}</span></button>`).join('')}</div>` : ''; })()}
     <p class="lbl" style="margin:0">Etiqueta</p>
     <div class="chips">${TAGS.map((t) => `<button class="chip ${S.fTag === t.id ? 'on' : ''}" data-act="ftag" data-v="${t.id}">${t.label} <span class="mu" style="font-weight:500">${base.filter((p) => (p.etiquetas || []).includes(t.id)).length}</span></button>`).join('')}</div>
     <p class="lbl" style="margin:0">Estado</p>
@@ -568,21 +577,23 @@ function listPeople() {
   rows = rows.filter((p) => (S.pf === 'Todos' || p.estado === S.pf)
     && (S.fResp === 'todos' || (p.responsable || '') === S.fResp || ((S.fResp === 'uriel' || S.fResp === 'papa') && p.responsable === 'ambos'))
     && (!S.fTag || (p.etiquetas || []).includes(S.fTag))
+    && ofInt(p, S.fInt) && ofTipo(p, S.fTipo)
     && (!q || (p.nombre + ' ' + p.telefono + ' ' + searchSummary(p) + ' ' + p.busca).toLowerCase().includes(q)));
   const withMove = rows.map((p) => ({ p, lm: lastMove(p) })).sort((a, b) => new Date(b.lm.at) - new Date(a.lm.at));
   $('#pcount').textContent = rows.length === 1 ? '1 persona' : rows.length + ' personas';
   $('#perlist').innerHTML = withMove.length ? withMove.map(({ p, lm }) => {
     const r = who(p.responsable || ''), tags = shownTags(p);
     const late = p.proxima_fecha && new Date(p.proxima_fecha) < today0() && !['cerrado', 'descartado'].includes(p.estado);
-    return `<button class="item card" data-act="person" data-id="${esc(p.id)}" style="display:flex;gap:12px">
+    const wa = waNumber(p.telefono).length >= 10;
+    return `<div class="card prow"><button class="item" data-act="person" data-id="${esc(p.id)}" style="display:flex;gap:12px;flex:1;min-width:0">
       <span class="wav ${r.cls}" aria-label="Responsable: ${esc(r.label)}">${esc(r.ini)}</span>
       <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px">
         <span class="row" style="align-items:baseline"><span class="t" style="font-size:16px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.nombre)}</span><span class="mu" style="font-size:12px;white-space:nowrap">${esc(fmtAgo(lm.at))}</span></span>
-        <span class="s" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0">${esc([origenLabel(p), p.interes].filter(Boolean).join(' · '))}<span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
+        <span class="s" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0">${esc(origenLabel(p))}${p.interes ? `<span class="ipill">${esc(p.interes)}</span>` : ''}<span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
         ${tags.length ? `<span style="display:flex;flex-wrap:wrap;gap:4px">${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>` : ''}
         <span style="font-size:13px;color:rgba(237,244,246,.88);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${esc(lm.label)}:</b> ${esc(lm.text)}</span>
         ${p.proxima_accion || p.proxima_fecha ? `<span style="font-size:13px;font-weight:550;color:${late ? '#FFB4B4' : 'var(--pe2)'}">${esc(p.proxima_accion || 'Seguimiento')}${p.proxima_fecha ? ' · ' + esc(late ? 'vencido ' + fmtWhen(p.proxima_fecha).toLowerCase() : fmtWhen(p.proxima_fecha)) : ''}</span>` : ''}
-      </span></button>`;
+      </span></button>${wa ? `<button class="pwa" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}">${ICON.wa}</button>` : ''}</div>`;
   }).join('') : `<p class="empty">${S.people.length ? 'Nadie con ese filtro.' : 'Todavía no hay personas cargadas. Tocá + para cargar el primer lead.'}</p>`;
 }
 const offerOptions = (sel = '') => `<option value="">Sin propiedad</option>` + S.offers.map((o) => `<option value="${esc(o.key)}" ${o.key === sel ? 'selected' : ''}>${esc(o.name)} · ${esc(o.op)}</option>`).join('');
@@ -770,19 +781,19 @@ function waDraft(p) {
   const of = offersOf(p)[0];
   return `Hola ${firstName(p.nombre)}, ¿cómo estás? Te escribo de Braier Propiedades por tu consulta${of ? ' del ' + of.name : ''}. ¿Te queda bien coordinar una visita?`;
 }
-function openWaSheet(p) {
+function openWaSheet(p, fromList = false) {
   const tel = waNumber(p.telefono);
   openSheet(`<div class="grab"></div><h3>Mensaje para ${esc(firstName(p.nombre))}</h3>
     <p class="mu" style="margin:-4px 0 0;font-size:13px">Se abre WhatsApp con este texto. Lo revisás y lo mandás vos: no se envía nada solo.</p>
     <textarea class="f" id="waTxt" style="min-height:120px;font-size:16px" aria-label="Texto del mensaje">${esc(waDraft(p))}</textarea>
     <div class="grid2"><button class="btn2" id="waNo">Cancelar</button><button class="btn" id="waGo">Abrir WhatsApp</button></div>`);
-  $('#waNo').onclick = () => openPerson(p.id);
+  $('#waNo').onclick = () => fromList ? closeSheet() : openPerson(p.id);
   $('#waGo').onclick = async () => {
     openWa('https://wa.me/' + (tel.length >= 10 ? tel : '') + '?text=' + encodeURIComponent($('#waTxt').value));
     const v = viewer(), patch = { etiquetas: (p.etiquetas || []).filter((t) => t !== 'sinresp') };
     if (p.estado === 'nuevo') patch.estado = 'contactado';
     if (!p.responsable && v) patch.responsable = v;
-    if (await run(async () => { await addNote(p, `${who(v || 'registro').label === 'Registro' ? 'Alguien' : who(v).label} le escribió por WhatsApp.`, 'whatsapp', 'registro'); await patchPerson(p, patch); }, 'Quedó anotado que le escribiste')) openPerson(p.id);
+    if (await run(async () => { await addNote(p, `${who(v || 'registro').label === 'Registro' ? 'Alguien' : who(v).label} le escribió por WhatsApp.`, 'whatsapp', 'registro'); await patchPerson(p, patch); }, 'Quedó anotado que le escribiste')) { if (fromList) closeSheet(); else openPerson(p.id); }
   };
 }
 function openPerson(id, keep = false) {
@@ -1259,6 +1270,9 @@ document.addEventListener('click', async (e) => {
     case 'pf': S.pf = b.dataset.v; S.personOffer = null; break;
     case 'pfil': S.pf = b.dataset.v; vPersonas(); break;
     case 'fresp': S.fResp = b.dataset.v; vPersonas(); break;
+    case 'fint': S.fInt = b.dataset.v; S.fTipo = null; vPersonas(); break;
+    case 'ftipo': S.fTipo = S.fTipo === b.dataset.v ? null : b.dataset.v; vPersonas(); break;
+    case 'pwa': { const p = S.people.find((x) => x.id === b.dataset.id); if (!p) break; if (!viewer()) askViewer(() => openWaSheet(p, true)); else openWaSheet(p, true); break; }
     case 'ftag': S.fTag = S.fTag === b.dataset.v ? null : b.dataset.v; vPersonas(); break;
     case 'viewer': setViewer(b.dataset.v); render(); toast('Usando como ' + WHO[b.dataset.v].label); break;
     case 'laVoz': openLaVoz(); break;
