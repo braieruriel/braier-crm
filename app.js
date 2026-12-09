@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -127,7 +127,25 @@ async function loadAll() {
       contract: o.contract ?? pr.contract ?? '' };
   }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   S.byKey = new Map(S.offers.map((o) => [o.key, o]));
+  await loadSync();
   S.ready = true;
+}
+/* Copia automática a la planilla y a los Docs (la hace un script de Google; acá solo se muestra el estado). */
+async function loadSync() {
+  try {
+    const { data, error } = await sb.rpc('crm_sync_overview');
+    if (error) throw error;
+    S.sync = { lastPull: data?.last_pull || null, byKey: new Map((data?.items || []).map((x) => [x.property_id + '|' + x.operation, x])) };
+  } catch (e) { console.warn('sync', e); S.sync = null; }
+}
+function syncLine(o) {
+  const sy = S.sync; if (!sy || !sy.lastPull) return '';
+  const it = sy.byKey.get(o.key); if (!it) return '';
+  const t = it.last_ok_at ? new Date(it.last_ok_at).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+  const day = it.last_ok_at ? fmtDay(it.last_ok_at).split(',')[0] : '';
+  if (it.estado === 'ok') return `🟢 Planilla y Doc al día${t ? ' · ' + esc(day) + ' ' + t : ''}`;
+  if (it.estado === 'error') return `🔴 No se pudo copiar a la planilla o al Doc. Se reintenta solo.<span style="display:block;opacity:.8">${esc(it.error)}</span>`;
+  return 'Copiando a la planilla y al Doc… (tarda hasta 5 minutos)';
 }
 const leadsOf = (o) => S.links.filter((l) => l.property_id === o.pid && l.operation === o.op).map((l) => S.people.find((p) => p.id === l.person_id)).filter(Boolean);
 const offersOf = (person) => S.links.filter((l) => l.person_id === person.id).map((l) => S.byKey.get(l.property_id + '|' + l.operation)).filter(Boolean);
@@ -311,6 +329,7 @@ function vFicha(key) {
       ${d.doc_url ? `<a class="lrow" href="${esc(d.doc_url)}" target="_blank" rel="noopener"><span>Documento comercial</span><span class="mu">Abrir</span></a>` : `<button class="lrow" data-act="editD" data-k="doc_url" data-l="${DETAIL_LABEL.doc_url}"><span>Documento comercial</span><span class="mu">Agregar</span></button>`}
       <a class="lrow" href="${WEB}/" target="_blank" rel="noopener"><span>Ver la web</span><span class="mu">Abrir</span></a>
     </div>
+    ${syncLine(o) ? `<p class="mu" style="margin:0;font-size:12px;text-align:center">${syncLine(o)}</p>` : ''}
     <p class="mu" style="margin:0;font-size:12px;text-align:center">${lastCh ? 'Último cambio: ' + esc(fmtDay(lastCh.fecha_registro)) + ' · ' + esc(lastCh.concepto) : 'Sin cambios registrados'}</p>
     <div style="height:84px"></div>
   </div>`;
@@ -914,6 +933,16 @@ function openNameEdit(o) {
     if (await run(() => saveOffer(o, fields), 'Guardado. Se ve en la web.')) closeSheet();
   };
 }
+function syncSummary() {
+  const sy = S.sync;
+  if (!sy || !sy.lastPull) return '<p class="mu" style="margin:0;font-size:12px;text-align:center">Copia a planilla y Docs: todavía no está conectada.</p>';
+  const items = [...sy.byKey.values()], mins = Math.round((Date.now() - new Date(sy.lastPull)) / 60000);
+  const err = items.filter((x) => x.estado === 'error').length, pend = items.filter((x) => x.estado !== 'ok' && x.estado !== 'error').length;
+  const alive = mins <= 20;
+  return `<div class="g" style="padding:12px 16px;font-size:13px;line-height:1.45"><b>Copia a planilla y Docs</b><br>
+    ${alive ? '🟢 Funcionando' : '🔴 Sin señal'} · última revisión hace ${mins < 1 ? 'menos de 1 minuto' : mins + (mins === 1 ? ' minuto' : ' minutos')}<br>
+    ${items.length - err - pend} al día${pend ? ' · ' + pend + ' copiándose' : ''}${err ? ' · ' + err + ' con error' : ''}</div>`;
+}
 function openSettings() {
   const lite = document.documentElement.classList.contains('lite');
   openSheet(`<div class="grab"></div><h3>Ajustes</h3>
@@ -922,6 +951,7 @@ function openSettings() {
     <button class="lrow" id="dark"><span>Modo oscuro<span class="mu" style="display:block;font-size:12px">Fondo y tarjetas mucho más oscuros</span></span><span class="sw ${document.documentElement.classList.contains('dark') ? 'on' : ''}"></span></button>
     <button class="lrow" id="pw"><span>Cambiar contraseña</span><span class="mu">Cambiar</span></button>
     <a class="lrow" href="${WEB}/admin/" target="_blank" rel="noopener"><span>Panel de la web</span><span class="mu">Abrir</span></a></div>
+    ${syncSummary()}
     <button class="btn2" id="out">Cerrar sesión</button>
     <p class="mu" style="margin:0;font-size:12px;text-align:center">CRM Braier · versión ${VERSION}</p>`);
   $('#lite').onclick = () => { const on = !document.documentElement.classList.contains('lite'); document.documentElement.classList.toggle('lite', on); store.set('crm-lite', on ? '1' : '0'); $('#lite .sw').classList.toggle('on', on); };
