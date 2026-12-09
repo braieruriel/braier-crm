@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.9.0';
+const VERSION = '1.9.1';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -378,10 +378,12 @@ const TAGS = [
 const TAG_LABEL = Object.fromEntries(TAGS.map((t) => [t.id, t.label]));
 const WHO = {
   uriel: { label: 'Uriel', ini: 'U', cls: 'w-uriel' },
-  papa: { label: 'Papá', ini: 'P', cls: 'w-papa' },
+  papa: { label: 'Bernardo', ini: 'B', cls: 'w-papa' },
   '': { label: 'Sin asignar', ini: '?', cls: 'w-none' },
   registro: { label: 'Registro', ini: '•', cls: 'w-reg' },
 };
+// Notas viejas guardadas con "Papá" se muestran como "Bernardo" (no se toca la base).
+const noteText = (t) => String(t || '').replace(/^Papá (le escribió|lo llamó)/, 'Bernardo $1');
 const who = (k) => WHO[k] || { label: k || 'Alguien', ini: initials(k), cls: 'w-reg' };
 const LEVELS = ['', 'Tibio', 'Interesado', 'Muy interesado'];
 const QUICK = ['Lo llamé, no atendió', 'Coordinamos visita', 'Le mandé fotos y precio', 'Vino a ver la propiedad'];
@@ -407,7 +409,7 @@ function fmtAgo(iso) {
 const notesOf = (p) => S.notesBy.get(p.id) || [];
 function lastMove(p) {
   const n = notesOf(p)[0];
-  if (n) return { who: n.autor, label: who(n.autor).label, text: n.texto, at: n.created_at };
+  if (n) return { who: n.autor, label: who(n.autor).label, text: noteText(n.texto), at: n.created_at };
   return { who: 'registro', label: 'Registro', text: `Entró por ${origenLabel(p)}.`, at: p.created_at };
 }
 async function addNote(p, texto, tipo = 'nota', autor = viewer()) {
@@ -420,7 +422,7 @@ async function patchPerson(p, patch) {
 function askViewer(then) {
   openSheet(`<div class="grab"></div><h3>¿Quién usa este dispositivo?</h3>
     <p class="mu" style="margin:-4px 0 0;font-size:14px">Así las notas y los mensajes quedan a tu nombre. Se recuerda en este celular y lo podés cambiar arriba, en Personas.</p>
-    <div class="opts c2"><button class="opt" data-vw="uriel">Uriel</button><button class="opt" data-vw="papa">Papá</button></div>`);
+    <div class="opts c2"><button class="opt" data-vw="uriel">Uriel</button><button class="opt" data-vw="papa">Bernardo</button></div>`);
   document.querySelectorAll('[data-vw]').forEach((b) => b.onclick = () => { setViewer(b.dataset.vw); closeSheet(); render(); if (then) setTimeout(then, 320); });
 }
 function viewerToggle() {
@@ -434,7 +436,7 @@ function vPersonas() {
   $('#main').innerHTML = `<div class="view">
     <label class="search g">${ICON.search}<input id="peq" placeholder="Buscar por nombre o teléfono" value="${esc(S.pq)}" aria-label="Buscar persona"></label>
     <p class="lbl" style="margin:0">¿De quién es?</p>
-    <div class="chips">${[['todos', 'Todos'], ['uriel', 'Uriel'], ['papa', 'Papá'], ['', 'Sin asignar']].map(([k, l]) => `<button class="chip ${S.fResp === k ? 'on' : ''}" data-act="fresp" data-v="${k}">${l} <span class="mu" style="font-weight:500">${nResp(k)}</span></button>`).join('')}</div>
+    <div class="chips">${[['todos', 'Todos'], ['uriel', 'Uriel'], ['papa', 'Bernardo'], ['', 'Sin asignar']].map(([k, l]) => `<button class="chip ${S.fResp === k ? 'on' : ''}" data-act="fresp" data-v="${k}">${l} <span class="mu" style="font-weight:500">${nResp(k)}</span></button>`).join('')}</div>
     <p class="lbl" style="margin:0">Etiqueta</p>
     <div class="chips">${TAGS.map((t) => `<button class="chip ${S.fTag === t.id ? 'on' : ''}" data-act="ftag" data-v="${t.id}">${t.label} <span class="mu" style="font-weight:500">${base.filter((p) => (p.etiquetas || []).includes(t.id)).length}</span></button>`).join('')}</div>
     <p class="lbl" style="margin:0">Estado</p>
@@ -704,11 +706,11 @@ function openPerson(id, keep = false) {
     </div>
     <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
       <p class="lbl" style="margin:0">Notas compartidas</p>
-      <p class="mu" style="margin:-4px 0 0;font-size:12px">Las ven Uriel y Papá. Escribís como <b style="color:var(--tx)">${esc(WHO[viewer()].label)}</b>.</p>
+      <p class="mu" style="margin:-4px 0 0;font-size:12px">Las ven Uriel y Bernardo. Escribís como <b style="color:var(--tx)">${esc(WHO[viewer()].label)}</b>.</p>
       <textarea class="f" id="pNote" style="min-height:76px" placeholder="Ej: lo llamé, viene el sábado a ver el dúplex" aria-label="Nueva nota"></textarea>
       <div class="chips" style="flex-wrap:wrap">${QUICK.map((q) => `<button class="chip x-off" data-pquick="${esc(q)}" style="height:34px;font-size:13px">${esc(q)}</button>`).join('')}</div>
       <button class="btn" id="pNoteGo">Guardar nota</button>
-      <div class="notes">${notes.map((n) => { const w = who(n.autor); return `<div class="note"><span class="wav sm ${w.cls}">${esc(w.ini)}</span><div style="flex:1;min-width:0"><p class="mu" style="margin:0;font-size:12px"><b style="color:var(--tx)">${esc(w.label)}</b> · ${esc(fmtAgo(n.created_at))}</p><p class="${n.autor === 'registro' ? 'auto' : ''}" style="margin:2px 0 0;font-size:14px;line-height:1.45;white-space:pre-line;word-break:break-word">${esc(n.texto)}</p></div></div>`; }).join('')}
+      <div class="notes">${notes.map((n) => { const w = who(n.autor); return `<div class="note"><span class="wav sm ${w.cls}">${esc(w.ini)}</span><div style="flex:1;min-width:0"><p class="mu" style="margin:0;font-size:12px"><b style="color:var(--tx)">${esc(w.label)}</b> · ${esc(fmtAgo(n.created_at))}</p><p class="${n.autor === 'registro' ? 'auto' : ''}" style="margin:2px 0 0;font-size:14px;line-height:1.45;white-space:pre-line;word-break:break-word">${esc(noteText(n.texto))}</p></div></div>`; }).join('')}
       ${p.notas ? `<div class="note"><span class="wav sm w-reg">•</span><div style="flex:1;min-width:0"><p class="mu" style="margin:0;font-size:12px"><b style="color:var(--tx)">Primera consulta</b> · ${esc(fmtAgo(p.created_at))}</p><p style="margin:2px 0 0;font-size:14px;line-height:1.45;white-space:pre-line;word-break:break-word">${esc(p.notas)}</p></div></div>` : ''}
       ${!notes.length && !p.notas ? '<p class="mu" style="margin:0;font-size:13px">Todavía no hay notas.</p>' : ''}</div>
     </div>
@@ -750,7 +752,7 @@ function openPerson(id, keep = false) {
   $('#pNoteGo').onclick = async () => {
     const t = $('#pNote').value.trim(); if (!t) { toast('Escribí algo primero.', true); return; }
     $('#pNoteGo').disabled = true;
-    if (await run(() => addNote(p, t), `Nota guardada. ${viewer() === 'papa' ? 'Uriel' : 'Papá'} ya la puede ver.`)) again(); else $('#pNoteGo').disabled = false;
+    if (await run(() => addNote(p, t), `Nota guardada. ${viewer() === 'papa' ? 'Uriel' : 'Bernardo'} ya la puede ver.`)) again(); else $('#pNoteGo').disabled = false;
   };
   const f = $('#pf');
   wireSearch(f);
