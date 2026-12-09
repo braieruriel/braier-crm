@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.8.0';
+const VERSION = '1.9.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -15,7 +15,9 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 
 const S = { user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
   op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
-  matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '' };
+  matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
+  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, viewer: null };
+S.viewer = (() => { const v = store.get('crm-viewer'); return v === 'uriel' || v === 'papa' ? v : null; })();
 
 const OPS = ['Todas', 'Venta', 'Alquiler', 'Temporal'];
 const ESTADOS = ['nuevo', 'contactado', 'visita', 'cerrado', 'descartado'];
@@ -105,7 +107,7 @@ function openWa(url) { const a = document.createElement('a'); a.href = url; a.ta
 
 /* ---------- datos ---------- */
 async function loadAll() {
-  const [p, d, pe, l, c, mt, ex] = await Promise.all([
+  const [p, d, pe, l, c, mt, ex, nt] = await Promise.all([
     sb.from('braier_properties').select('id,card_title,title,location,price_label,operation,property_type,commercial_status,commercial_offers,published,catalog_archived,description,contract,created_at'),
     sb.from('crm_offer_details').select('*'),
     sb.from('crm_people').select('*').eq('activo', true).order('created_at', { ascending: false }),
@@ -113,8 +115,11 @@ async function loadAll() {
     sb.from('crm_changes').select('*').order('fecha_registro', { ascending: false }).limit(400),
     sb.from('crm_matches').select('*').order('created_at', { ascending: false }),
     sb.from('crm_external_listings').select('*').order('created_at', { ascending: false }),
+    sb.from('crm_person_notes').select('*').order('created_at', { ascending: false }).limit(5000),
   ]);
   for (const r of [p, d, pe, l, c, mt, ex]) if (r.error) throw r.error;
+  S.notes = nt.error ? [] : [...nt.data].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  S.notesBy = new Map(); for (const n of S.notes) { if (!S.notesBy.has(n.person_id)) S.notesBy.set(n.person_id, []); S.notesBy.get(n.person_id).push(n); }
   S.matches = mt.data; S.externals = ex.data;
   S.props = new Map(p.data.map((x) => [x.id, x]));
   S.details = d.data; S.people = pe.data; S.links = l.data; S.changes = c.data;
@@ -364,32 +369,108 @@ function openShare(o) {
 }
 
 /* ---------- Personas ---------- */
+const TAGS = [
+  { id: 'caliente', label: 'Caliente' },
+  { id: 'sinresp', label: 'Sin responder' },
+  { id: 'paseo', label: 'Solo paseo' },
+  { id: 'sinpres', label: 'Sin presupuesto' },
+];
+const TAG_LABEL = Object.fromEntries(TAGS.map((t) => [t.id, t.label]));
+const WHO = {
+  uriel: { label: 'Uriel', ini: 'U', cls: 'w-uriel' },
+  papa: { label: 'Papá', ini: 'P', cls: 'w-papa' },
+  '': { label: 'Sin asignar', ini: '?', cls: 'w-none' },
+  registro: { label: 'Registro', ini: '•', cls: 'w-reg' },
+};
+const who = (k) => WHO[k] || { label: k || 'Alguien', ini: initials(k), cls: 'w-reg' };
+const LEVELS = ['', 'Tibio', 'Interesado', 'Muy interesado'];
+const QUICK = ['Lo llamé, no atendió', 'Coordinamos visita', 'Le mandé fotos y precio', 'Vino a ver la propiedad'];
+const viewer = () => S.viewer || '';
+const setViewer = (v) => { S.viewer = v; store.set('crm-viewer', v); };
+function origenLabel(p, long = false) {
+  const o = p.origen === 'ZonaProp' ? 'Zona Prop' : (p.origen || 'Sin dato');
+  const m = /^script:([^@]+)@/.exec(p.created_by || '');
+  return long && m ? `${o} (cuenta ${m[1]})` : o;
+}
+function fmtAgo(iso) {
+  if (!iso) return '';
+  const d = new Date(iso), min = Math.round((Date.now() - d) / 60000);
+  if (min < 2) return 'recién';
+  if (min < 60) return `hace ${min} min`;
+  if (min < 60 * 12) return `hace ${Math.round(min / 60)} h`;
+  const days = Math.round((today0() - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+  if (days <= 0) return 'hoy ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (days === 1) return 'ayer';
+  if (days < 7) return `hace ${days} días`;
+  return d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
+}
+const notesOf = (p) => S.notesBy.get(p.id) || [];
+function lastMove(p) {
+  const n = notesOf(p)[0];
+  if (n) return { who: n.autor, label: who(n.autor).label, text: n.texto, at: n.created_at };
+  return { who: 'registro', label: 'Registro', text: `Entró por ${origenLabel(p)}.`, at: p.created_at };
+}
+async function addNote(p, texto, tipo = 'nota', autor = viewer()) {
+  const { error } = await sb.from('crm_person_notes').insert({ person_id: p.id, autor: autor || 'registro', tipo, texto, created_by: S.user?.email || '' });
+  if (error) throw error;
+}
+async function patchPerson(p, patch) {
+  const { error } = await sb.from('crm_people').update(patch).eq('id', p.id); if (error) throw error;
+}
+function askViewer(then) {
+  openSheet(`<div class="grab"></div><h3>¿Quién usa este dispositivo?</h3>
+    <p class="mu" style="margin:-4px 0 0;font-size:14px">Así las notas y los mensajes quedan a tu nombre. Se recuerda en este celular y lo podés cambiar arriba, en Personas.</p>
+    <div class="opts c2"><button class="opt" data-vw="uriel">Uriel</button><button class="opt" data-vw="papa">Papá</button></div>`);
+  document.querySelectorAll('[data-vw]').forEach((b) => b.onclick = () => { setViewer(b.dataset.vw); closeSheet(); render(); if (then) setTimeout(then, 320); });
+}
+function viewerToggle() {
+  return `<div class="vt" role="group" aria-label="Usando como">${['uriel', 'papa'].map((v) => `<button class="${viewer() === v ? 'on ' + WHO[v].cls : ''}" data-act="viewer" data-v="${v}">${WHO[v].label}</button>`).join('')}</div>`;
+}
 function vPersonas() {
   const offer = S.personOffer ? S.byKey.get(S.personOffer) : null;
-  top('Personas', offer ? 'Interesados en ' + offer.name : 'Leads, interesados y propietarios', offer ? { back: 'Volver' } : {});
+  top('Personas', offer ? 'Interesados en ' + offer.name : 'Usando como ' + (viewer() ? WHO[viewer()].label : '—'), offer ? { back: 'Volver', right: viewerToggle() } : { right: viewerToggle() });
+  const base = S.people;
+  const nResp = (k) => base.filter((p) => k === 'todos' || (p.responsable || '') === k).length;
   $('#main').innerHTML = `<div class="view">
     <label class="search g">${ICON.search}<input id="peq" placeholder="Buscar por nombre o teléfono" value="${esc(S.pq)}" aria-label="Buscar persona"></label>
-    <button class="btn2" data-act="laVoz" style="margin-bottom:10px">Importar consultas de La Voz (CSV)</button>
+    <p class="lbl" style="margin:0">¿De quién es?</p>
+    <div class="chips">${[['todos', 'Todos'], ['uriel', 'Uriel'], ['papa', 'Papá'], ['', 'Sin asignar']].map(([k, l]) => `<button class="chip ${S.fResp === k ? 'on' : ''}" data-act="fresp" data-v="${k}">${l} <span class="mu" style="font-weight:500">${nResp(k)}</span></button>`).join('')}</div>
+    <p class="lbl" style="margin:0">Etiqueta</p>
+    <div class="chips">${TAGS.map((t) => `<button class="chip ${S.fTag === t.id ? 'on' : ''}" data-act="ftag" data-v="${t.id}">${t.label} <span class="mu" style="font-weight:500">${base.filter((p) => (p.etiquetas || []).includes(t.id)).length}</span></button>`).join('')}</div>
+    <p class="lbl" style="margin:0">Estado</p>
     <div class="chips">${['Todos', ...ESTADOS].map((e) => `<button class="chip ${S.pf === e ? 'on' : ''}" data-act="pfil" data-v="${e}">${e === 'Todos' ? e : cap(e)}</button>`).join('')}</div>
-    <div class="list" id="perlist"></div><div style="height:60px"></div></div>`;
+    <p class="mu" id="pcount" style="margin:0;font-size:13px"></p>
+    <div class="list" id="perlist"></div>
+    <button class="btn2" data-act="laVoz">Importar consultas de La Voz (CSV)</button>
+    <div style="height:60px"></div></div>`;
   const inp = $('#peq');
   inp.addEventListener('input', debounce(() => { S.pq = inp.value; listPeople(); }, 150));
   listPeople();
   $('#shareBar').innerHTML = `<button class="btn" data-act="newLead" aria-label="Nuevo lead" style="position:fixed;right:20px;bottom:calc(98px + var(--safe-b));z-index:25;width:60px;height:60px;border-radius:50%;padding:0;box-shadow:0 10px 30px rgba(0,0,0,.4)">${ICON.plus}</button>`;
+  if (!viewer() && !$('#sheet').classList.contains('show')) askViewer();
 }
 function listPeople() {
   const q = S.pq.trim().toLowerCase();
   let rows = S.people;
   if (S.personOffer) { const o = S.byKey.get(S.personOffer); rows = o ? leadsOf(o) : []; }
-  rows = rows.filter((p) => (S.pf === 'Todos' || p.estado === S.pf) && (!q || (p.nombre + ' ' + p.telefono + ' ' + searchSummary(p) + ' ' + p.busca).toLowerCase().includes(q)));
-  $('#perlist').innerHTML = rows.length ? rows.map((p) => {
-    const ofs = offersOf(p), late = p.proxima_fecha && new Date(p.proxima_fecha) < today0() && !['cerrado', 'descartado'].includes(p.estado);
-    const what = [p.origen, ofs[0]?.name || searchSummary(p) || p.busca].filter(Boolean).join(' · ');
+  rows = rows.filter((p) => (S.pf === 'Todos' || p.estado === S.pf)
+    && (S.fResp === 'todos' || (p.responsable || '') === S.fResp)
+    && (!S.fTag || (p.etiquetas || []).includes(S.fTag))
+    && (!q || (p.nombre + ' ' + p.telefono + ' ' + searchSummary(p) + ' ' + p.busca).toLowerCase().includes(q)));
+  const withMove = rows.map((p) => ({ p, lm: lastMove(p) })).sort((a, b) => new Date(b.lm.at) - new Date(a.lm.at));
+  $('#pcount').textContent = rows.length === 1 ? '1 persona' : rows.length + ' personas';
+  $('#perlist').innerHTML = withMove.length ? withMove.map(({ p, lm }) => {
+    const r = who(p.responsable || ''), tags = p.etiquetas || [];
+    const late = p.proxima_fecha && new Date(p.proxima_fecha) < today0() && !['cerrado', 'descartado'].includes(p.estado);
     return `<button class="item card" data-act="person" data-id="${esc(p.id)}" style="display:flex;gap:12px">
-      <span style="width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:650;flex-shrink:0">${esc(initials(p.nombre))}</span>
-      <span style="flex:1;min-width:0;display:block"><span class="row"><span class="t" style="font-size:15px;font-weight:650">${esc(p.nombre)}</span><span class="badge e-${esc(p.estado)}">${esc(p.estado)}</span></span>
-      <span class="s" style="display:block">${esc(what)}</span>
-      ${p.proxima_accion || p.proxima_fecha ? `<span style="display:block;margin-top:6px;font-size:13px;font-weight:550;color:${late ? '#FFB4B4' : 'var(--pe2)'}">${esc(p.proxima_accion || 'Seguimiento')}${p.proxima_fecha ? ' · ' + esc(late ? 'vencido ' + fmtWhen(p.proxima_fecha).toLowerCase() : fmtWhen(p.proxima_fecha)) : ''}</span>` : ''}</span></button>`;
+      <span class="wav ${r.cls}" aria-label="Responsable: ${esc(r.label)}">${esc(r.ini)}</span>
+      <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px">
+        <span class="row" style="align-items:baseline"><span class="t" style="font-size:16px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.nombre)}</span><span class="mu" style="font-size:12px;white-space:nowrap">${esc(fmtAgo(lm.at))}</span></span>
+        <span class="s" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0">${esc([origenLabel(p), p.interes].filter(Boolean).join(' · '))}<span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
+        ${tags.length ? `<span style="display:flex;flex-wrap:wrap;gap:4px">${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t] || t)}</span>`).join('')}</span>` : ''}
+        <span style="font-size:13px;color:rgba(237,244,246,.88);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${esc(lm.label)}:</b> ${esc(lm.text)}</span>
+        ${p.proxima_accion || p.proxima_fecha ? `<span style="font-size:13px;font-weight:550;color:${late ? '#FFB4B4' : 'var(--pe2)'}">${esc(p.proxima_accion || 'Seguimiento')}${p.proxima_fecha ? ' · ' + esc(late ? 'vencido ' + fmtWhen(p.proxima_fecha).toLowerCase() : fmtWhen(p.proxima_fecha)) : ''}</span>` : ''}
+      </span></button>`;
   }).join('') : `<p class="empty">${S.people.length ? 'Nadie con ese filtro.' : 'Todavía no hay personas cargadas. Tocá + para cargar el primer lead.'}</p>`;
 }
 const offerOptions = (sel = '') => `<option value="">Sin propiedad</option>` + S.offers.map((o) => `<option value="${esc(o.key)}" ${o.key === sel ? 'selected' : ''}>${esc(o.name)} · ${esc(o.op)}</option>`).join('');
@@ -465,7 +546,7 @@ function openNewLead(preKey = '') {
     f.querySelector('button[type=submit]').disabled = true;
     const intr = f.interes.value; let newId = null;
     const ok = await run(async () => {
-      const { data, error } = await sb.from('crm_people').insert({ nombre, telefono: f.telefono.value.trim(), origen: f.origen.value, interes: intr, notas: f.notas.value.trim(), created_by: S.user?.email || '', ...readSearch(f) }).select('id').single();
+      const { data, error } = await sb.from('crm_people').insert({ nombre, telefono: f.telefono.value.trim(), origen: f.origen.value, interes: intr, notas: f.notas.value.trim(), created_by: S.user?.email || '', responsable: viewer(), etiquetas: [], ...readSearch(f) }).select('id').single();
       if (error) throw error;
       newId = data.id;
       if (f.offer.value) { const [pid, op] = f.offer.value.split('|'); const r = await sb.from('crm_person_offers').insert({ person_id: data.id, property_id: pid, operation: op }); if (r.error) throw r.error; }
@@ -571,33 +652,106 @@ function readSearch(f) {
     busca_mascotas: f.querySelector('[data-tg="masc"]').classList.contains('x-on'),
   };
 }
-function openPerson(id) {
+function waDraft(p) {
+  const of = offersOf(p)[0];
+  return `Hola ${firstName(p.nombre)}, ¿cómo estás? Te escribo de Braier Propiedades por tu consulta${of ? ' del ' + of.name : ''}. ¿Te queda bien coordinar una visita?`;
+}
+function openWaSheet(p) {
+  const tel = waNumber(p.telefono);
+  openSheet(`<div class="grab"></div><h3>Mensaje para ${esc(firstName(p.nombre))}</h3>
+    <p class="mu" style="margin:-4px 0 0;font-size:13px">Se abre WhatsApp con este texto. Lo revisás y lo mandás vos: no se envía nada solo.</p>
+    <textarea class="f" id="waTxt" style="min-height:120px;font-size:16px" aria-label="Texto del mensaje">${esc(waDraft(p))}</textarea>
+    <div class="grid2"><button class="btn2" id="waNo">Cancelar</button><button class="btn" id="waGo">Abrir WhatsApp</button></div>`);
+  $('#waNo').onclick = () => openPerson(p.id);
+  $('#waGo').onclick = async () => {
+    openWa('https://wa.me/' + (tel.length >= 10 ? tel : '') + '?text=' + encodeURIComponent($('#waTxt').value));
+    const v = viewer(), patch = { etiquetas: (p.etiquetas || []).filter((t) => t !== 'sinresp') };
+    if (p.estado === 'nuevo') patch.estado = 'contactado';
+    if (!p.responsable && v) patch.responsable = v;
+    if (await run(async () => { await addNote(p, `${who(v || 'registro').label === 'Registro' ? 'Alguien' : who(v).label} le escribió por WhatsApp.`, 'whatsapp', 'registro'); await patchPerson(p, patch); }, 'Quedó anotado que le escribiste')) openPerson(p.id);
+  };
+}
+function openPerson(id, keep = false) {
   const p = S.people.find((x) => x.id === id); if (!p) return;
-  const ofs = offersOf(p), wa = waNumber(p.telefono);
+  if (!viewer()) { askViewer(() => openPerson(id)); return; }
+  const ofs = offersOf(p), lm = lastMove(p), tags = p.etiquetas || [], notes = notesOf(p), resp = p.responsable || '';
+  const lvl = (o) => S.links.find((l) => l.person_id === p.id && l.property_id === o.pid && l.operation === o.op)?.interes_nivel || 0;
+  const summary = searchSummary(p) || p.busca || '';
   openSheet(`<div class="grab"></div>
-    <div class="row"><h3 style="min-width:0">${esc(p.nombre)}</h3><span class="badge e-${esc(p.estado)}">${esc(p.estado)}</span></div>
-    <p class="mu" style="margin:-6px 0 0;font-size:13px">${esc([p.tipo, p.origen, p.telefono].filter(Boolean).join(' · '))}</p>
-    ${p.telefono ? `<div class="grid2"><a class="btn2" href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">Llamar</a><a class="btn" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a></div>` : ''}
-    <p class="lbl">Estado</p>
-    <div class="chips" style="flex-wrap:wrap">${ESTADOS.map((e) => `<button class="chip ${p.estado === e ? 'on' : ''}" data-pest="${e}">${cap(e)}</button>`).join('')}</div>
-    <form id="pf" style="display:flex;flex-direction:column;gap:12px" novalidate>
+    <div class="row"><h3 style="min-width:0;font-size:22px">${esc(p.nombre)}</h3><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></div>
+    <p class="mu" style="margin:-6px 0 0;font-size:13px">Llegó por <b style="color:var(--tx)">${esc(origenLabel(p, true))}</b> · ${esc(fmtAgo(p.created_at))}${p.telefono ? ' · ' + esc(p.telefono) : ''}</p>
+    <div class="lastmv"><b>Último movimiento:</b> ${esc(lm.label)} · ${esc(fmtAgo(lm.at))}<br><span class="mu">${esc(lm.text)}</span></div>
+    ${p.telefono ? `<div class="grid2"><button class="btn wa" id="pWa">WhatsApp</button><a class="btn2" id="pCall" href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">Llamar</a></div>`
+      : '<p class="mu" style="margin:0;font-size:13px">Sin teléfono cargado. Agregalo en "Editar datos" para poder escribirle.</p>'}
+    <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+      <p class="lbl" style="margin:0">¿Quién lo sigue?</p>
+      <div class="opts c3">${['uriel', 'papa', ''].map((k) => `<button class="opt ${resp === k ? 'on ' + WHO[k].cls : ''}" data-presp="${k}" style="font-size:15px">${WHO[k].label}</button>`).join('')}</div>
+      <p class="lbl" style="margin:4px 0 0">Estado</p>
+      <div class="chips" style="flex-wrap:wrap">${ESTADOS.map((e) => `<button class="chip ${p.estado === e ? 'on' : ''}" data-pest="${e}">${cap(e)}</button>`).join('')}</div>
+    </div>
+    <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+      <p class="lbl" style="margin:0">Etiquetas <span style="text-transform:none;letter-spacing:0;font-weight:500">· tocá para poner o sacar</span></p>
+      <div class="chips" style="flex-wrap:wrap">${TAGS.map((t) => { const on = tags.includes(t.id); return `<button class="chip tagc ${on ? 't-' + t.id + ' x-on' : 'x-off'}" data-ptag="${t.id}">${on ? '✓ ' : '+ '}${t.label}</button>`; }).join('')}</div>
+    </div>
+    <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+      <p class="lbl" style="margin:0">Qué busca</p>
+      <p style="margin:0;font-size:14px">${esc([p.interes, summary].filter(Boolean).join(' · ') || 'Sin datos todavía.')}</p>
+      <p class="lbl" style="margin:6px 0 0">Propiedades que le interesan</p>
+      ${ofs.length ? ofs.map((o) => { const n = lvl(o); return `<div class="pint">
+        <div class="row"><a href="#ficha/${encodeURIComponent(o.key)}" style="min-width:0;font-weight:600">${esc(o.name)} <span class="mu" style="font-weight:400">· ${esc(o.op)}</span></a><button class="link" data-unlink="${esc(o.key)}">Quitar</button></div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:8px">${[1, 2, 3].map((k) => `<button class="lvl ${k <= n ? 'on' : ''}" data-plvl="${esc(o.key)}|${k}" aria-label="Interés ${k}">${k}</button>`).join('')}<span class="lvlt">${esc(LEVELS[n] || 'Marcá cuánto le interesa')}</span></div></div>`; }).join('') : '<p class="mu" style="margin:0;font-size:13px">Sin propiedades vinculadas.</p>'}
+      <div class="row" style="gap:8px"><select class="f" id="addOf" style="flex:1">${offerOptions()}</select><button class="btn2" id="addOfBtn" style="width:auto;padding:0 16px">Vincular</button></div>
+    </div>
+    <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+      <p class="lbl" style="margin:0">Notas compartidas</p>
+      <p class="mu" style="margin:-4px 0 0;font-size:12px">Las ven Uriel y Papá. Escribís como <b style="color:var(--tx)">${esc(WHO[viewer()].label)}</b>.</p>
+      <textarea class="f" id="pNote" style="min-height:76px" placeholder="Ej: lo llamé, viene el sábado a ver el dúplex" aria-label="Nueva nota"></textarea>
+      <div class="chips" style="flex-wrap:wrap">${QUICK.map((q) => `<button class="chip x-off" data-pquick="${esc(q)}" style="height:34px;font-size:13px">${esc(q)}</button>`).join('')}</div>
+      <button class="btn" id="pNoteGo">Guardar nota</button>
+      <div class="notes">${notes.map((n) => { const w = who(n.autor); return `<div class="note"><span class="wav sm ${w.cls}">${esc(w.ini)}</span><div style="flex:1;min-width:0"><p class="mu" style="margin:0;font-size:12px"><b style="color:var(--tx)">${esc(w.label)}</b> · ${esc(fmtAgo(n.created_at))}</p><p class="${n.autor === 'registro' ? 'auto' : ''}" style="margin:2px 0 0;font-size:14px;line-height:1.45;white-space:pre-line;word-break:break-word">${esc(n.texto)}</p></div></div>`; }).join('')}
+      ${p.notas ? `<div class="note"><span class="wav sm w-reg">•</span><div style="flex:1;min-width:0"><p class="mu" style="margin:0;font-size:12px"><b style="color:var(--tx)">Primera consulta</b> · ${esc(fmtAgo(p.created_at))}</p><p style="margin:2px 0 0;font-size:14px;line-height:1.45;white-space:pre-line;word-break:break-word">${esc(p.notas)}</p></div></div>` : ''}
+      ${!notes.length && !p.notas ? '<p class="mu" style="margin:0;font-size:13px">Todavía no hay notas.</p>' : ''}</div>
+    </div>
+    <details class="g" style="padding:14px 16px"><summary style="font-weight:650;cursor:pointer">Editar datos y búsqueda</summary>
+    <form id="pf" style="display:flex;flex-direction:column;gap:12px;margin-top:12px" novalidate>
       <div class="grid2"><label class="fl">Próxima acción<input class="f" name="proxima_accion" value="${esc(p.proxima_accion)}" placeholder="Llamar"></label>
       <label class="fl">Cuándo<input class="f" type="datetime-local" name="proxima_fecha" value="${esc(toLocalInput(p.proxima_fecha))}"></label></div>
       <div class="grid2"><label class="fl">Tipo<select class="f" name="tipo">${TIPOS_P.map((t) => `<option ${p.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="fl">Interés<select class="f" name="interes">${INTERES.map((t) => `<option value="${t}" ${p.interes === t ? 'selected' : ''}>${t || 'Sin definir'}</option>`).join('')}</select></label></div>
       ${searchFields(p)}
-      <label class="fl">Origen<select class="f" name="origen">${ORIGENES.map((o) => `<option ${p.origen === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+      <label class="fl">Origen<select class="f" name="origen">${(ORIGENES.includes(p.origen) ? ORIGENES : [p.origen, ...ORIGENES]).map((o) => `<option value="${esc(o)}" ${p.origen === o ? 'selected' : ''}>${esc(o === 'ZonaProp' ? 'Zona Prop' : o)}</option>`).join('')}</select></label>
       <label class="fl">Nombre<input class="f" name="nombre" value="${esc(p.nombre)}"></label>
       <label class="fl">Teléfono<input class="f" name="telefono" inputmode="tel" value="${esc(p.telefono)}"></label>
-      <label class="fl">Notas<textarea class="f" name="notas" style="min-height:96px">${esc(p.notas)}</textarea></label>
-      <button class="btn" type="submit">Guardar cambios</button></form>
-    <p class="lbl">Propiedades de interés</p>
-    <div class="g" style="padding:2px 16px">${ofs.length ? ofs.map((o) => `<div class="lrow"><a href="#ficha/${encodeURIComponent(o.key)}" style="min-width:0">${esc(o.name)} <span class="mu">· ${esc(o.op)}</span></a><button class="link" data-unlink="${esc(o.key)}">Quitar</button></div>`).join('') : '<p class="empty" style="padding:14px 0">Sin propiedades vinculadas.</p>'}</div>
-    <div class="row" style="gap:8px"><select class="f" id="addOf" style="flex:1">${offerOptions()}</select><button class="btn2" id="addOfBtn" style="width:auto;padding:0 16px">Vincular</button></div>
-    <button class="btn2" id="deact" style="color:#FFC9C9">Archivar persona</button>`);
-  document.querySelectorAll('[data-pest]').forEach((b) => b.onclick = async () => {
-    if (await run(async () => { const { error } = await sb.from('crm_people').update({ estado: b.dataset.pest }).eq('id', p.id); if (error) throw error; }, 'Estado actualizado')) openPerson(p.id);
+      <label class="fl">Primera consulta<textarea class="f" name="notas" style="min-height:96px">${esc(p.notas)}</textarea></label>
+      <button class="btn" type="submit">Guardar cambios</button></form></details>
+    <button class="btn2" id="deact" style="color:#FFC9C9">Archivar persona</button>`, { keep });
+  $('#sheet').dataset.person = p.id;
+  const again = () => openPerson(p.id, true);
+  const wa = $('#pWa'); if (wa) wa.onclick = () => openWaSheet(p);
+  const call = $('#pCall'); if (call) call.addEventListener('click', () => { addNote(p, `${WHO[viewer()].label} lo llamó por teléfono.`, 'llamada', 'registro').then(reloadSoon).catch(() => {}); });
+  document.querySelectorAll('[data-presp]').forEach((b) => b.onclick = async () => {
+    const k = b.dataset.presp; if (k === resp) return;
+    if (await run(() => patchPerson(p, { responsable: k }), k ? 'Ahora lo sigue ' + WHO[k].label : 'Quedó sin asignar')) again();
   });
+  document.querySelectorAll('[data-pest]').forEach((b) => b.onclick = async () => {
+    if (b.dataset.pest === p.estado) return;
+    if (await run(() => patchPerson(p, { estado: b.dataset.pest }), 'Estado actualizado')) again();
+  });
+  document.querySelectorAll('[data-ptag]').forEach((b) => b.onclick = async () => {
+    const t = b.dataset.ptag, next = tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t];
+    if (await run(() => patchPerson(p, { etiquetas: next }), tags.includes(t) ? 'Etiqueta sacada' : 'Etiqueta puesta')) again();
+  });
+  document.querySelectorAll('[data-plvl]').forEach((b) => b.onclick = async () => {
+    const [pid, op, k] = b.dataset.plvl.split('|'), n = Number(k);
+    const cur = S.links.find((l) => l.person_id === p.id && l.property_id === pid && l.operation === op)?.interes_nivel;
+    if (await run(async () => { const { error } = await sb.from('crm_person_offers').update({ interes_nivel: cur === n ? null : n }).match({ person_id: p.id, property_id: pid, operation: op }); if (error) throw error; }, 'Interés guardado')) again();
+  });
+  document.querySelectorAll('[data-pquick]').forEach((b) => b.onclick = () => { const t = $('#pNote'); t.value = t.value.trim() ? t.value.trim() + '. ' + b.dataset.pquick : b.dataset.pquick; t.focus(); });
+  $('#pNoteGo').onclick = async () => {
+    const t = $('#pNote').value.trim(); if (!t) { toast('Escribí algo primero.', true); return; }
+    $('#pNoteGo').disabled = true;
+    if (await run(() => addNote(p, t), `Nota guardada. ${viewer() === 'papa' ? 'Uriel' : 'Papá'} ya la puede ver.`)) again(); else $('#pNoteGo').disabled = false;
+  };
   const f = $('#pf');
   wireSearch(f);
   f.onsubmit = async (e) => {
@@ -606,21 +760,21 @@ function openPerson(id) {
     const patch = { nombre: f.nombre.value.trim(), telefono: f.telefono.value.trim(), notas: f.notas.value, tipo: f.tipo.value,
       interes: f.interes.value, origen: f.origen.value, proxima_accion: f.proxima_accion.value.trim(),
       proxima_fecha: f.proxima_fecha.value ? new Date(f.proxima_fecha.value).toISOString() : null, ...readSearch(f) };
-    if (await run(async () => { const { error } = await sb.from('crm_people').update(patch).eq('id', p.id); if (error) throw error; })) closeSheet();
+    if (await run(() => patchPerson(p, patch))) again();
   };
   document.querySelectorAll('[data-unlink]').forEach((b) => b.onclick = async () => {
     const [pid, op] = b.dataset.unlink.split('|');
-    if (await run(async () => { const { error } = await sb.from('crm_person_offers').delete().match({ person_id: p.id, property_id: pid, operation: op }); if (error) throw error; }, 'Propiedad quitada')) openPerson(p.id);
+    if (await run(async () => { const { error } = await sb.from('crm_person_offers').delete().match({ person_id: p.id, property_id: pid, operation: op }); if (error) throw error; }, 'Propiedad quitada')) again();
   });
   $('#addOfBtn').onclick = async () => {
     const v = $('#addOf').value; if (!v) return;
     const [pid, op] = v.split('|');
-    if (await run(async () => { const { error } = await sb.from('crm_person_offers').upsert({ person_id: p.id, property_id: pid, operation: op }); if (error) throw error; }, 'Propiedad vinculada')) openPerson(p.id);
+    if (await run(async () => { const { error } = await sb.from('crm_person_offers').upsert({ person_id: p.id, property_id: pid, operation: op }); if (error) throw error; }, 'Propiedad vinculada')) again();
   };
   const de = $('#deact'); let armed = false;
   de.onclick = async () => {
     if (!armed) { armed = true; de.textContent = 'Tocá de nuevo para archivar'; return; }
-    if (await run(async () => { const { error } = await sb.from('crm_people').update({ activo: false }).eq('id', p.id); if (error) throw error; }, 'Persona archivada')) closeSheet();
+    if (await run(() => patchPerson(p, { activo: false }), 'Persona archivada')) closeSheet();
   };
 }
 
@@ -790,9 +944,10 @@ function vCambios() {
 }
 
 /* ---------- hojas emergentes ---------- */
-function openSheet(html) {
-  const ov = $('#ov'), sh = $('#sheet');
-  sh.innerHTML = html; ov.classList.remove('hide'); sh.classList.remove('hide'); sh.scrollTop = 0;
+function openSheet(html, { keep = false } = {}) {
+  const ov = $('#ov'), sh = $('#sheet'), y = sh.scrollTop;
+  delete sh.dataset.person;
+  sh.innerHTML = html; ov.classList.remove('hide'); sh.classList.remove('hide'); sh.scrollTop = keep ? y : 0;
   requestAnimationFrame(() => { ov.classList.add('show'); sh.classList.add('show'); });
 }
 function closeSheet(instant = false) {
@@ -989,6 +1144,9 @@ document.addEventListener('click', async (e) => {
     case 'op': S.op = b.dataset.v; vProps(); break;
     case 'pf': S.pf = b.dataset.v; S.personOffer = null; break;
     case 'pfil': S.pf = b.dataset.v; vPersonas(); break;
+    case 'fresp': S.fResp = b.dataset.v; vPersonas(); break;
+    case 'ftag': S.fTag = S.fTag === b.dataset.v ? null : b.dataset.v; vPersonas(); break;
+    case 'viewer': setViewer(b.dataset.v); render(); toast('Usando como ' + WHO[b.dataset.v].label); break;
     case 'laVoz': openLaVoz(); break;
     case 'newLead': openNewLead(view === 'ficha' ? arg : (S.personOffer || '')); break;
     case 'person': openPerson(b.dataset.id); break;
@@ -1043,6 +1201,7 @@ async function start(session) {
   sb.channel('crm-live')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_people' }, reloadSoon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_person_offers' }, reloadSoon)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'crm_person_notes' }, reloadSoon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_offer_details' }, reloadSoon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_matches' }, reloadSoon)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_external_listings' }, reloadSoon)
