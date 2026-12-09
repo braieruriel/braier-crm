@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.13.3';
+const VERSION = '1.13.4';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -345,7 +345,7 @@ function pubTable() {
   <div class="pubs-wrap g"><table class="pubs"><thead><tr><th scope="col">Propiedad</th>${PUB_L.map((l) => `<th scope="col">${l.n}</th>`).join('')}</tr></thead><tbody>
   ${rows.length ? rows.map((o) => {
     const al = [];
-    if (!S.imgs.get(o.pid)) al.push('Le falta foto');
+    if (!S.imgs.get(o.pid)) al.push('Sin fotos en la web');
     if (!String(o.desc || '').trim()) al.push('Le falta descripción');
     const viejos = PUB_MAN.filter((k) => { const r = pubGet(o, k); return r.estado === 'publicado' && daysAgo(r.revisado_at) > 30; }).length;
     if (viejos) al.push(`Publicado hace más de 30 días${viejos > 1 ? ' en ' + viejos + ' lugares' : ''}`);
