@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -16,7 +16,8 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const S = { user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
   op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
-  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, viewer: null };
+  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, viewer: null,
+  pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas' } };
 S.viewer = (() => { const v = store.get('crm-viewer'); return v === 'uriel' || v === 'papa' ? v : null; })();
 
 const OPS = ['Todas', 'Venta', 'Alquiler', 'Temporal'];
@@ -133,8 +134,18 @@ async function loadAll() {
       contract: o.contract ?? pr.contract ?? '' };
   }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   S.byKey = new Map(S.offers.map((o) => [o.key, o]));
+  await loadPubs();
   await loadSync();
   S.ready = true;
+}
+/* Publicaciones: dónde está publicada cada oferta (Zona Prop, La Voz, etc.). Si falla no rompe el resto. */
+async function loadPubs() {
+  try {
+    const [pb, im] = await Promise.all([sb.from('crm_publications').select('*'), sb.from('braier_property_images').select('property_id')]);
+    if (pb.error) throw pb.error;
+    S.pubs = new Map(pb.data.map((r) => [r.property_id + '|' + r.operation + '|' + r.lugar, r])); S.pubOk = true;
+    S.imgs = new Map(); if (!im.error) for (const r of im.data) S.imgs.set(r.property_id, (S.imgs.get(r.property_id) || 0) + 1);
+  } catch (e) { console.warn('pubs', e); S.pubOk = false; }
 }
 /* Copia automática a la planilla y a los Docs (la hace un script de Google; acá solo se muestra el estado). */
 async function loadSync() {
@@ -182,11 +193,13 @@ window.addEventListener('hashchange', () => { closeSheet(true); render(); window
 function render() {
   if (!S.ready) return;
   const { view, arg } = route();
-  const tabOf = { ficha: 'propiedades', externas: 'propiedades', matches: 'inicio' };
+  const tabOf = { ficha: 'propiedades', externas: 'propiedades', publicaciones: 'propiedades', matches: 'inicio' };
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (tabOf[view] || view)));
   $('#shareBar').innerHTML = '';
   $('#tabs').classList.remove('hide');
+  $('#main').classList.toggle('wide', view === 'publicaciones');
   if (view === 'propiedades') return vProps();
+  if (view === 'publicaciones') return vPubs();
   if (view === 'ficha') return vFicha(arg);
   if (view === 'externas') return vExternas();
   if (view === 'matches') return vMatches();
@@ -257,7 +270,7 @@ function vProps() {
 }
 function segProps(on) {
   const n = S.externals.filter((e) => e.activa).length;
-  return `<div class="chips"><button class="chip ${on === 'propiedades' ? 'on' : ''}" data-act="seg" data-v="propiedades">Cartera propia</button><button class="chip ${on === 'externas' ? 'on' : ''}" data-act="seg" data-v="externas">Captaciones externas${n ? ' · ' + n : ''}</button></div>`;
+  return `<div class="chips"><button class="chip ${on === 'propiedades' ? 'on' : ''}" data-act="seg" data-v="propiedades">Cartera propia</button><button class="chip ${on === 'externas' ? 'on' : ''}" data-act="seg" data-v="externas">Captaciones externas${n ? ' · ' + n : ''}</button><button class="chip ${on === 'publicaciones' ? 'on' : ''}" data-act="seg" data-v="publicaciones">Publicaciones</button></div>`;
 }
 function listProps() {
   const q = S.q.trim().toLowerCase();
@@ -271,6 +284,88 @@ function listProps() {
       <p class="mu" style="margin:0;font-size:13px">${n ? n + (n === 1 ? ' interesado' : ' interesados') : (o.p.published ? 'En la web' : 'No publicada')}</p></div></a>`;
   }).join('') : '<p class="empty">No hay propiedades con ese filtro.</p>';
 }
+
+/* ---------- Publicaciones ---------- */
+const PUB_L = [{ k: 'zonaprop', n: 'Zona Prop' }, { k: 'lavoz', n: 'La Voz' }, { k: 'marketplace', n: 'Marketplace' }, { k: 'instagram', n: 'Instagram' }, { k: 'web', n: 'Web', auto: true }, { k: 'whatsapp', n: 'Catálogo WhatsApp' }];
+const PUB_MAN = PUB_L.filter((l) => !l.auto).map((l) => l.k);
+const PUB_NEXT = { falta: 'publicado', publicado: 'desactualizado', desactualizado: 'falta' };
+const PUB_TXT = { publicado: 'Publicado', desactualizado: 'Desact.', falta: 'Falta' };
+const pubOffers = () => S.offers.filter((o) => !o.p.catalog_archived);
+function pubGet(o, k) {
+  if (k === 'web') return { estado: o.p.published ? 'publicado' : 'falta', auto: true };
+  return S.pubs.get(o.key + '|' + k) || { estado: 'falta' };
+}
+const daysAgo = (iso) => iso ? Math.floor((Date.now() - new Date(iso)) / 864e5) : 0;
+function vPubs() {
+  top('Publicaciones', 'Dónde está publicada cada propiedad');
+  if (!S.pubOk) { $('#main').innerHTML = `<div class="view">${segProps('publicaciones')}<p class="empty">No se pudieron cargar las publicaciones. Probá de nuevo en un rato.</p></div>`; return; }
+  const F = S.pubF, all = pubOffers();
+  const zonas = ['Todas', ...[...new Set(all.map((o) => o.d.zona || 'Sin zona'))].sort((a, b) => a.localeCompare(b, 'es'))];
+  const sum = PUB_L.map((l) => {
+    if (l.auto) { const m = all.filter((o) => !o.p.published).length; return `<div class="pubs-s g"><b>${l.n}</b><span class="n ${m ? 'bad' : 'ok'}">${m} <small>${m === 1 ? 'falta' : 'faltan'}</small></span><small class="mu">Se completa sola</small></div>`; }
+    const m = all.filter((o) => pubGet(o, l.k).estado === 'falta').length, d = all.filter((o) => pubGet(o, l.k).estado === 'desactualizado').length;
+    return `<div class="pubs-s g"><b>${l.n}</b><span class="n ${m ? 'bad' : 'ok'}">${m} <small>${m === 1 ? 'falta' : 'faltan'}</small></span><small class="mu">${d} ${d === 1 ? 'desactualizada' : 'desactualizadas'}</small></div>`;
+  }).join('');
+  $('#main').innerHTML = `<div class="view">
+    ${segProps('publicaciones')}
+    <div class="pubs-sum">${sum}</div>
+    <div class="chips" style="flex-wrap:wrap">
+      <button class="chip ${F.miss ? 'on pubf-miss' : ''}" data-act="pubf" data-v="miss">Me falta publicar</button>
+      <button class="chip ${F.old ? 'on pubf-old' : ''}" data-act="pubf" data-v="old">Desactualizado</button>
+      <select class="chip pubsel" id="pubOp" aria-label="Operación">${OPS.map((x) => `<option value="${x}" ${F.op === x ? 'selected' : ''}>${x === 'Todas' ? 'Operación: todas' : x}</option>`).join('')}</select>
+      <select class="chip pubsel" id="pubZona" aria-label="Zona">${zonas.map((x) => `<option value="${esc(x)}" ${F.zona === x ? 'selected' : ''}>${x === 'Todas' ? 'Zona: todas' : esc(x)}</option>`).join('')}</select>
+    </div>
+    <p class="mu" style="margin:-4px 0 0;font-size:13px">Tocá una celda para cambiar: 🟢 Publicado → 🟡 Desactualizado → 🔴 Falta. Queda la fecha de hoy.</p>
+    <div id="pubT"></div>
+    <p class="mu" style="margin:0;font-size:12px">La columna Web se completa sola desde el CRM. Más adelante se pueden sumar Mercado Libre y Argenprop.</p>
+  </div>`;
+  $('#pubOp').addEventListener('change', (e) => { F.op = e.target.value; pubTable(); });
+  $('#pubZona').addEventListener('change', (e) => { F.zona = e.target.value; pubTable(); });
+  pubTable();
+}
+function pubTable() {
+  const F = S.pubF;
+  const rows = pubOffers().filter((o) => {
+    const st = PUB_MAN.map((k) => pubGet(o, k).estado);
+    if (F.miss && !st.includes('falta') && o.p.published) return false;
+    if (F.old && !st.includes('desactualizado')) return false;
+    if (F.op !== 'Todas' && o.op !== F.op) return false;
+    if (F.zona !== 'Todas' && (o.d.zona || 'Sin zona') !== F.zona) return false;
+    return true;
+  });
+  const total = pubOffers().length;
+  $('#pubT').innerHTML = `<p class="mu" style="margin:0 0 8px;font-size:13px;text-align:right">${rows.length} de ${total}</p>
+  <div class="pubs-wrap g"><table class="pubs"><thead><tr><th scope="col">Propiedad</th>${PUB_L.map((l) => `<th scope="col">${l.n}</th>`).join('')}</tr></thead><tbody>
+  ${rows.length ? rows.map((o) => {
+    const al = [];
+    if (!S.imgs.get(o.pid)) al.push('Le falta foto');
+    if (!String(o.desc || '').trim()) al.push('Le falta descripción');
+    const viejos = PUB_MAN.filter((k) => { const r = pubGet(o, k); return r.estado === 'publicado' && daysAgo(r.revisado_at) > 30; }).length;
+    if (viejos) al.push(`Publicado hace más de 30 días${viejos > 1 ? ' en ' + viejos + ' lugares' : ''}`);
+    return `<tr><th scope="row"><a href="#ficha/${encodeURIComponent(o.key)}" class="pn">${esc(o.name)}</a>
+      <span class="pm"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span class="badge">${esc(o.d.zona || 'Sin zona')}</span></span>
+      ${al.map((a) => `<span class="pa">⚠ ${esc(a)}</span>`).join('')}</th>
+      ${PUB_L.map((l) => {
+        const r = pubGet(o, l.k);
+        let sub = l.auto ? 'Automático' : r.estado === 'falta' ? 'Sin publicar' : 'Rev. ' + fmtShort(r.revisado_at);
+        if (l.k === 'zonaprop' && r.estado !== 'falta' && r.cuenta) sub = 'Cuenta ' + esc(r.cuenta) + (r.revisado_at ? ' · ' + fmtShort(r.revisado_at) : '');
+        return `<td><button class="pc pc-${r.estado}${l.auto ? ' auto' : ''}" ${l.auto ? 'disabled' : `data-act="pubTap" data-key="${esc(o.key)}" data-l="${l.k}"`} aria-label="${esc(l.n)}: ${PUB_TXT[r.estado]}${l.auto ? ', automático' : ', tocá para cambiar'}"><b><i></i>${PUB_TXT[r.estado]}</b><small>${sub}</small></button></td>`;
+      }).join('')}</tr>`;
+  }).join('') : `<tr><td colspan="7"><p class="empty">No hay propiedades con ese filtro.</p></td></tr>`}
+  </tbody></table></div>`;
+}
+const fmtShort = (iso) => { if (!iso) return ''; const d = new Date(iso); return d.getDate() + '/' + (d.getMonth() + 1); };
+async function pubTap(key, lugar) {
+  const o = S.byKey.get(key); if (!o) return;
+  const mk = key + '|' + lugar, prev = S.pubs.get(mk);
+  const estado = PUB_NEXT[(prev || { estado: 'falta' }).estado];
+  const cuenta = lugar === 'zonaprop' ? (prev?.cuenta || (S.viewer === 'papa' ? 'Bernardo' : 'Uriel')) : null;
+  const row = { property_id: o.pid, operation: o.op, lugar, estado, cuenta, revisado_at: estado === 'falta' ? null : new Date().toISOString(), updated_by: S.user?.email || '', updated_at: new Date().toISOString() };
+  S.pubs.set(mk, row); pubRefresh();
+  const { error } = await sb.from('crm_publications').upsert(row, { onConflict: 'property_id,operation,lugar' });
+  if (error) { console.warn(error); prev ? S.pubs.set(mk, prev) : S.pubs.delete(mk); pubRefresh(); toast(errMsg(error), true); }
+}
+function pubRefresh() { const y = window.scrollY, x = $('.pubs-wrap')?.scrollLeft || 0; vPubs(); const w = $('.pubs-wrap'); if (w) w.scrollLeft = x; window.scrollTo(0, y); }
 
 /* ---------- Ficha editable ---------- */
 const STATUS_OPTS = (op) => op === 'Venta' ? ['Disponible', 'Reservada', 'Vendida', 'A confirmar', 'Suspendida'] : ['Disponible', 'Reservada', 'Alquilada', 'A confirmar', 'Suspendida'];
@@ -1185,6 +1280,8 @@ document.addEventListener('click', async (e) => {
     case 'mrec': run(() => setMatch(b.dataset.id, 'nuevo'), 'Match recuperado'); break;
     case 'mrefresh': run(async () => { const { error } = await sb.rpc('crm_match_refresh'); if (error) throw error; }, 'Matches actualizados'); break;
     case 'seg': location.hash = b.dataset.v; break;
+    case 'pubf': S.pubF[b.dataset.v] = !S.pubF[b.dataset.v]; vPubs(); break;
+    case 'pubTap': pubTap(b.dataset.key, b.dataset.l); break;
     case 'eop': S.eop = b.dataset.v; vExternas(); break;
     case 'newExt': openExternal(); break;
     case 'ext': openExternal(b.dataset.id); break;
