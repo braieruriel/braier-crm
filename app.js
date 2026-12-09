@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.13.0';
+const VERSION = '1.13.1';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -102,8 +102,8 @@ function searchSummary(p) {
   if (p.busca_mascotas) b.push('mascotas');
   return b.join(' · ');
 }
-const INT_F = [['Todas', 'Todas'], ['Compra', 'Compra'], ['Alquiler', 'Alquiler'], ['Temporal', 'Temporal'], ['Otros', 'Otros']];
-const ofInt = (p, k) => k === 'Todas' || (k === 'Otros' ? !SEARCH_INTS.includes(p.interes || '') : p.interes === k);
+const INT_F = [['Todas', 'Todas'], ['Compra', 'Compra'], ['Alquiler', 'Alquiler'], ['Temporal', 'Temporal'], ['Sin definir', 'Sin definir'], ['Otros', 'Vende / otros']];
+const ofInt = (p, k) => k === 'Todas' || (k === 'Sin definir' ? !p.interes : k === 'Otros' ? !!p.interes && !SEARCH_INTS.includes(p.interes) : p.interes === k);
 const ofTipo = (p, t) => !t || (p.busca_tipos || []).includes(t);
 const hasSearch = (p) => SEARCH_INTS.includes(p.interes) && !!searchSummary(p);
 function waLink(tel, text) {
@@ -589,7 +589,7 @@ function listPeople() {
       <span class="wav ${r.cls}" aria-label="Responsable: ${esc(r.label)}">${esc(r.ini)}</span>
       <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px">
         <span class="row" style="align-items:baseline"><span class="t" style="font-size:16px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.nombre)}</span><span class="mu" style="font-size:12px;white-space:nowrap">${esc(fmtAgo(lm.at))}</span></span>
-        <span class="s" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0">${esc(origenLabel(p))}${p.interes ? `<span class="ipill">${esc(p.interes)}</span>` : ''}<span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
+        <span class="s" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0">${esc(origenLabel(p))}<span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
         ${tags.length ? `<span style="display:flex;flex-wrap:wrap;gap:4px">${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>` : ''}
         <span style="font-size:13px;color:rgba(237,244,246,.88);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${esc(lm.label)}:</b> ${esc(lm.text)}</span>
         ${p.proxima_accion || p.proxima_fecha ? `<span style="font-size:13px;font-weight:550;color:${late ? '#FFB4B4' : 'var(--pe2)'}">${esc(p.proxima_accion || 'Seguimiento')}${p.proxima_fecha ? ' · ' + esc(late ? 'vencido ' + fmtWhen(p.proxima_fecha).toLowerCase() : fmtWhen(p.proxima_fecha)) : ''}</span>` : ''}
