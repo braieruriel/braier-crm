@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.15.0';
+const VERSION = '1.16.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -245,6 +245,7 @@ function vInicio() {
     <button class="tile gl" data-act="matches" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
       <span><span class="sm" style="display:block;margin:0">Matches para revisar</span><span class="v" style="display:block">${nm}</span></span>
       <span class="mu" style="font-size:12px;text-align:right;max-width:55%">${nm ? 'Leads que coinciden con propiedades. Tocá para revisar' : S.matches.length ? 'Sin matches nuevos' : 'Se activan al cargar qué busca cada lead'}</span></button>
+    ${healthAlert()}
     <button class="btn btnk" data-act="newLead">${ICON.plus}Nuevo lead</button>
     ${hoy.length ? `<div class="row"><h2>Para hoy</h2><a href="#personas" class="mu" style="font-size:13px">Ver todo</a></div>
     <div class="g" style="padding:2px 16px">${hoy.slice(0, 8).map((p) => {
@@ -1299,15 +1300,44 @@ function openNameEdit(o) {
     if (await run(() => saveOffer(o, fields), 'Guardado. Se ve en la web.')) closeSheet();
   };
 }
+/* Salud del sistema: muestra si cada conexión automática está viva. Solo lee datos ya cargados. */
+function minsAgo(iso) { return iso ? Math.round((Date.now() - new Date(iso)) / 60000) : null; }
+function agoText(m) {
+  if (m == null) return 'nunca';
+  if (m < 1) return 'hace menos de 1 minuto';
+  if (m < 60) return 'hace ' + m + (m === 1 ? ' minuto' : ' minutos');
+  const h = Math.round(m / 60); if (h < 48) return 'hace ' + h + (h === 1 ? ' hora' : ' horas');
+  return 'hace ' + Math.round(h / 24) + ' días';
+}
+function healthAlert() {
+  const sy = S.sync; if (!sy || !sy.lastPull) return '';
+  const m = minsAgo(sy.lastPull); if (m <= 60) return '';
+  return `<button class="g" data-act="settings" style="display:block;width:100%;text-align:left;padding:12px 16px;font-size:13px;line-height:1.45;border-color:rgba(255,120,120,.55)">
+    <b>🔴 La copia a planilla y Docs no responde</b><br><span class="mu">Última señal ${esc(agoText(m))}. Si sigue así, la base puede pausarse a los 7 días y la web quedaría sin propiedades. Avisale a Claude.</span></button>`;
+}
 function syncSummary() {
+  const row = (dot, title, sub) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid rgba(255,255,255,.08)"><span>${dot}</span><span style="min-width:0"><b style="font-weight:600">${title}</b><span class="mu" style="display:block;font-size:12px">${sub}</span></span></div>`;
+  const out = [];
   const sy = S.sync;
-  if (!sy || !sy.lastPull) return '<p class="mu" style="margin:0;font-size:12px;text-align:center">Copia a planilla y Docs: todavía no está conectada.</p>';
-  const items = [...sy.byKey.values()], mins = Math.round((Date.now() - new Date(sy.lastPull)) / 60000);
-  const err = items.filter((x) => x.estado === 'error').length, pend = items.filter((x) => x.estado !== 'ok' && x.estado !== 'error').length;
-  const alive = mins <= 20;
-  return `<div class="g" style="padding:12px 16px;font-size:13px;line-height:1.45"><b>Copia a planilla y Docs</b><br>
-    ${alive ? '🟢 Funcionando' : '🔴 Sin señal'} · última revisión hace ${mins < 1 ? 'menos de 1 minuto' : mins + (mins === 1 ? ' minuto' : ' minutos')}<br>
-    ${items.length - err - pend} al día${pend ? ' · ' + pend + ' copiándose' : ''}${err ? ' · ' + err + ' con error' : ''}</div>`;
+  if (!sy || !sy.lastPull) out.push(row('🟡', 'Copia a planilla y Docs', 'Todavía no está conectada.'));
+  else {
+    const items = [...sy.byKey.values()], m = minsAgo(sy.lastPull);
+    const err = items.filter((x) => x.estado === 'error').length, pend = items.filter((x) => x.estado !== 'ok' && x.estado !== 'error').length;
+    out.push(row(m <= 20 ? '🟢' : m <= 60 ? '🟡' : '🔴', 'Copia a planilla y Docs',
+      `${m <= 20 ? 'Funcionando' : 'Sin señal'} · última revisión ${esc(agoText(m))}<br>${items.length - err - pend} al día${pend ? ' · ' + pend + ' copiándose' : ''}${err ? ' · ' + err + ' con error' : ''}`));
+  }
+  // Zona Prop: el script corre una vez por día y solo avisa cuando trae consultas
+  const last = new Map();
+  for (const p of S.people) { const mm = /^script:([^@]+)@/.exec(p.created_by || ''); if (mm && (!last.has(mm[1]) || p.created_at > last.get(mm[1]))) last.set(mm[1], p.created_at); }
+  if (last.size) {
+    const lines = [...last.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([c, t]) => `${esc(c)}: última consulta ${esc(agoText(minsAgo(t)))}`);
+    const oldest = Math.max(...[...last.values()].map(minsAgo));
+    out.push(row(oldest > 4 * 1440 ? '🟡' : '🟢', 'Consultas de Zona Prop (1 vez por día, 8 h)', lines.join('<br>') + (oldest > 4 * 1440 ? '<br>Alguna cuenta lleva más de 4 días sin consultas: puede ser normal o que el script se frenó.' : '')));
+  }
+  const tas = S.people.filter((p) => p.created_by === 'web:tasacion');
+  out.push(row('🟢', 'Pedidos de tasación de la web', tas.length ? `${tas.length} recibido${tas.length === 1 ? '' : 's'} · el último ${esc(agoText(minsAgo(tas[0].created_at)))}` : 'Conectados: cada pedido entra como lead "para hoy". Todavía no llegó ninguno.'));
+  out.push(row('🟡', 'Copia de seguridad diaria de leads y notas', 'Pendiente: se arma cuando esté la compu con Chrome.'));
+  return `<div class="g" style="padding:6px 16px 4px;font-size:13px;line-height:1.45"><b style="display:block;padding:6px 0 2px">Salud del sistema</b>${out.join('')}</div>`;
 }
 function openSettings() {
   const lite = document.documentElement.classList.contains('lite');
