@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.13.4';
+const VERSION = '1.14.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -17,7 +17,8 @@ const S = { user: null, props: new Map(), details: [], offers: [], byKey: new Ma
   op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
   notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, viewer: null,
-  pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas' } };
+  pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas' },
+  drive: new Map(), driveOk: false, falF: { miss: false, col: null, op: 'Todas' } };
 S.viewer = (() => { const v = store.get('crm-viewer'); return v === 'uriel' || v === 'papa' ? v : null; })();
 
 const OPS = ['Todas', 'Venta', 'Alquiler', 'Temporal'];
@@ -151,6 +152,11 @@ async function loadPubs() {
     S.pubs = new Map(pb.data.map((r) => [r.property_id + '|' + r.operation + '|' + r.lugar, r])); S.pubOk = true;
     S.imgs = new Map(); if (!im.error) for (const r of im.data) S.imgs.set(r.property_id, (S.imgs.get(r.property_id) || 0) + 1);
   } catch (e) { console.warn('pubs', e); S.pubOk = false; }
+  try {
+    const dr = await sb.from('crm_drive_fotos').select('*');
+    if (dr.error) throw dr.error;
+    S.drive = new Map(dr.data.map((r) => [r.property_id + '|' + r.operation, r])); S.driveOk = true;
+  } catch (e) { console.warn('drive', e); S.drive = new Map(); S.driveOk = false; }
 }
 /* Copia automática a la planilla y a los Docs (la hace un script de Google; acá solo se muestra el estado). */
 async function loadSync() {
@@ -198,13 +204,14 @@ window.addEventListener('hashchange', () => { closeSheet(true); render(); window
 function render() {
   if (!S.ready) return;
   const { view, arg } = route();
-  const tabOf = { ficha: 'propiedades', externas: 'propiedades', publicaciones: 'propiedades', matches: 'inicio' };
+  const tabOf = { ficha: 'propiedades', externas: 'propiedades', publicaciones: 'propiedades', faltantes: 'propiedades', matches: 'inicio' };
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (tabOf[view] || view)));
   $('#shareBar').innerHTML = '';
   $('#tabs').classList.remove('hide');
-  $('#main').classList.toggle('wide', view === 'publicaciones');
+  $('#main').classList.toggle('wide', view === 'publicaciones' || view === 'faltantes');
   if (view === 'propiedades') return vProps();
   if (view === 'publicaciones') return vPubs();
+  if (view === 'faltantes') return vFalt();
   if (view === 'ficha') return vFicha(arg);
   if (view === 'externas') return vExternas();
   if (view === 'matches') return vMatches();
@@ -275,7 +282,9 @@ function vProps() {
 }
 function segProps(on) {
   const n = S.externals.filter((e) => e.activa).length;
-  return `<div class="chips"><button class="chip ${on === 'propiedades' ? 'on' : ''}" data-act="seg" data-v="propiedades">Cartera propia</button><button class="chip ${on === 'externas' ? 'on' : ''}" data-act="seg" data-v="externas">Captaciones externas${n ? ' · ' + n : ''}</button><button class="chip ${on === 'publicaciones' ? 'on' : ''}" data-act="seg" data-v="publicaciones">Publicaciones</button></div>`;
+  const fn = S.ready ? falOffers().filter((o) => falMiss(o)).length : 0;
+  const ch = (v, t) => `<button class="chip ${on === v ? 'on' : ''}" data-act="seg" data-v="${v}">${t}</button>`;
+  return `<div class="segp"><span class="sg">${ch('propiedades', 'Cartera propia')}${ch('externas', 'Captaciones externas' + (n ? ' · ' + n : ''))}</span><span class="segdiv" aria-hidden="true"></span><span class="sg">${ch('publicaciones', 'Publicaciones')}${ch('faltantes', 'Faltantes' + (fn ? ' · ' + fn : ''))}</span></div>`;
 }
 function listProps() {
   const q = S.q.trim().toLowerCase();
@@ -373,6 +382,74 @@ async function pubTap(key, lugar) {
   if (error) { console.warn(error); prev ? S.pubs.set(mk, prev) : S.pubs.delete(mk); pubRefresh(); toast(errMsg(error), true); }
 }
 function pubRefresh() { const y = window.scrollY, x = $('.pubs-wrap')?.scrollLeft || 0; vPubs(); const w = $('.pubs-wrap'); if (w) w.scrollLeft = x; window.scrollTo(0, y); }
+
+/* ---------- Faltantes: qué le falta a cada propiedad para estar lista ---------- */
+const DESC_MIN = 200; // menos caracteres = descripción muy corta
+const FAL_C = [{ k: 'desc', n: 'Descripción comercial' }, { k: 'cond', n: 'Condiciones y requisitos' }, { k: 'drive', n: 'Fotos en Drive' }, { k: 'web', n: 'Fotos en la web' }];
+const falOffers = () => pubOffers();
+function falGet(o, k) {
+  if (k === 'desc') { const t = String(o.desc || '').trim(); return !t ? { st: 'falta', t: 'Falta', s: 'Sin texto' } : t.length < DESC_MIN ? { st: 'corta', t: 'Muy corta', s: t.length + ' letras' } : { st: 'ok', t: 'Lista', s: '' }; }
+  if (k === 'cond') return String(o.d.condiciones_requisitos || '').trim() ? { st: 'ok', t: 'Lista', s: '' } : { st: 'falta', t: 'Falta', s: 'Sin texto' };
+  if (k === 'web') { const n = S.imgs.get(o.pid) || 0; return n ? { st: 'ok', t: n + (n === 1 ? ' foto' : ' fotos'), s: '' } : { st: 'falta', t: 'Falta', s: 'Sin fotos' }; }
+  const r = S.drive.get(o.key);
+  if (!r) return { st: 'norev', t: 'Sin revisar', s: '' };
+  const when = 'Rev. ' + fmtShort(r.revisado_at);
+  if (r.estado === 'con_fotos') return { st: 'ok', t: r.fotos + (r.fotos === 1 ? ' foto' : ' fotos'), s: when, url: r.carpeta_url };
+  if (r.estado === 'sin_carpeta') return { st: 'falta', t: 'Sin carpeta', s: when };
+  return { st: 'falta', t: 'Carpeta vacía', s: when, url: r.carpeta_url };
+}
+const falBad = (st) => st === 'falta' || st === 'corta';
+const falMiss = (o) => FAL_C.some((c) => falBad(falGet(o, c.k).st));
+function vFalt() {
+  top('Faltantes', 'Qué le falta a cada propiedad para estar lista');
+  const F = S.falF, all = falOffers();
+  const lastRev = [...S.drive.values()].reduce((m, r) => (!m || r.revisado_at > m ? r.revisado_at : m), null);
+  const sum = FAL_C.map((c) => {
+    const m = all.filter((o) => falGet(o, c.k).st === 'falta').length, co = c.k === 'desc' ? all.filter((o) => falGet(o, 'desc').st === 'corta').length : 0;
+    const nr = c.k === 'drive' ? all.filter((o) => falGet(o, 'drive').st === 'norev').length : 0;
+    const sub = c.k === 'desc' ? `${co} muy ${co === 1 ? 'corta' : 'cortas'}` : c.k === 'drive' ? (lastRev ? 'Revisado el ' + fmtShort(lastRev) + (nr ? ` · ${nr} sin revisar` : '') : 'Sin revisar') : c.k === 'web' ? 'Se ve en la web' : 'Para mandar por WhatsApp';
+    return `<button class="pubs-s g fals ${F.col === c.k ? 'on' : ''}" data-act="falCol" data-v="${c.k}" aria-pressed="${F.col === c.k}"><b>${c.n}</b><span class="n ${m || co ? 'bad' : 'ok'}">${m} <small>${m === 1 ? 'falta' : 'faltan'}</small></span><small class="mu">${sub}</small></button>`;
+  }).join('');
+  const listas = all.filter((o) => !falMiss(o)).length;
+  $('#main').innerHTML = `<div class="view">
+    ${segProps('faltantes')}
+    <div class="pubs-sum">${sum}<div class="pubs-s g"><b>Completas</b><span class="n ok">${listas} <small>de ${all.length}</small></span><small class="mu">Tienen todo listo</small></div></div>
+    <div class="chips" style="flex-wrap:wrap">
+      <button class="chip ${F.miss ? 'on pubf-miss' : ''}" data-act="falf" data-v="miss">Me falta algo</button>
+      ${F.col ? `<button class="chip on" data-act="falCol" data-v="${F.col}">Solo: ${esc(FAL_C.find((c) => c.k === F.col).n)} ✕</button>` : ''}
+      <select class="chip pubsel" id="falOp" aria-label="Operación">${OPS.map((x) => `<option value="${x}" ${F.op === x ? 'selected' : ''}>${x === 'Todas' ? 'Operación: todas' : x}</option>`).join('')}</select>
+    </div>
+    <p class="mu" style="margin:-4px 0 0;font-size:13px">Tocá una propiedad para abrir la ficha y completar lo que falta. Tocá un contador para ver solo eso.</p>
+    <div id="falT"></div>
+    <p class="mu" style="margin:0;font-size:12px">Solo se listan las propiedades Disponibles o Reservadas. Descripción "muy corta" = menos de ${DESC_MIN} letras. Las fotos de Drive las revisa Claude cuando se lo pedís (mira la carpeta de Drive de cada propiedad).</p>
+  </div>`;
+  $('#falOp').addEventListener('change', (e) => { F.op = e.target.value; falTable(); });
+  falTable();
+}
+function falTable() {
+  const F = S.falF;
+  const rows = falOffers().filter((o) => {
+    if (F.miss && !falMiss(o)) return false;
+    if (F.col && !falBad(falGet(o, F.col).st)) return false;
+    if (F.op !== 'Todas' && o.op !== F.op) return false;
+    return true;
+  });
+  const total = falOffers().length;
+  const ic = { ok: '🟢', falta: '🔴', corta: '🟡', norev: '⚪' };
+  $('#falT').innerHTML = `<p class="mu" style="margin:0 0 8px;font-size:13px;text-align:right">${rows.length} de ${total}</p>
+  <div class="pubs-wrap g"><table class="pubs fal"><thead><tr><th scope="col">Propiedad</th>${FAL_C.map((c) => `<th scope="col">${c.n}</th>`).join('')}</tr></thead><tbody>
+  ${rows.length ? rows.map((o) => {
+    const href = '#ficha/' + encodeURIComponent(o.key);
+    return `<tr><th scope="row"><a href="${href}" class="pn">${esc(o.name)}</a>
+      <span class="pm"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span class="badge ${stCls(o.status)}">${esc(o.status)}</span></span></th>
+      ${FAL_C.map((c) => {
+        const r = falGet(o, c.k);
+        const sub = r.url ? `<a class="fl" href="${esc(r.url)}" target="_blank" rel="noopener">Abrir carpeta</a>${r.s ? '<br>' + esc(r.s) : ''}` : esc(r.s);
+        return `<td><a class="pc fc fc-${r.st}" href="${href}" aria-label="${esc(c.n)}: ${esc(r.t)}"><b>${ic[r.st]} ${esc(r.t)}</b></a>${sub ? `<small class="fcs">${sub}</small>` : ''}</td>`;
+      }).join('')}</tr>`;
+  }).join('') : `<tr><td colspan="5"><p class="empty">${F.miss || F.col ? '🟢 No falta nada con ese filtro.' : 'No hay propiedades con ese filtro.'}</p></td></tr>`}
+  </tbody></table></div>`;
+}
 
 /* ---------- Ficha editable ---------- */
 const STATUS_OPTS = (op) => op === 'Venta' ? ['Disponible', 'Reservada', 'Vendida', 'A confirmar', 'Suspendida'] : ['Disponible', 'Reservada', 'Alquilada', 'A confirmar', 'Suspendida'];
@@ -1297,6 +1374,8 @@ document.addEventListener('click', async (e) => {
     case 'mrefresh': run(async () => { const { error } = await sb.rpc('crm_match_refresh'); if (error) throw error; }, 'Matches actualizados'); break;
     case 'seg': location.hash = b.dataset.v; break;
     case 'pubf': S.pubF[b.dataset.v] = !S.pubF[b.dataset.v]; vPubs(); break;
+    case 'falf': S.falF[b.dataset.v] = !S.falF[b.dataset.v]; vFalt(); break;
+    case 'falCol': S.falF.col = S.falF.col === b.dataset.v ? null : b.dataset.v; vFalt(); break;
     case 'pubTap': pubTap(b.dataset.key, b.dataset.l); break;
     case 'eop': S.eop = b.dataset.v; vExternas(); break;
     case 'newExt': openExternal(); break;
