@@ -1335,7 +1335,8 @@ function syncSummary() {
     out.push(row(oldest > 4 * 1440 ? '🟡' : '🟢', 'Consultas de Zona Prop (1 vez por día, 8 h)', lines.join('<br>') + (oldest > 4 * 1440 ? '<br>Alguna cuenta lleva más de 4 días sin consultas: puede ser normal o que el script se frenó.' : '')));
   }
   const tas = S.people.filter((p) => p.created_by === 'web:tasacion');
-  out.push(row('🟢', 'Pedidos de tasación de la web', tas.length ? `${tas.length} recibido${tas.length === 1 ? '' : 's'} · el último ${esc(agoText(minsAgo(tas[0].created_at)))}` : 'Conectados: cada pedido entra como lead "para hoy". Todavía no llegó ninguno.'));
+  out.push(tas.length ? row('🟢', 'Pedidos de tasación de la web', `${tas.length} recibido${tas.length === 1 ? '' : 's'} · el último ${esc(agoText(minsAgo(tas[0].created_at)))}`)
+    : row('🟡', 'Pedidos de tasación de la web', 'Pendiente: todavía no entran solos al CRM. Se conectan cuando esté la compu con Chrome; mientras, se ven en el Panel de la web.'));
   out.push(row('🟡', 'Copia de seguridad diaria de leads y notas', 'Pendiente: se arma cuando esté la compu con Chrome.'));
   return `<div class="g" style="padding:6px 16px 4px;font-size:13px;line-height:1.45"><b style="display:block;padding:6px 0 2px">Salud del sistema</b>${out.join('')}</div>`;
 }
