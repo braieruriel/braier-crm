@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.14.0';
+const VERSION = '1.14.1';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -212,7 +212,7 @@ function render() {
   if (view === 'propiedades') return vProps();
   if (view === 'publicaciones') return vPubs();
   if (view === 'faltantes') return vFalt();
-  if (view === 'ficha') return vFicha(arg);
+  if (view === 'ficha') { const [fk, sec] = arg.split('/'); vFicha(fk); if (sec) setTimeout(() => goSec(sec), 60); return; }
   if (view === 'externas') return vExternas();
   if (view === 'matches') return vMatches();
   if (view === 'personas') return vPersonas();
@@ -419,7 +419,7 @@ function vFalt() {
       ${F.col ? `<button class="chip on" data-act="falCol" data-v="${F.col}">Solo: ${esc(FAL_C.find((c) => c.k === F.col).n)} ✕</button>` : ''}
       <select class="chip pubsel" id="falOp" aria-label="Operación">${OPS.map((x) => `<option value="${x}" ${F.op === x ? 'selected' : ''}>${x === 'Todas' ? 'Operación: todas' : x}</option>`).join('')}</select>
     </div>
-    <p class="mu" style="margin:-4px 0 0;font-size:13px">Tocá una propiedad para abrir la ficha y completar lo que falta. Tocá un contador para ver solo eso.</p>
+    <p class="mu" style="margin:-4px 0 0;font-size:13px">Tocá una celda para ir directo a esa parte de la ficha y completarla. Tocá un contador para ver solo eso.</p>
     <div id="falT"></div>
     <p class="mu" style="margin:0;font-size:12px">Solo se listan las propiedades Disponibles o Reservadas. Descripción "muy corta" = menos de ${DESC_MIN} letras. Las fotos de Drive las revisa Claude cuando se lo pedís (mira la carpeta de Drive de cada propiedad).</p>
   </div>`;
@@ -440,12 +440,13 @@ function falTable() {
   <div class="pubs-wrap g"><table class="pubs fal"><thead><tr><th scope="col">Propiedad</th>${FAL_C.map((c) => `<th scope="col">${c.n}</th>`).join('')}</tr></thead><tbody>
   ${rows.length ? rows.map((o) => {
     const href = '#ficha/' + encodeURIComponent(o.key);
+    const hrefC = (c) => href + (c === 'desc' || c === 'cond' ? '/' + c : '');
     return `<tr><th scope="row"><a href="${href}" class="pn">${esc(o.name)}</a>
       <span class="pm"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span class="badge ${stCls(o.status)}">${esc(o.status)}</span></span></th>
       ${FAL_C.map((c) => {
         const r = falGet(o, c.k);
         const sub = r.url ? `<a class="fl" href="${esc(r.url)}" target="_blank" rel="noopener">Abrir carpeta</a>${r.s ? '<br>' + esc(r.s) : ''}` : esc(r.s);
-        return `<td><a class="pc fc fc-${r.st}" href="${href}" aria-label="${esc(c.n)}: ${esc(r.t)}"><b>${ic[r.st]} ${esc(r.t)}</b></a>${sub ? `<small class="fcs">${sub}</small>` : ''}</td>`;
+        return `<td><a class="pc fc fc-${r.st}" href="${hrefC(c.k)}" aria-label="${esc(c.n)}: ${esc(r.t)}"><b>${ic[r.st]} ${esc(r.t)}</b></a>${sub ? `<small class="fcs">${sub}</small>` : ''}${c.k === 'desc' || c.k === 'cond' ? `<small class="fcs"><a class="fl" href="${hrefC(c.k)}">${r.st === 'ok' ? 'Ver en la ficha' : 'Completar en la ficha'}</a></small>` : ''}</td>`;
       }).join('')}</tr>`;
   }).join('') : `<tr><td colspan="5"><p class="empty">${F.miss || F.col ? '🟢 No falta nada con ese filtro.' : 'No hay propiedades con ese filtro.'}</p></td></tr>`}
   </tbody></table></div>`;
@@ -472,13 +473,19 @@ const SHOW = {
 };
 const fmtTile = (k, v) => v ? (SHOW[k] ? SHOW[k](v) : v) : '';
 const DETAIL_LABEL = { expensas: 'Expensas', requisitos: 'Requisitos y garantías', gastos_ingreso: 'Gastos de ingreso', deposito: 'Depósito', mascotas: 'Mascotas', contrato: 'Duración del contrato', ajuste: 'Ajuste', drive_url: 'Enlace a la carpeta de Drive', doc_url: 'Enlace al documento comercial', notas: 'Notas internas' };
+const SEC_ID = { desc: 'sec-description', cond: 'sec-condiciones_requisitos' };
+function goSec(sec) {
+  const el = document.getElementById(SEC_ID[sec]); if (!el) return;
+  el.scrollIntoView({ block: 'center' });
+  el.classList.add('secflash'); setTimeout(() => el.classList.remove('secflash'), 1800);
+}
 function vFicha(key) {
   const o = S.byKey.get(key);
   if (!o) { top('Propiedad', '', { back: 'Propiedades' }); $('#main').innerHTML = '<p class="empty">No se encontró esta propiedad.</p>'; return; }
   const d = o.d, leads = leadsOf(o), rent = o.op !== 'Venta';
   top('Ficha', o.op + ' · ' + o.status, { back: 'Propiedades' });
   const tile = (k, l) => `<button class="tilef g" data-act="${PICKED.has(k) ? 'pick' : 'editD'}" data-k="${k}" data-l="${esc(l)}"><p class="sm" style="margin:0">${esc(l)}</p><p class="tv ${d[k] ? '' : 'ph'}">${esc(fmtTile(k, d[k]) || (PICKED.has(k) ? 'Elegir' : 'Completar'))}</p></button>`;
-  const txt = (k, l, val, act) => `<div class="row"><p class="lbl">${esc(l)}</p><span style="display:flex;gap:16px">${['description', 'condiciones_requisitos'].includes(k) ? `<button class="link" data-act="copyTxt" data-k="${k}">Copiar</button>` : ''}<button class="link" data-act="${act}" data-k="${k}" data-l="${esc(l)}">Editar</button></span></div>
+  const txt = (k, l, val, act) => `<div class="row" id="sec-${k}"><p class="lbl">${esc(l)}</p><span style="display:flex;gap:16px">${['description', 'condiciones_requisitos'].includes(k) ? `<button class="link" data-act="copyTxt" data-k="${k}">Copiar</button>` : ''}<button class="link" data-act="${act}" data-k="${k}" data-l="${esc(l)}">Editar</button></span></div>
     <button class="txt g ${val ? '' : 'ph'}" data-act="${act}" data-k="${k}" data-l="${esc(l)}">${esc(val || 'Tocá para completar')}</button>`;
   const lastCh = S.changes.find((c) => c.property_id === o.pid && c.operation === o.op);
   $('#main').innerHTML = `<div class="view">
