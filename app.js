@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.13.1';
+const VERSION = '1.13.2';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -295,7 +295,8 @@ const PUB_L = [{ k: 'zonaprop', n: 'Zona Prop' }, { k: 'lavoz', n: 'La Voz' }, {
 const PUB_MAN = PUB_L.filter((l) => !l.auto).map((l) => l.k);
 const PUB_NEXT = { falta: 'publicado', publicado: 'desactualizado', desactualizado: 'falta' };
 const PUB_TXT = { publicado: 'Publicado', desactualizado: 'Desact.', falta: 'Falta' };
-const pubOffers = () => S.offers.filter((o) => !o.p.catalog_archived);
+const pubOffers = () => S.offers.filter((o) => !o.p.catalog_archived && o.status === 'Disponible');
+const pubHidden = () => S.offers.filter((o) => !o.p.catalog_archived && o.status !== 'Disponible').length;
 function pubGet(o, k) {
   if (k === 'web') return { estado: o.p.published ? 'publicado' : 'falta', auto: true };
   return S.pubs.get(o.key + '|' + k) || { estado: 'falta' };
@@ -322,7 +323,7 @@ function vPubs() {
     </div>
     <p class="mu" style="margin:-4px 0 0;font-size:13px">Tocá una celda para cambiar: 🟢 Publicado → 🟡 Desactualizado → 🔴 Falta. Queda la fecha de hoy.</p>
     <div id="pubT"></div>
-    <p class="mu" style="margin:0;font-size:12px">La columna Web se completa sola desde el CRM. Más adelante se pueden sumar Mercado Libre y Argenprop.</p>
+    <p class="mu" style="margin:0;font-size:12px">Solo se listan las propiedades en estado Disponible${pubHidden() ? ` (${pubHidden()} alquiladas, vendidas o reservadas quedan afuera hasta que vuelvan a estar disponibles)` : ''}. La columna Web se completa sola desde el CRM. Más adelante se pueden sumar Mercado Libre y Argenprop.</p>
   </div>`;
   $('#pubOp').addEventListener('change', (e) => { F.op = e.target.value; pubTable(); });
   $('#pubZona').addEventListener('change', (e) => { F.zona = e.target.value; pubTable(); });
