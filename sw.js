@@ -1,5 +1,5 @@
 // CRM Braier: guarda la pantalla para abrir rápido y sin conexión. Los datos siempre vienen de Supabase.
-const CACHE = 'crm-braier-v22';
+const CACHE = 'crm-braier-v23';
 const SHELL = ['./', './app.js', './leadparse.js', './lavoz.js', './manifest.webmanifest', './icon.svg', './icon-maskable.svg'];
 const SCOPE = self.registration.scope;
 

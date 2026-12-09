@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.14.1';
+const VERSION = '1.15.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -542,7 +542,7 @@ function shareText(o) {
   const d = o.d, bits = offerBits(o), opTxt = opText(o.op);
   return `Hola, te paso la ficha de ${o.name}, ${opTxt}${o.price ? ' por ' + o.price : ''}.` +
     (o.loc ? `\n📍 ${o.loc}` : '') + (bits.length ? `\n${bits.join(' · ')}` : '') + (d.expensas ? `\nExpensas: ${d.expensas}` : '') +
-    `\n\nMás fotos e info: ${WEB}/?propiedad=${encodeURIComponent(o.pid)}\nBraier Propiedades · WhatsApp +54 9 351 719 1888`;
+    `\n\nMás fotos e info: ${WEB}/propiedad/${encodeURIComponent(o.pid)}\nBraier Propiedades · WhatsApp +54 9 351 719 1888`;
 }
 function openShare(o) {
   const text = shareText(o);
@@ -1111,7 +1111,7 @@ function msgLead(p, o) {
   const bits = offerBits(o);
   return `Hola ${firstName(p.nombre)}, ¿cómo estás? Te escribo de Braier Propiedades. Tengo ${o.name}, ${opText(o.op)}${o.price ? ' por ' + o.price : ''}, y creo que encaja con lo que estás buscando.` +
     (o.loc ? `\n📍 ${o.loc}` : '') + (bits.length ? `\n${bits.join(' · ')}` : '') + (o.d.expensas ? `\nExpensas: ${o.d.expensas}` : '') +
-    `\n\nMás fotos e info: ${WEB}/?propiedad=${encodeURIComponent(o.pid)}\n\n¿Querés que coordinemos una visita?\nBraier Propiedades · WhatsApp +54 9 351 719 1888`;
+    `\n\nMás fotos e info: ${WEB}/propiedad/${encodeURIComponent(o.pid)}\n\n¿Querés que coordinemos una visita?\nBraier Propiedades · WhatsApp +54 9 351 719 1888`;
 }
 function msgLeadExternal(p, e) {
   const bits = [e.tipo, e.zona, e.dormitorios === 0 ? 'Monoambiente' : e.dormitorios ? e.dormitorios + (e.dormitorios === 1 ? ' dormitorio' : ' dormitorios') : '', e.banos ? e.banos + (e.banos === 1 ? ' baño' : ' baños') : ''].filter(Boolean);
