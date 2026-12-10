@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.17.5';
+const VERSION = '1.18.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -13,7 +13,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 
-const S = { user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
+const S = { owners: [], ownOk: false, ownF: 'todos', user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
   op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
   notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, viewer: null,
@@ -168,6 +168,8 @@ async function loadAll() {
       contract: o.contract ?? pr.contract ?? '' };
   }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   S.byKey = new Map(S.offers.map((o) => [o.key, o]));
+  try { const ow = await sb.from('crm_owners').select('*').order('nombre'); if (ow.error) throw ow.error; S.owners = ow.data; S.ownOk = true; }
+  catch (e) { console.warn('owners', e); S.owners = []; S.ownOk = false; }
   await loadPubs();
   await loadSync();
   S.ready = true;
@@ -232,7 +234,7 @@ window.addEventListener('hashchange', () => { closeSheet(true); render(); window
 function render() {
   if (!S.ready) return;
   const { view, arg } = route();
-  const tabOf = { ficha: 'propiedades', externas: 'propiedades', publicaciones: 'propiedades', faltantes: 'propiedades', matches: 'inicio' };
+  const tabOf = { ficha: 'propiedades', externas: 'propiedades', publicaciones: 'propiedades', faltantes: 'propiedades', propietarios: 'propiedades', matches: 'inicio' };
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (tabOf[view] || view)));
   $('#shareBar').innerHTML = '';
   $('#tabs').classList.remove('hide');
@@ -240,6 +242,7 @@ function render() {
   if (view === 'propiedades') return vProps();
   if (view === 'publicaciones') return vPubs();
   if (view === 'faltantes') return vFalt();
+  if (view === 'propietarios') return vOwners();
   if (view === 'ficha') { const [fk, sec] = arg.split('/'); vFicha(fk); if (sec) setTimeout(() => goSec(sec), 60); return; }
   if (view === 'externas') return vExternas();
   if (view === 'matches') return vMatches();
@@ -304,6 +307,7 @@ function vProps() {
     ${segProps('propiedades')}
     <label class="search g">${ICON.search}<input id="pq" placeholder="Buscar por nombre o barrio" value="${esc(S.q)}" aria-label="Buscar propiedad"></label>
     <div class="chips opc opfit">${OPS.map((o) => `<button class="chip ${S.op === o ? 'on' : ''}" data-act="op" data-v="${o}">${o}<span class="cnt" data-c="${o}"></span></button>`).join('')}</div>
+    ${S.owners.length ? `<div class="chips"><button class="chip ${S.ownF !== 'todos' ? 'on' : ''}" data-act="ownf">Propietario: ${esc(ownFLabel())}</button></div>` : ''}
     <div class="list" id="plist"></div></div>`;
   const inp = $('#pq');
   inp.addEventListener('input', debounce(() => { S.q = inp.value; listProps(); }, 150));
@@ -315,11 +319,11 @@ function segProps(on) {
   const n = S.externals.filter((e) => e.activa).length;
   const fn = S.ready ? falOffers().filter((o) => falMiss(o)).length : 0;
   const ch = (v, t) => `<button class="chip ${on === v ? 'on' : ''}" data-act="seg" data-v="${v}">${t}</button>`;
-  return `<div class="segp"><span class="sg">${ch('propiedades', 'Cartera propia')}${ch('externas', 'Captaciones externas' + (n ? ' · ' + n : ''))}</span><span class="segdiv" aria-hidden="true"></span><span class="sg">${ch('publicaciones', 'Publicaciones')}${ch('faltantes', 'Faltantes' + (fn ? ' · ' + fn : ''))}</span></div>`;
+  return `<div class="segp"><span class="sg">${ch('propiedades', 'Cartera propia')}${ch('externas', 'Captaciones externas' + (n ? ' · ' + n : ''))}</span><span class="segdiv" aria-hidden="true"></span><span class="sg">${ch('publicaciones', 'Publicaciones')}${ch('faltantes', 'Faltantes' + (fn ? ' · ' + fn : ''))}${ch('propietarios', 'Propietarios' + (S.owners.length ? ' · ' + S.owners.length : ''))}</span></div>`;
 }
 function listProps() {
   const q = S.q.trim().toLowerCase();
-  const hit = S.offers.filter((o) => !q || (o.name + ' ' + o.loc + ' ' + o.d.tipo).toLowerCase().includes(q));
+  const hit = S.offers.filter((o) => (!q || (o.name + ' ' + o.loc + ' ' + o.d.tipo).toLowerCase().includes(q)) && ownMatch(o));
   setCounts((o) => o === 'Todas' ? hit.length : hit.filter((x) => x.op === o).length);
   const rows = hit.filter((o) => S.op === 'Todas' || o.op === S.op);
   $('#plist').innerHTML = rows.length ? rows.map((o) => {
@@ -330,6 +334,86 @@ function listProps() {
       <div class="row" style="margin-top:10px"><p style="margin:0;font-size:17px;font-weight:650">${esc(o.price || 'Precio a confirmar')}</p>
       <p class="mu" style="margin:0;font-size:13px">${n ? n + (n === 1 ? ' interesado' : ' interesados') : (o.p.published ? 'En la web' : 'No publicada')}</p></div></a>`;
   }).join('') : '<p class="empty">No hay propiedades con ese filtro.</p>';
+}
+
+
+/* ---------- Propietarios (solo interno: no se ve en la web ni se comparte) ---------- */
+const ownerOf = (o) => S.owners.find((x) => x.id === o.d.owner_id) || null;
+const physKey = (o) => o.d.bp_physical_id || o.pid;
+const ownMatch = (o) => S.ownF === 'todos' || (S.ownF === 'sin' ? !o.d.owner_id : o.d.owner_id === S.ownF);
+const ownFLabel = () => S.ownF === 'todos' ? 'Todos' : S.ownF === 'sin' ? 'Sin definir' : (S.owners.find((x) => x.id === S.ownF)?.nombre || 'Todos');
+const physCount = (list) => new Set(list.map(physKey)).size;
+async function assignOwner(o, ownerId) {
+  const pids = [...new Set(S.details.filter((d) => (d.bp_physical_id || d.property_id) === physKey(o)).map((d) => d.property_id))];
+  const { error } = await sb.from('crm_offer_details').update({ owner_id: ownerId, updated_by: S.user?.email || '' }).in('property_id', pids);
+  if (error) throw error;
+}
+function vOwners() {
+  top('Propiedades', 'Propietarios (solo interno)');
+  if (!S.ownOk) { $('#main').innerHTML = `<div class="view">${segProps('propietarios')}<p class="empty">Los propietarios todavía no están disponibles.</p></div>`; return; }
+  const sin = S.offers.filter((o) => !o.d.owner_id);
+  const card = (own) => {
+    const list = S.offers.filter((o) => o.d.owner_id === own.id);
+    const names = [...new Set(list.map((o) => o.name))].slice(0, 3).join(' · ');
+    return `<button class="item card" data-act="own" data-id="${esc(own.id)}" style="text-align:left;width:100%"><div class="row"><p class="t" style="margin:0">${esc(own.nombre)}</p><span class="mu" style="font-size:13px">${physCount(list)} ${physCount(list) === 1 ? 'propiedad' : 'propiedades'}</span></div>${names ? `<p class="s" style="margin:6px 0 0">${esc(names)}${list.length > 3 ? '…' : ''}</p>` : ''}</button>`;
+  };
+  $('#main').innerHTML = `<div class="view">${segProps('propietarios')}
+    <button class="btn2" data-act="ownNew">+ Nuevo propietario</button>
+    <div class="list">${S.owners.map(card).join('') || '<p class="empty">Todavía no cargaste propietarios.</p>'}
+    ${sin.length ? `<button class="item card" data-act="ownf2" style="text-align:left;width:100%"><div class="row"><p class="t" style="margin:0">A confirmar</p><span class="mu" style="font-size:13px">${physCount(sin)} ${physCount(sin) === 1 ? 'propiedad' : 'propiedades'}</span></div><p class="s" style="margin:6px 0 0">Sin propietario cargado. Se asigna desde la ficha de cada una.</p></button>` : ''}</div></div>`;
+  const b = document.querySelector('[data-act="ownf2"]'); if (b) b.removeAttribute('data-act'), b.onclick = () => { S.ownF = 'sin'; location.hash = 'propiedades'; };
+}
+function openOwner(id) {
+  const own = S.owners.find((x) => x.id === id); if (!own) return;
+  const list = S.offers.filter((o) => o.d.owner_id === id);
+  openSheet(`<div class="grab"></div><h3>${esc(own.nombre)}</h3>
+    ${own.telefono ? `<p class="mu" style="margin:0">${esc(own.telefono)}</p>` : ''}
+    ${own.notas ? `<p style="margin:0;font-size:14px;white-space:pre-line">${esc(own.notas)}</p>` : ''}
+    <div class="g" style="padding:2px 16px">${list.map((o) => `<a class="lrow" href="#ficha/${encodeURIComponent(o.key)}"><span>${esc(o.name)}</span><span class="mu">${esc(o.op)}</span></a>`).join('') || '<p class="mu" style="margin:12px 0">Todavía no tiene propiedades asignadas.</p>'}</div>
+    <div class="grid2"><button class="btn2" id="oed">Editar</button><button class="btn2" id="ofl">Ver en Cartera</button></div>
+    ${own.telefono ? `<a class="btn" href="${esc(waLink(own.telefono, ''))}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : ''}`);
+  $('#oed').onclick = () => openOwnerForm(own);
+  $('#ofl').onclick = () => { S.ownF = id; closeSheet(); location.hash = 'propiedades'; };
+}
+function openOwnerForm(own, then) {
+  openSheet(`<div class="grab"></div><h3>${own ? 'Editar propietario' : 'Nuevo propietario'}</h3>
+    <form id="of" style="display:flex;flex-direction:column;gap:12px" novalidate>
+      <input class="f" name="n" value="${esc(own?.nombre || '')}" placeholder="Nombre" aria-label="Nombre">
+      <input class="f" name="t" value="${esc(own?.telefono || '')}" placeholder="Teléfono (opcional)" aria-label="Teléfono" inputmode="tel">
+      <textarea class="f" name="x" rows="4" placeholder="Notas internas (opcional)" aria-label="Notas">${esc(own?.notas || '')}</textarea>
+      <div class="grid2"><button type="button" class="btn2" id="ofc">Cancelar</button><button class="btn" type="submit">Guardar</button></div>
+      ${own ? '<button type="button" class="btn2" id="ofd">Eliminar propietario</button>' : ''}</form>`);
+  const f = $('#of'); setTimeout(() => f.n.focus(), 320);
+  $('#ofc').onclick = () => closeSheet();
+  if (own) $('#ofd').onclick = async () => { if (!confirm('¿Eliminar a ' + own.nombre + '? Sus propiedades quedan sin propietario.')) return; if (await run(async () => { const { error } = await sb.from('crm_owners').delete().eq('id', own.id); if (error) throw error; }, 'Propietario eliminado')) closeSheet(); };
+  f.onsubmit = async (e) => {
+    e.preventDefault(); const nombre = f.n.value.trim(); if (!nombre) { toast('Poné un nombre', true); return; }
+    const row = { nombre, telefono: f.t.value.trim() || null, notas: f.x.value.trim() || null };
+    let newId = null;
+    const ok = await run(async () => {
+      if (own) { const { error } = await sb.from('crm_owners').update(row).eq('id', own.id); if (error) throw error; }
+      else { const { data, error } = await sb.from('crm_owners').insert(row).select().single(); if (error) throw error; newId = data.id; }
+    });
+    if (ok) { closeSheet(); if (then && newId) then(newId); }
+  };
+}
+function openPickOwner(o) {
+  const cur = o.d.owner_id || '';
+  openSheet(`<div class="grab"></div><h3>Propietario</h3>
+    <div class="g" style="padding:2px 16px">${S.owners.map((x) => `<button class="lrow" data-oid="${esc(x.id)}"><span>${esc(x.nombre)}</span>${x.id === cur ? '<span class="mu">Actual</span>' : ''}</button>`).join('')}
+    <button class="lrow" data-oid=""><span>Sin definir</span>${cur ? '' : '<span class="mu">Actual</span>'}</button></div>
+    <button class="btn2" id="onew">+ Nuevo propietario</button>
+    <p class="mu" style="margin:0;font-size:12px;text-align:center">Se aplica a todas las ofertas de esta propiedad. No se ve en la web.</p>`);
+  document.querySelectorAll('[data-oid]').forEach((b) => { b.onclick = async () => { const id = b.dataset.oid || null; if (id === (o.d.owner_id || null)) { closeSheet(); return; } if (await run(() => assignOwner(o, id), 'Propietario guardado')) closeSheet(); }; });
+  $('#onew').onclick = () => openOwnerForm(null, (id) => run(() => assignOwner(o, id), 'Propietario guardado'));
+}
+function openOwnerFilter() {
+  openSheet(`<div class="grab"></div><h3>Filtrar por propietario</h3>
+    <div class="g" style="padding:2px 16px">
+    <button class="lrow" data-f="todos"><span>Todos</span></button>
+    ${S.owners.map((x) => `<button class="lrow" data-f="${esc(x.id)}"><span>${esc(x.nombre)}</span><span class="mu">${physCount(S.offers.filter((o) => o.d.owner_id === x.id))}</span></button>`).join('')}
+    <button class="lrow" data-f="sin"><span>Sin definir</span></button></div>`);
+  document.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { S.ownF = b.dataset.f; closeSheet(); vProps(); }; });
 }
 
 /* ---------- Publicaciones ---------- */
@@ -546,6 +630,8 @@ function vFicha(key) {
     ${rent ? txt('gastos_ingreso', 'Gastos de ingreso', d.gastos_ingreso, 'editDT') : ''}
     ${rent ? `<div class="grid2">${tile('deposito', 'Depósito')}</div>` : ''}
     ${txt('condiciones_requisitos', 'Condiciones y requisitos', d.condiciones_requisitos, 'editDT')}
+    <p class="lbl">Propietario (solo interno)</p>
+    <button class="tilef g" data-act="pickOwner" style="width:100%;text-align:left"><p class="tv ${ownerOf(o) ? '' : 'ph'}">${esc(ownerOf(o)?.nombre || (S.ownOk ? 'Sin definir · tocá para elegir' : 'Todavía no disponible'))}</p></button>
     ${txt('notas', 'Notas internas', d.notas, 'editDT')}
     <p class="lbl">Publicación y archivos</p>
     <div class="g" style="padding:2px 16px">
@@ -1455,6 +1541,10 @@ document.addEventListener('click', async (e) => {
     case 'mrec': run(() => setMatch(b.dataset.id, 'nuevo'), 'Match recuperado'); break;
     case 'mrefresh': run(async () => { const { error } = await sb.rpc('crm_match_refresh'); if (error) throw error; }, 'Matches actualizados'); break;
     case 'seg': location.hash = b.dataset.v; break;
+    case 'ownf': openOwnerFilter(); break;
+    case 'ownNew': openOwnerForm(null); break;
+    case 'own': openOwner(b.dataset.id); break;
+    case 'pickOwner': if (o) openPickOwner(o); break;
     case 'pubf': S.pubF[b.dataset.v] = !S.pubF[b.dataset.v]; vPubs(); break;
     case 'falf': S.falF[b.dataset.v] = !S.falF[b.dataset.v]; vFalt(); break;
     case 'falCol': S.falF.col = S.falF.col === b.dataset.v ? null : b.dataset.v; vFalt(); break;
