@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v31`, versión 1.18.0).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v32`, versión 1.19.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -33,7 +33,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Modelo de datos (resumen)
 
-`crm_offer_details` (1 fila por propiedad+operación), `crm_people` (leads), `crm_person_offers`, `crm_person_notes`, `crm_external_listings` (captaciones externas), `crm_matches`, `crm_changes`, `crm_publications`, `crm_drive_fotos`, `crm_sync_*` (sincronización planilla/Docs). Funciones: `crm_update_offer`, `crm_ingest_lead`, `crm_match_run`, `crm_sync_pull/ack`, `is_braier_admin()`.
+`crm_offer_details` (1 fila por propiedad+operación), `crm_people` (leads), `crm_person_offers`, `crm_person_notes`, `crm_external_listings` (captaciones externas), `crm_matches`, `crm_changes`, `crm_publications`, `crm_drive_fotos`, `crm_sync_*` (sincronización planilla/Docs). `crm_push_subs` (celulares con avisos activados). Funciones: `crm_update_offer`, `crm_ingest_lead`, `crm_match_run`, `crm_sync_pull/ack`, `is_braier_admin()`.
 
 ## Pendientes (por prioridad; detalle en el Doc de Drive)
 
@@ -43,5 +43,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 4. Zona Prop: leer "Tu contacto busca", correr cada 15 min.
 5. Backup diario de leads y notas; seguridad (usuario propio para Bernardo, funciones ejecutables por anon).
 6. Ideas CRM: próxima acción automática, agenda de visitas, respuestas guardadas de WhatsApp, reactivación de leads, gráficos de origen y oferta vs demanda.
+
+**Avisos de cambios (1.19.0):** notificaciones push silenciosas cuando el otro usuario cambia algo. Ajustes → "Avisos de cambios" (solo anda con el CRM instalado en la pantalla de inicio en iPhone/iPad). Cada dispositivo guarda quién lo usa (`crm-viewer`: uriel/papa) y la app manda la cabecera `x-crm-viewer`; un trigger de `crm_changes` anota `viewer` y otro llama por `pg_net` a la Edge Function `crm-push`, que manda el aviso a los demás dispositivos. Las claves (VAPID y la clave interna del trigger) las genera la función y viven en la bóveda de Supabase: no están en el repo. Cambios muestra "Nuevo" y un número en la pestaña.
 
 Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones web (el aviso de permiso de DDL se cancela solo): probar primero con un cambio chico.

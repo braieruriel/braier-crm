@@ -5,9 +5,13 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.18.0';
+const VERSION = '1.19.0';
 
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
+// Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, storageKey: 'braier-crm-auth' },
+  global: { fetch: (url, opts = {}) => { const h = new Headers(opts.headers); const v = S.viewer; if (v) h.set('x-crm-viewer', v); return fetch(url, { ...opts, headers: h }); } },
+});
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -236,6 +240,10 @@ function render() {
   const { view, arg } = route();
   const tabOf = { ficha: 'propiedades', externas: 'propiedades', publicaciones: 'propiedades', faltantes: 'propiedades', propietarios: 'propiedades', matches: 'inicio' };
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (tabOf[view] || view)));
+  if (view !== 'cambios') S.chSince = undefined;
+  if (!store.get('crm-ch-seen') && S.changes[0]) store.set('crm-ch-seen', S.changes[0].fecha_registro);
+  const nNew = view === 'cambios' ? 0 : unseenChanges(), tabC = document.querySelector('#tabs a[data-tab=cambios]');
+  if (tabC) { tabC.classList.toggle('has-new', nNew > 0); tabC.dataset.n = nNew > 9 ? '9+' : String(nNew); }
   $('#shareBar').innerHTML = '';
   $('#tabs').classList.remove('hide');
   $('#main').classList.toggle('wide', view === 'publicaciones' || view === 'faltantes');
@@ -696,7 +704,7 @@ const who = (k) => WHO[k] || { label: k || 'Alguien', ini: initials(k), cls: 'w-
 const LEVELS = ['', 'Tibio', 'Interesado', 'Muy interesado'];
 const QUICK = ['Lo llamé, no atendió', 'Coordinamos visita', 'Le mandé fotos y precio', 'Vino a ver la propiedad'];
 const viewer = () => S.viewer || '';
-const setViewer = (v) => { S.viewer = v; store.set('crm-viewer', v); };
+const setViewer = (v) => { S.viewer = v; store.set('crm-viewer', v); syncPushViewer(); };
 function origenLabel(p, long = false) {
   const o = p.origen === 'ZonaProp' ? 'Zona Prop' : (p.origen || 'Sin dato');
   const m = /^script:([^@]+)@/.exec(p.created_by || '');
@@ -1273,16 +1281,22 @@ function prepMatch(id, to) {
 }
 
 /* ---------- Cambios ---------- */
+const byLabel = (c) => c.viewer && WHO[c.viewer] ? WHO[c.viewer].label : (c.created_by && !['importado', 'carga inicial'].includes(c.created_by) && c.created_by.includes('@') ? c.created_by.split('@')[0] : '');
+// Cambios hechos por una persona desde la app y que el otro todavía no vio
+const isNewChange = (c, since) => !!since && c.fecha_registro > since && String(c.created_by || '').includes('@') && c.viewer !== viewer();
+const unseenChanges = () => { const since = store.get('crm-ch-seen') || ''; return S.changes.filter((c) => isNewChange(c, since)).length; };
 function vCambios() {
   top('Cambios', 'Qué cambió en cada propiedad y cuándo');
+  const since = S.chSince ?? (S.chSince = store.get('crm-ch-seen') || '');
   const groups = new Map();
   for (const c of S.changes) { const k = new Date(c.fecha_registro).toDateString(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
   $('#main').innerHTML = `<div class="view">${groups.size ? [...groups.values()].map((list) => `<p class="lbl">${esc(fmtDay(list[0].fecha_registro))}</p>
     <div class="list">${list.map((c) => `<a class="item card" ${c.property_id ? `href="#ficha/${encodeURIComponent(c.property_id + '|' + c.operation)}"` : ''}>
       <div class="row" style="align-items:flex-start"><p class="t">${esc(c.property_id ? offerName(c.property_id, c.operation) : 'General')}</p><span class="badge" style="font-size:11px">${esc(c.categoria)}</span></div>
-      <p class="s">${esc(c.concepto)}${c.created_by && !['importado', 'carga inicial'].includes(c.created_by) ? ' · ' + esc(c.created_by.split('@')[0]) : ''}</p>
+      <p class="s">${isNewChange(c, since) ? '<span class="new">Nuevo</span> ' : ''}${esc(c.concepto)}${byLabel(c) ? ' · ' + esc(byLabel(c)) : ''}</p>
       ${c.valor_nuevo ? `<p style="margin:8px 0 0;font-size:14px;line-height:1.45;word-break:break-word">${c.valor_anterior ? `<span style="color:rgba(237,244,246,.6);text-decoration:line-through">${esc(c.valor_anterior.slice(0, 140))}</span>  →  ` : ''}<span style="font-weight:650;color:var(--pe2)">${esc(c.valor_nuevo.slice(0, 220))}</span></p>` : ''}
     </a>`).join('')}</div>`).join('') : '<p class="empty">Sin cambios registrados.</p>'}<div style="height:40px"></div></div>`;
+  if (S.changes[0]) store.set('crm-ch-seen', S.changes[0].fecha_registro);
 }
 
 /* ---------- hojas emergentes ---------- */
@@ -1470,12 +1484,62 @@ function syncSummary() {
   out.push(row('🟡', 'Copia de seguridad diaria de leads y notas', 'Pendiente: se arma cuando esté la compu con Chrome.'));
   return `<div class="g" style="padding:6px 16px 4px;font-size:13px;line-height:1.45"><b style="display:block;padding:6px 0 2px">Salud del sistema</b>${out.join('')}</div>`;
 }
+
+/* ---------- avisos de cambios (notificaciones silenciosas) ---------- */
+// La clave pública del aviso la genera y guarda el servidor (función crm-push); la app se la pide.
+async function pushKey() { const r = await fetch(`${SUPABASE_URL}/functions/v1/crm-push?pubkey=1`); if (!r.ok) throw new Error('No se pudo preparar el aviso.'); return (await r.json()).key; }
+const urlB64 = (b64) => { const raw = atob((b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+async function pushSub() { try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch { return null; } }
+// 'nosupport' | 'install' | 'denied' | 'off' | 'on'
+async function pushState() {
+  if (!pushSupported()) return /iPhone|iPad|iPod/i.test(navigator.userAgent) && !isStandalone() ? 'install' : 'nosupport';
+  if (Notification.permission === 'denied') return 'denied';
+  return (await pushSub()) ? 'on' : 'off';
+}
+async function pushOn() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('Los avisos quedaron bloqueados. Activalos en los Ajustes del celular.');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(await pushKey()) });
+  const j = sub.toJSON();
+  const { error } = await sb.from('crm_push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, viewer: viewer(), user_email: S.user?.email || '', ua: navigator.userAgent.slice(0, 200) }, { onConflict: 'endpoint' });
+  if (error) { await sub.unsubscribe().catch(() => {}); throw error; }
+}
+async function pushOff() {
+  const sub = await pushSub(); if (!sub) return;
+  await sb.from('crm_push_subs').delete().eq('endpoint', sub.endpoint);
+  await sub.unsubscribe();
+}
+// Si cambia "quién usa este dispositivo", el aviso se actualiza para no avisarte de tus propios cambios.
+async function syncPushViewer() {
+  try { if (!pushSupported() || !S.user) return; const sub = await pushSub(); if (sub) await sb.from('crm_push_subs').update({ viewer: viewer() }).eq('endpoint', sub.endpoint); } catch {}
+}
+const pushText = {
+  install: 'En iPhone o iPad: tocá Compartir → "Agregar a inicio" y abrí el CRM desde ese ícono. Después activalos acá.',
+  nosupport: 'Este navegador no permite avisos. Probá desde el ícono del CRM instalado en el celular.',
+  denied: 'Están bloqueados. Activalos en Ajustes del celular → Notificaciones → CRM Braier.',
+};
+const pushSubtitle = (st) => pushText[st] || (st === 'on' ? `Activados en este dispositivo. Te avisan cuando ${viewer() === 'papa' ? 'Uriel' : 'Bernardo'} cambia algo, sin sonido.` : `Te avisa sin sonido cuando ${viewer() === 'papa' ? 'Uriel' : 'Bernardo'} cambia algo.`);
+async function togglePush() {
+  const row = $('#push'); if (!row) return;
+  const st = await pushState();
+  if (st !== 'on' && st !== 'off') { toast(pushText[st] || 'No disponible en este dispositivo.', true); return; }
+  if (st === 'off' && !viewer()) { askViewer(() => openSettings()); return; }
+  row.disabled = true;
+  try { st === 'on' ? await pushOff() : await pushOn(); toast(st === 'on' ? 'Avisos desactivados en este dispositivo.' : 'Avisos activados. Te llegan sin sonido.'); }
+  catch (e) { console.warn(e); toast(e?.message || 'No se pudieron activar los avisos.', true); }
+  row.disabled = false;
+  const now = await pushState(); $('#push .sw')?.classList.toggle('on', now === 'on'); const sub = $('#pushSub'); if (sub) sub.textContent = pushSubtitle(now);
+}
 function openSettings() {
   const lite = document.documentElement.classList.contains('lite');
   openSheet(`<div class="grab"></div><h3>Ajustes</h3>
     <p class="mu" style="margin:-6px 0 0;font-size:13px">${esc(S.user?.email || '')}</p>
     <div class="g" style="padding:2px 16px"><button class="lrow" id="lite"><span>Modo liviano<span class="mu" style="display:block;font-size:12px">Sin desenfoque, más fluidez</span></span><span class="sw ${lite ? 'on' : ''}"></span></button>
     <button class="lrow" id="dark"><span>Modo oscuro<span class="mu" style="display:block;font-size:12px">Fondo y tarjetas mucho más oscuros</span></span><span class="sw ${document.documentElement.classList.contains('dark') ? 'on' : ''}"></span></button>
+    <button class="lrow" id="push"><span>Avisos de cambios<span class="mu" id="pushSub" style="display:block;font-size:12px;padding-right:10px">Revisando…</span></span><span class="sw"></span></button>
     <button class="lrow" id="pw"><span>Cambiar contraseña</span><span class="mu">Cambiar</span></button>
     <a class="lrow" href="${WEB}/admin/" target="_blank" rel="noopener"><span>Panel de la web</span><span class="mu">Abrir</span></a></div>
     ${syncSummary()}
@@ -1485,6 +1549,8 @@ function openSettings() {
   $('#dark').onclick = () => { const on = !document.documentElement.classList.contains('dark'); setDark(on); store.set('crm-dark', on ? '1' : '0'); $('#dark .sw').classList.toggle('on', on); };
   $('#out').onclick = async () => { await sb.auth.signOut(); location.hash = ''; location.reload(); };
   $('#pw').onclick = () => openPassword();
+  $('#push').onclick = togglePush;
+  pushState().then((st) => { $('#push .sw')?.classList.toggle('on', st === 'on'); const sub = $('#pushSub'); if (sub) sub.textContent = pushSubtitle(st); });
 }
 
 function openPassword() {
