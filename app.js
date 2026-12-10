@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.17.0';
+const VERSION = '1.17.1';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -27,7 +27,9 @@ const ORIGENES = ['WhatsApp', 'WhatsApp Business', 'ZonaProp', 'Marketplace', 'I
 const TIPOS_P = ['Interesado', 'Propietario', 'Inquilino', 'Colega', 'Otro'];
 const INTERES = ['', 'Alquiler', 'Compra', 'Temporal', 'Vender', 'Poner en alquiler', 'Tasación', 'Otro'];
 const COMODIDADES = ['Balcón', 'Patio', 'Jardín', 'Terraza', 'Pileta', 'Quincho', 'Asador', 'Cochera', 'Baulera', 'Ascensor', 'Seguridad 24 h', 'Amoblado', 'Apto crédito', 'Gas natural', 'Aire acondicionado'];
-const ZONAS = ['Valle Escondido', 'Centro', 'Nueva Córdoba', 'Cofico', 'Alta Córdoba', 'Güemes', 'Alberdi', 'Alto Paz', 'Maipú', 'Chacra de la Merced', 'Zona Sur / Quintas de los Nores', 'Río Ceballos', 'Unquillo', 'Potrero de Garay', 'Parque Industrial / Monte Cristo', 'Otra'];
+// Atajos de búsqueda: tildan varios barrios a la vez. Nunca se guarda la zona, siempre el barrio.
+const ZONA_GRUPOS = { Sur: ['Manantiales', 'Docta', 'Zona Sur / Quintas de los Nores', "O'Higgins"] };
+const ZONAS = ['Valle Escondido', 'Centro', 'Nueva Córdoba', 'Cofico', 'Alta Córdoba', 'Güemes', 'Alberdi', 'Alto Alberdi', 'General Paz', 'Alto Paz', 'Maipú', 'Las Palmas', 'Manantiales', 'Docta', "O'Higgins", 'Chacra de la Merced', 'Zona Sur / Quintas de los Nores', 'Río Ceballos', 'Unquillo', 'Potrero de Garay', 'Parque Industrial / Monte Cristo', 'Otra'];
 const SEARCH_INTS = ['Compra', 'Alquiler', 'Temporal'];
 const CONTACTOS = ['Inmobiliaria', 'Colega', 'Propietario', 'Otro'];
 const DORM_MIN = [['', 'Cualquiera'], ['1', '1 o más'], ['2', '2 o más'], ['3', '3 o más'], ['4', '4 o más'], ['5', '5 o más']];
@@ -844,7 +846,8 @@ function searchFields(p) {
   return `<div id="sf" class="${SEARCH_INTS.includes(p.interes) ? '' : 'hide'}" style="display:flex;flex-direction:column;gap:12px">
     <p class="lbl">Qué busca (activa los matches)</p>
     <p class="mu" style="margin:-6px 0 0;font-size:12px">Marcá lo que le sirve. Lo que dejes sin marcar no se tiene en cuenta.</p>
-    <p class="sm" style="margin:0">Zonas</p>
+    <p class="sm" style="margin:0">Barrios</p>
+    <div class="chips" style="flex-wrap:wrap">${Object.keys(ZONA_GRUPOS).map((g) => `<button type="button" class="chip x-off" data-zg="${esc(g)}">Atajo: ${esc(g)}</button>`).join('')}</div>
     <div class="chips" style="flex-wrap:wrap">${ZONAS.map((z) => chip('data-zs', z, zs.has(z))).join('')}</div>
     <p class="sm" style="margin:0">Tipo de propiedad</p>
     <div class="chips" style="flex-wrap:wrap">${TIPOS.map((t) => chip('data-ts', t, ts.has(t))).join('')}</div>
@@ -856,6 +859,11 @@ function searchFields(p) {
 }
 function wireSearch(f) {
   f.querySelectorAll('[data-zs],[data-ts],[data-tg]').forEach((b) => { b.onclick = () => { b.classList.toggle('x-on'); b.classList.toggle('x-off'); }; });
+  f.querySelectorAll('[data-zg]').forEach((g) => { g.onclick = () => {
+    const bs = [...f.querySelectorAll('[data-zs]')].filter((b) => ZONA_GRUPOS[g.dataset.zg].includes(b.dataset.zs));
+    const on = !bs.every((b) => b.classList.contains('x-on'));
+    bs.forEach((b) => { b.classList.toggle('x-on', on); b.classList.toggle('x-off', !on); });
+  }; });
   f.interes.addEventListener('change', () => $('#sf').classList.toggle('hide', !SEARCH_INTS.includes(f.interes.value)));
 }
 function readSearch(f) {
