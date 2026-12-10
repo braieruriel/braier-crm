@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.17.4';
+const VERSION = '1.17.5';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -114,6 +114,11 @@ function consultoPor(p) {
   const names = ofs.length ? ofs.map((o) => o.name + (o.op ? ' · ' + o.op : '')) : consultasDe(p).map((c) => c.titulo);
   if (!names.length) return '';
   return names[0] + (names.length > 1 ? ` (+${names.length - 1} más)` : '');
+}
+// Último "Mensaje:" que escribió el cliente en la consulta (Zona Prop / La Voz).
+function mensajeDe(p) {
+  const m = [...(p.notas || '').matchAll(/Mensaje:\s*([^\n]+)/g)].pop();
+  return m ? m[1].trim() : '';
 }
 function searchSummary(p) {
   const b = [];
@@ -699,16 +704,17 @@ function listPeople() {
     const r = who(p.responsable || ''), tags = shownTags(p);
     const late = p.proxima_fecha && new Date(p.proxima_fecha) < today0() && !['cerrado', 'descartado'].includes(p.estado);
     const wa = waNumber(p.telefono).length >= 10;
-    return `<div class="card prow"><button class="item" data-act="person" data-id="${esc(p.id)}" style="display:flex;gap:12px;flex:1;min-width:0">
-      <span class="wav ${r.cls}" aria-label="Responsable: ${esc(r.label)}">${esc(r.ini)}</span>
-      <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px">
-        <span class="row" style="align-items:baseline"><span class="t" style="font-size:16px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.nombre)}</span><span class="mu" style="font-size:12px;white-space:nowrap">${esc(fmtAgo(lm.at))}</span></span>
-        <span class="s" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0">${esc(origenLabel(p))}<span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
-        <span style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${consultoPor(p) ? '' : 'opacity:.55;font-weight:500'}"><span class="mu" style="font-weight:500">Consultó por:</span> ${esc(consultoPor(p) || 'sin propiedad asociada')}</span>
-        ${tags.length ? `<span style="display:flex;flex-wrap:wrap;gap:4px">${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>` : ''}
-        <span style="font-size:13px;color:rgba(237,244,246,.88);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${esc(lm.label)}:</b> ${esc(lm.text)}</span>
-        ${p.proxima_accion || p.proxima_fecha ? `<span style="font-size:13px;font-weight:550;color:${late ? '#FFB4B4' : 'var(--pe2)'}">${esc(p.proxima_accion || 'Seguimiento')}${p.proxima_fecha ? ' · ' + esc(late ? 'vencido ' + fmtWhen(p.proxima_fecha).toLowerCase() : fmtWhen(p.proxima_fecha)) : ''}</span>` : ''}
-      </span></button>${wa ? `<button class="pwa" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}">${ICON.wa}</button>` : ''}</div>`;
+    const cp = consultoPor(p), msg = lm.who === 'registro' ? mensajeDe(p) : '';
+    return `<div class="card pcard">
+      <div class="pside"><span class="wav ${r.cls}" aria-label="Responsable: ${esc(r.label)}">${esc(r.ini)}</span>${wa ? `<button class="pwa" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}">${ICON.wa}</button>` : ''}</div>
+      <button class="pmain" data-act="person" data-id="${esc(p.id)}">
+        <span class="ph"><span class="pn">${esc(p.nombre)}</span><span class="pt">${esc(fmtAgo(lm.at))}</span></span>
+        <span class="pchips"><span class="porig">${esc(origenLabel(p))}</span><span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
+        <span class="pcons ${cp ? '' : 'none'}"><span class="plb">Consultó por</span><span class="pct">${esc(cp || 'sin propiedad asociada')}</span></span>
+        ${tags.length ? `<span class="ptags">${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>` : ''}
+        ${lm.who !== 'registro' ? `<span class="pnote"><b>${esc(lm.label)}:</b> ${esc(lm.text)}</span>` : msg ? `<span class="pnote"><b>Mensaje:</b> ${esc(msg)}</span>` : ''}
+        ${p.proxima_accion || p.proxima_fecha ? `<span class="pnext ${late ? 'late' : ''}">${esc(p.proxima_accion || 'Seguimiento')}${p.proxima_fecha ? ' · ' + esc(late ? 'vencido ' + fmtWhen(p.proxima_fecha).toLowerCase() : fmtWhen(p.proxima_fecha)) : ''}</span>` : ''}
+      </button></div>`;
   }).join('') : `<p class="empty">${S.people.length ? 'Nadie con ese filtro.' : 'Todavía no hay personas cargadas. Tocá + para cargar el primer lead.'}</p>`;
 }
 const offerOptions = (sel = '') => `<option value="">Sin propiedad</option>` + S.offers.map((o) => `<option value="${esc(o.key)}" ${o.key === sel ? 'selected' : ''}>${esc(o.name)} · ${esc(o.op)}</option>`).join('');
