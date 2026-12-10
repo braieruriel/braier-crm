@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.17.1';
+const VERSION = '1.17.2';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -28,8 +28,12 @@ const TIPOS_P = ['Interesado', 'Propietario', 'Inquilino', 'Colega', 'Otro'];
 const INTERES = ['', 'Alquiler', 'Compra', 'Temporal', 'Vender', 'Poner en alquiler', 'Tasación', 'Otro'];
 const COMODIDADES = ['Balcón', 'Patio', 'Jardín', 'Terraza', 'Pileta', 'Quincho', 'Asador', 'Cochera', 'Baulera', 'Ascensor', 'Seguridad 24 h', 'Amoblado', 'Apto crédito', 'Gas natural', 'Aire acondicionado'];
 // Atajos de búsqueda: tildan varios barrios a la vez. Nunca se guarda la zona, siempre el barrio.
-const ZONA_GRUPOS = { Sur: ['Manantiales', 'Docta', 'Zona Sur / Quintas de los Nores', "O'Higgins"] };
-const ZONAS = ['Valle Escondido', 'Centro', 'Nueva Córdoba', 'Cofico', 'Alta Córdoba', 'Güemes', 'Alberdi', 'Alto Alberdi', 'General Paz', 'Alto Paz', 'Maipú', 'Las Palmas', 'Manantiales', 'Docta', "O'Higgins", 'Chacra de la Merced', 'Zona Sur / Quintas de los Nores', 'Río Ceballos', 'Unquillo', 'Potrero de Garay', 'Parque Industrial / Monte Cristo', 'Otra'];
+const ZONA_GRUPOS = {
+  Noroeste: ['Valle Escondido', 'Cerro de las Rosas', 'Urca', 'Villa Belgrano', 'Las Palmas'],
+  Centro: ['Centro', 'General Paz', 'Güemes', 'Nueva Córdoba', 'Cofico', 'Alta Córdoba'],
+  Sur: ['Manantiales', 'Docta', 'Zona Sur / Quintas de los Nores', "O'Higgins"],
+};
+const ZONAS = ['Valle Escondido', 'Cerro de las Rosas', 'Urca', 'Villa Belgrano', 'Centro', 'Nueva Córdoba', 'Cofico', 'Alta Córdoba', 'Güemes', 'Alberdi', 'Alto Alberdi', 'General Paz', 'Alto Paz', 'Maipú', 'Las Palmas', 'Manantiales', 'Docta', "O'Higgins", 'Chacra de la Merced', 'Zona Sur / Quintas de los Nores', 'Río Ceballos', 'Unquillo', 'Potrero de Garay', 'Parque Industrial / Monte Cristo', 'Otra'];
 const SEARCH_INTS = ['Compra', 'Alquiler', 'Temporal'];
 const CONTACTOS = ['Inmobiliaria', 'Colega', 'Propietario', 'Otro'];
 const DORM_MIN = [['', 'Cualquiera'], ['1', '1 o más'], ['2', '2 o más'], ['3', '3 o más'], ['4', '4 o más'], ['5', '5 o más']];
