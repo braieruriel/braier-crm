@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.16.0';
+const VERSION = '1.17.0';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -275,12 +275,14 @@ function vProps() {
   $('#main').innerHTML = `<div class="view">
     ${segProps('propiedades')}
     <label class="search g">${ICON.search}<input id="pq" placeholder="Buscar por nombre o barrio" value="${esc(S.q)}" aria-label="Buscar propiedad"></label>
-    <div class="chips">${OPS.map((o) => `<button class="chip ${S.op === o ? 'on' : ''}" data-act="op" data-v="${o}">${o}</button>`).join('')}</div>
+    <div class="chips opc opfit">${OPS.map((o) => `<button class="chip ${S.op === o ? 'on' : ''}" data-act="op" data-v="${o}">${o}<span class="cnt" data-c="${o}"></span></button>`).join('')}</div>
     <div class="list" id="plist"></div></div>`;
   const inp = $('#pq');
   inp.addEventListener('input', debounce(() => { S.q = inp.value; listProps(); }, 150));
   listProps();
 }
+// Número chico en cada burbuja de operación: cuenta lo que se ve con la búsqueda actual.
+function setCounts(fn) { document.querySelectorAll('.opc .cnt').forEach((el) => { el.textContent = fn(el.dataset.c); }); }
 function segProps(on) {
   const n = S.externals.filter((e) => e.activa).length;
   const fn = S.ready ? falOffers().filter((o) => falMiss(o)).length : 0;
@@ -289,7 +291,9 @@ function segProps(on) {
 }
 function listProps() {
   const q = S.q.trim().toLowerCase();
-  const rows = S.offers.filter((o) => (S.op === 'Todas' || o.op === S.op) && (!q || (o.name + ' ' + o.loc + ' ' + o.d.tipo).toLowerCase().includes(q)));
+  const hit = S.offers.filter((o) => !q || (o.name + ' ' + o.loc + ' ' + o.d.tipo).toLowerCase().includes(q));
+  setCounts((o) => o === 'Todas' ? hit.length : hit.filter((x) => x.op === o).length);
+  const rows = hit.filter((o) => S.op === 'Todas' || o.op === S.op);
   $('#plist').innerHTML = rows.length ? rows.map((o) => {
     const n = leadsOf(o).length;
     return `<a class="item card" href="#ficha/${encodeURIComponent(o.key)}">
@@ -999,7 +1003,7 @@ function vExternas() {
   $('#main').innerHTML = `<div class="view">
     ${segProps('externas')}
     <label class="search g">${ICON.search}<input id="eq" placeholder="Buscar por zona o contacto" value="${esc(S.eq)}" aria-label="Buscar captación"></label>
-    <div class="chips">${f.map((o) => `<button class="chip ${S.eop === o ? 'on' : ''}" data-act="eop" data-v="${o}">${o}</button>`).join('')}</div>
+    <div class="chips opc">${f.map((o) => `<button class="chip ${S.eop === o ? 'on' : ''}" data-act="eop" data-v="${o}">${o}<span class="cnt" data-c="${o}"></span></button>`).join('')}</div>
     <div class="list" id="elist"></div><div style="height:60px"></div></div>`;
   const inp = $('#eq');
   inp.addEventListener('input', debounce(() => { S.eq = inp.value; listExternas(); }, 150));
@@ -1008,8 +1012,9 @@ function vExternas() {
 }
 function listExternas() {
   const q = S.eq.trim().toLowerCase(), arch = S.eop === 'Archivadas';
-  const rows = S.externals.filter((e) => (arch ? !e.activa : e.activa) && (arch || S.eop === 'Todas' || e.operation === S.eop)
-    && (!q || [e.propiedad, e.zona, e.tipo, e.contacto].join(' ').toLowerCase().includes(q)));
+  const hit = S.externals.filter((e) => !q || [e.propiedad, e.zona, e.tipo, e.contacto].join(' ').toLowerCase().includes(q));
+  setCounts((o) => o === 'Archivadas' ? hit.filter((e) => !e.activa).length : hit.filter((e) => e.activa && (o === 'Todas' || e.operation === o)).length);
+  const rows = hit.filter((e) => (arch ? !e.activa : e.activa) && (arch || S.eop === 'Todas' || e.operation === S.eop));
   $('#elist').innerHTML = rows.length ? rows.map((e) => `<button class="item card" data-act="ext" data-id="${esc(e.id)}">
       <div class="row" style="margin-bottom:8px"><span class="opk opk-${esc(e.operation)}">${esc(e.operation)}</span><span class="badge">${esc(e.contacto_tipo)}</span></div>
       <p class="t">${esc(e.propiedad)}</p>
