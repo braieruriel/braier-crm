@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.17.3';
+const VERSION = '1.17.4';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -98,6 +98,23 @@ const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = se
 const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
 const fmtMoney = (n, cur) => (cur === 'USD' ? 'USD ' : '$') + Number(n).toLocaleString('es-AR');
 const numOf = (v) => { const n = parseInt(String(v ?? '').replace(/\D/g, ''), 10); return Number.isFinite(n) && n > 0 ? n : null; };
+// Avisos por los que consultó: salen de las líneas de notas "[fecha] Fuente · título (ref N / aviso N)".
+function consultasDe(p) {
+  const out = [];
+  for (const line of (p.notas || '').split('\n')) {
+    const m = /^\[[^\]]*\]\s*([^·\n]+?)\s*·\s*(.+?)\s*\((?:ref|aviso)\s*[^)]*\)/.exec(line);
+    const t = m && m[2].trim();
+    if (t && !out.some((x) => x.titulo === t)) out.push({ fuente: m[1].trim(), titulo: t });
+  }
+  return out.reverse();
+}
+// Texto corto de "Consultó por": primero las propiedades vinculadas del CRM, si no el título del aviso.
+function consultoPor(p) {
+  const ofs = offersOf(p);
+  const names = ofs.length ? ofs.map((o) => o.name + (o.op ? ' · ' + o.op : '')) : consultasDe(p).map((c) => c.titulo);
+  if (!names.length) return '';
+  return names[0] + (names.length > 1 ? ` (+${names.length - 1} más)` : '');
+}
 function searchSummary(p) {
   const b = [];
   if (p.busca_tipos?.length) b.push(p.busca_tipos.join(', '));
@@ -675,7 +692,7 @@ function listPeople() {
     && (S.fResp === 'todos' || (p.responsable || '') === S.fResp || ((S.fResp === 'uriel' || S.fResp === 'papa') && p.responsable === 'ambos'))
     && (!S.fTag || (p.etiquetas || []).includes(S.fTag))
     && ofInt(p, S.fInt) && ofTipo(p, S.fTipo)
-    && (!q || (p.nombre + ' ' + p.telefono + ' ' + searchSummary(p) + ' ' + p.busca).toLowerCase().includes(q)));
+    && (!q || (p.nombre + ' ' + p.telefono + ' ' + searchSummary(p) + ' ' + p.busca + ' ' + consultoPor(p)).toLowerCase().includes(q)));
   const withMove = rows.map((p) => ({ p, lm: lastMove(p) })).sort((a, b) => new Date(b.lm.at) - new Date(a.lm.at));
   $('#pcount').textContent = rows.length === 1 ? '1 persona' : rows.length + ' personas';
   $('#perlist').innerHTML = withMove.length ? withMove.map(({ p, lm }) => {
@@ -687,6 +704,7 @@ function listPeople() {
       <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px">
         <span class="row" style="align-items:baseline"><span class="t" style="font-size:16px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.nombre)}</span><span class="mu" style="font-size:12px;white-space:nowrap">${esc(fmtAgo(lm.at))}</span></span>
         <span class="s" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0">${esc(origenLabel(p))}<span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
+        <span style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${consultoPor(p) ? '' : 'opacity:.55;font-weight:500'}"><span class="mu" style="font-weight:500">Consultó por:</span> ${esc(consultoPor(p) || 'sin propiedad asociada')}</span>
         ${tags.length ? `<span style="display:flex;flex-wrap:wrap;gap:4px">${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>` : ''}
         <span style="font-size:13px;color:rgba(237,244,246,.88);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${esc(lm.label)}:</b> ${esc(lm.text)}</span>
         ${p.proxima_accion || p.proxima_fecha ? `<span style="font-size:13px;font-weight:550;color:${late ? '#FFB4B4' : 'var(--pe2)'}">${esc(p.proxima_accion || 'Seguimiento')}${p.proxima_fecha ? ' · ' + esc(late ? 'vencido ' + fmtWhen(p.proxima_fecha).toLowerCase() : fmtWhen(p.proxima_fecha)) : ''}</span>` : ''}
@@ -905,9 +923,11 @@ function openPerson(id, keep = false) {
   const ofs = offersOf(p), lm = lastMove(p), tags = p.etiquetas || [], notes = notesOf(p), resp = p.responsable || '';
   const lvl = (o) => S.links.find((l) => l.person_id === p.id && l.property_id === o.pid && l.operation === o.op)?.interes_nivel || 0;
   const summary = searchSummary(p) || p.busca || '';
+  const cs = consultasDe(p);
   openSheet(`<div class="grab"></div>
     <div class="row"><h3 style="min-width:0;font-size:22px">${esc(p.nombre)}</h3><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></div>
     <p class="mu" style="margin:-6px 0 0;font-size:13px">Llegó por <b style="color:var(--tx)">${esc(origenLabel(p, true))}</b> · ${esc(fmtAgo(p.created_at))}${p.telefono ? ' · ' + esc(p.telefono) : ''}</p>
+    ${consultoPor(p) ? `<p style="margin:0;font-size:15px;font-weight:600"><span class="mu" style="font-weight:500">Consultó por:</span> ${esc(consultoPor(p))}</p>` : ''}
     <div class="lastmv"><b>Último movimiento:</b> ${esc(lm.label)} · ${esc(fmtAgo(lm.at))}<br><span class="mu">${esc(lm.text)}</span></div>
     ${p.telefono ? `<div class="grid2"><button class="btn wa" id="pWa">WhatsApp</button><a class="btn2" id="pCall" href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">Llamar</a></div>`
       : '<p class="mu" style="margin:0;font-size:13px">Sin teléfono cargado. Agregalo en "Editar datos" para poder escribirle.</p>'}
@@ -924,6 +944,7 @@ function openPerson(id, keep = false) {
     <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
       <p class="lbl" style="margin:0">Qué busca</p>
       <p style="margin:0;font-size:14px">${esc([p.interes, summary].filter(Boolean).join(' · ') || 'Sin datos todavía.')}</p>
+      ${cs.length ? `<p class="lbl" style="margin:6px 0 0">Avisos por los que consultó</p>${cs.map((c) => `<p style="margin:0;font-size:14px">${esc(c.titulo)} <span class="mu">· ${esc(c.fuente)}</span></p>`).join('')}` : ''}
       <p class="lbl" style="margin:6px 0 0">Propiedades que le interesan</p>
       ${ofs.length ? ofs.map((o) => { const n = lvl(o); return `<div class="pint">
         <div class="row"><a href="#ficha/${encodeURIComponent(o.key)}" style="min-width:0;font-weight:600">${esc(o.name)} <span class="mu" style="font-weight:400">· ${esc(o.op)}</span></a><button class="link" data-unlink="${esc(o.key)}">Quitar</button></div>
