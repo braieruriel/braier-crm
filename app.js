@@ -1519,7 +1519,7 @@ async function syncPushViewer() {
 const pushText = {
   install: 'En iPhone o iPad: tocá Compartir → "Agregar a inicio" y abrí el CRM desde ese ícono. Después activalos acá.',
   nosupport: 'Este navegador no permite avisos. Probá desde el ícono del CRM instalado en el celular.',
-  denied: 'Están bloqueados. Activalos en Ajustes del celular → Notificaciones → CRM Braier.',
+  denied: /Android/i.test(navigator.userAgent) ? 'Están bloqueados. Tocá el candado junto a la dirección → Permisos → Notificaciones → Permitir.' : 'Están bloqueados. Activalos en Ajustes del celular → Notificaciones → CRM Braier.',
 };
 const pushSubtitle = (st) => pushText[st] || (st === 'on' ? `Activados en este dispositivo. Te avisan cuando ${viewer() === 'papa' ? 'Uriel' : 'Bernardo'} cambia algo, sin sonido.` : `Te avisa sin sonido cuando ${viewer() === 'papa' ? 'Uriel' : 'Bernardo'} cambia algo.`);
 async function togglePush() {
