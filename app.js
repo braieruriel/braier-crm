@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.17.2';
+const VERSION = '1.17.3';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'braier-crm-auth' } });
 
@@ -327,7 +327,7 @@ function vPubs() {
   top('Publicaciones', 'Dónde está publicada cada propiedad');
   if (!S.pubOk) { $('#main').innerHTML = `<div class="view">${segProps('publicaciones')}<p class="empty">No se pudieron cargar las publicaciones. Probá de nuevo en un rato.</p></div>`; return; }
   const F = S.pubF, all = pubOffers();
-  const zonas = ['Todas', ...[...new Set(all.map((o) => o.d.zona || 'Sin zona'))].sort((a, b) => a.localeCompare(b, 'es'))];
+  const zonas = ['Todas', ...[...new Set(all.map((o) => o.d.zona || 'Sin barrio'))].sort((a, b) => a.localeCompare(b, 'es'))];
   const sum = PUB_L.map((l) => {
     if (l.auto) { const m = all.filter((o) => !o.p.published).length; return `<div class="pubs-s g"><b>${l.n}</b><span class="n ${m ? 'bad' : 'ok'}">${m} <small>${m === 1 ? 'falta' : 'faltan'}</small></span><small class="mu">Se completa sola</small></div>`; }
     const m = all.filter((o) => pubGet(o, l.k).estado === 'falta').length, d = all.filter((o) => pubGet(o, l.k).estado === 'desactualizado').length;
@@ -340,7 +340,7 @@ function vPubs() {
       <button class="chip ${F.miss ? 'on pubf-miss' : ''}" data-act="pubf" data-v="miss">Me falta publicar</button>
       <button class="chip ${F.old ? 'on pubf-old' : ''}" data-act="pubf" data-v="old">Desactualizado</button>
       <select class="chip pubsel" id="pubOp" aria-label="Operación">${OPS.map((x) => `<option value="${x}" ${F.op === x ? 'selected' : ''}>${x === 'Todas' ? 'Operación: todas' : x}</option>`).join('')}</select>
-      <select class="chip pubsel" id="pubZona" aria-label="Zona">${zonas.map((x) => `<option value="${esc(x)}" ${F.zona === x ? 'selected' : ''}>${x === 'Todas' ? 'Zona: todas' : esc(x)}</option>`).join('')}</select>
+      <select class="chip pubsel" id="pubZona" aria-label="Barrio">${zonas.map((x) => `<option value="${esc(x)}" ${F.zona === x ? 'selected' : ''}>${x === 'Todas' ? 'Barrio: todos' : esc(x)}</option>`).join('')}</select>
     </div>
     <p class="mu" style="margin:-4px 0 0;font-size:13px">Tocá una celda para cambiar: 🟢 Publicado → 🟡 Desactualizado → 🔴 Falta. Queda la fecha de hoy.</p>
     <div id="pubT"></div>
@@ -357,7 +357,7 @@ function pubTable() {
     if (F.miss && !st.includes('falta') && o.p.published) return false;
     if (F.old && !st.includes('desactualizado')) return false;
     if (F.op !== 'Todas' && o.op !== F.op) return false;
-    if (F.zona !== 'Todas' && (o.d.zona || 'Sin zona') !== F.zona) return false;
+    if (F.zona !== 'Todas' && (o.d.zona || 'Sin barrio') !== F.zona) return false;
     return true;
   });
   const total = pubOffers().length;
@@ -370,7 +370,7 @@ function pubTable() {
     const viejos = PUB_MAN.filter((k) => { const r = pubGet(o, k); return r.estado === 'publicado' && daysAgo(r.revisado_at) > 30; }).length;
     if (viejos) al.push(`Publicado hace más de 30 días${viejos > 1 ? ' en ' + viejos + ' lugares' : ''}`);
     return `<tr><th scope="row"><a href="#ficha/${encodeURIComponent(o.key)}" class="pn">${esc(o.name)}</a>
-      <span class="pm"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span class="badge">${esc(o.d.zona || 'Sin zona')}</span></span>
+      <span class="pm"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span class="badge">${esc(o.d.zona || 'Sin barrio')}</span></span>
       ${al.map((a) => `<span class="pa">⚠ ${esc(a)}</span>`).join('')}</th>
       ${PUB_L.map((l) => {
         const r = pubGet(o, l.k);
@@ -465,11 +465,11 @@ function falTable() {
 
 /* ---------- Ficha editable ---------- */
 const STATUS_OPTS = (op) => op === 'Venta' ? ['Disponible', 'Reservada', 'Vendida', 'A confirmar', 'Suspendida'] : ['Disponible', 'Reservada', 'Alquilada', 'A confirmar', 'Suspendida'];
-const TILES = [['tipo', 'Tipo'], ['zona', 'Zona'], ['dormitorios', 'Dormitorios'], ['banos', 'Baños'], ['sup_cubierta', 'Sup. cubierta (m²)'], ['sup_terreno', 'Terreno (m²)'], ['cochera', 'Cochera'], ['antiguedad', 'Antigüedad']];
+const TILES = [['tipo', 'Tipo'], ['zona', 'Barrio'], ['dormitorios', 'Dormitorios'], ['banos', 'Baños'], ['sup_cubierta', 'Sup. cubierta (m²)'], ['sup_terreno', 'Terreno (m²)'], ['cochera', 'Cochera'], ['antiguedad', 'Antigüedad']];
 const TIPOS = ['Departamento', 'Dúplex', 'PH', 'Casa', 'Loft', 'Local comercial', 'Oficina', 'Galpón', 'Predio comercial', 'Predio industrial', 'Terreno'];
 const OPTS = {
   tipo: { t: 'Tipo de propiedad', cols: 2, o: TIPOS.map((v) => [v, v]) },
-  zona: { t: 'Zona', cols: 2, o: ZONAS.map((v) => [v, v]) },
+  zona: { t: 'Barrio', cols: 2, o: ZONAS.map((v) => [v, v]) },
   dormitorios: { t: 'Dormitorios', cols: 3, o: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6+', '6 o más'], ['Monoambiente', 'Monoambiente', true]] },
   banos: { t: 'Baños', cols: 3, o: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5+', '5 o más']] },
 };
@@ -1014,7 +1014,7 @@ function vExternas() {
   const f = ['Todas', 'Venta', 'Alquiler', 'Temporal', 'Archivadas'];
   $('#main').innerHTML = `<div class="view">
     ${segProps('externas')}
-    <label class="search g">${ICON.search}<input id="eq" placeholder="Buscar por zona o contacto" value="${esc(S.eq)}" aria-label="Buscar captación"></label>
+    <label class="search g">${ICON.search}<input id="eq" placeholder="Buscar por barrio o contacto" value="${esc(S.eq)}" aria-label="Buscar captación"></label>
     <div class="chips opc">${f.map((o) => `<button class="chip ${S.eop === o ? 'on' : ''}" data-act="eop" data-v="${o}">${o}<span class="cnt" data-c="${o}"></span></button>`).join('')}</div>
     <div class="list" id="elist"></div><div style="height:60px"></div></div>`;
   const inp = $('#eq');
@@ -1049,7 +1049,7 @@ function openExternal(id = '') {
       <label class="fl">Teléfono<input class="f" name="telefono" inputmode="tel" placeholder="351 555 1234" value="${v('telefono')}"></label>
       <label class="fl">Propiedad<input class="f" name="propiedad" autocomplete="off" placeholder="Depto 2 dorm. en Nueva Córdoba" value="${v('propiedad')}"></label>
       <div class="grid2"><label class="fl">Tipo${sel('tipo', [['', 'Sin definir'], ...TIPOS.map((t) => [t, t])], e?.tipo)}</label>
-        <label class="fl">Zona${sel('zona', [['', 'Sin definir'], ...ZONAS.map((z) => [z, z])], e?.zona)}</label></div>
+        <label class="fl">Barrio${sel('zona', [['', 'Sin definir'], ...ZONAS.map((z) => [z, z])], e?.zona)}</label></div>
       <div class="grid2"><label class="fl">Dormitorios${sel('dormitorios', [['', 'Sin dato'], ['0', 'Monoambiente'], ...[1, 2, 3, 4, 5, 6].map((n) => [String(n), String(n)])], e?.dormitorios)}</label>
         <label class="fl">Baños${sel('banos', [['', 'Sin dato'], ...[1, 2, 3, 4, 5].map((n) => [String(n), String(n)])], e?.banos)}</label></div>
       <div class="grid2"><label class="fl">Precio<input class="f" name="precio" inputmode="numeric" placeholder="Ej: 85.000" value="${e?.precio ? esc(Number(e.precio).toLocaleString('es-AR')) : ''}"></label>
