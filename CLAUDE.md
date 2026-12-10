@@ -1,0 +1,47 @@
+# Braier CRM
+
+CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). Gestiona propiedades, leads (personas), cruces lead↔propiedad (matches), publicaciones en portales, faltantes por propiedad y cambios.
+
+> **El repo es PÚBLICO.** No subir acá: nombres de propietarios, teléfonos, claves (service_role, CRM_SECRET), ni el documento de traspaso completo. Lo privado vive en Google Drive: Google Doc **"Traspaso braier-crm"** (raíz del Drive de Uriel). Leerlo con el conector de Drive cuando haga falta contexto de negocio, propietarios, nombres de propiedades o pendientes detallados.
+
+## Stack y archivos
+
+- JS plano, sin build: `index.html`, `app.js` (constantes `VERSION`, `ZONAS`, `PUB_L`, `waNumber`), `leadparse.js` (parser de leads por texto/dictado), `lavoz.js` (import CSV de La Voz), `sw.js` (service worker, nombre de caché `CACHE`), `manifest.webmanifest`.
+- Publicado en GitHub Pages desde `main`: https://braieruriel.github.io/braier-crm/
+- Base de datos: **Supabase**, proyecto "paginaweb" (fuente de verdad). El CRM habla directo con la clave **anon** (pública, está bien en `app.js`) + login de usuario admin. Tablas `crm_*` solo para admins (RLS con `is_braier_admin()`).
+- Web pública (https://braierpropiedades.com) vive en otro repo y lee `braier_properties` / `braier_property_images`. **No renombrar columnas** de esas tablas.
+- Planilla "Base de Datos" y Google Docs por propiedad son **copias** generadas por Apps Script; nunca se editan a mano. **El CRM manda.**
+
+## Cómo publicar un cambio
+
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v25`, versión 1.17.0).
+2. Probar con datos falsos (mocks), **nunca contra la base real**.
+3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
+
+## Reglas obligatorias
+
+- Idioma: **español rioplatense (voseo)**. Respuestas cortas y directas; tablas o esquemas antes que texto corrido.
+- Uriel **no entiende código, GitHub ni Supabase**: explicar con palabras simples, paso a paso. Dicta por voz desde iPad (puede venir sin mayúsculas ni puntuación): interpretar con criterio.
+- **Nunca nombrar propiedades por códigos internos** (V01, BP-0031, A32...). Usar el nombre interno ("Sarmiento 3G", "departamento 6 de Tamar", "casa de Puerto del Águila"). Lista de nombres en el Doc de Drive.
+- **Pedir confirmación explícita** antes de escribir en la base real, borrar o hacer cambios masivos.
+- **Evitar pasos manuales** para Uriel (pegar scripts, SQL, Apps Script). Resolver solo o decir qué falta.
+- Nunca pedirle contraseñas. Nunca poner `service_role` ni secretos en el código.
+- Propietarios: **solo interno**, jamás visibles en la web ni para clientes. Al externo nunca se le pasan nombre ni teléfono del lead.
+- Barrios, no zonas: cada propiedad lleva su **barrio**; "Noroeste/Sur/Centro" son solo botones atajo que tildan varios barrios.
+- Publicaciones y Faltantes: solo propiedades Disponibles y Reservadas.
+- "Cartera propia" siempre es la primera sección de Propiedades.
+
+## Modelo de datos (resumen)
+
+`crm_offer_details` (1 fila por propiedad+operación), `crm_people` (leads), `crm_person_offers`, `crm_person_notes`, `crm_external_listings` (captaciones externas), `crm_matches`, `crm_changes`, `crm_publications`, `crm_drive_fotos`, `crm_sync_*` (sincronización planilla/Docs). Funciones: `crm_update_offer`, `crm_ingest_lead`, `crm_match_run`, `crm_sync_pull/ack`, `is_braier_admin()`.
+
+## Pendientes (por prioridad; detalle en el Doc de Drive)
+
+1. **Barrios** (listo para empezar acá): sumar "Las Palmas", "Alto Alberdi", "General Paz" a `ZONAS`; pasar Propiedades, Ficha y Personas a barrios con botones atajo; revisar leads que buscan "Zona Sur".
+2. Pantalla **Propietarios** (CRM 1.18.0) hecha en la rama `claude/project-thread-pa2hq0` (commit 13832b4), sin publicar; falta crear la tabla `crm_owners` + `crm_offer_details.owner_id` en la base.
+3. Tasaciones de la web al CRM; responsable por cuenta (SQL pendientes).
+4. Zona Prop: leer "Tu contacto busca", correr cada 15 min.
+5. Backup diario de leads y notas; seguridad (usuario propio para Bernardo, funciones ejecutables por anon).
+6. Ideas CRM: próxima acción automática, agenda de visitas, respuestas guardadas de WhatsApp, reactivación de leads, gráficos de origen y oferta vs demanda.
+
+Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones web (el aviso de permiso de DDL se cancela solo): probar primero con un cambio chico.
