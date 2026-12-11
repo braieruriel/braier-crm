@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.22.0';
+const VERSION = '1.23.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -343,7 +343,7 @@ function listProps() {
   $('#plist').innerHTML = rows.length ? rows.map((o) => {
     const n = clientsOf(o).length;
     return `<a class="item card" href="#ficha/${encodeURIComponent(o.key)}">
-      <div class="row" style="margin-bottom:8px"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span class="badge ${stCls(o.status)}">${esc(o.status)}</span></div>
+      <div class="row" style="margin-bottom:8px"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span style="display:flex;align-items:center;gap:6px">${numCheck(o).length ? '<span class="warnchip">⚠ Revisar números</span>' : ''}<span class="badge ${stCls(o.status)}">${esc(o.status)}</span></span></div>
       <div style="min-width:0"><p class="t">${esc(o.name)}</p><p class="s">${esc([o.d.tipo, o.loc].filter(Boolean).join(' · '))}</p></div>
       <div class="row" style="margin-top:10px"><p style="margin:0;font-size:17px;font-weight:650">${esc(o.price || 'Precio a confirmar')}</p>
       <p class="mu" style="margin:0;font-size:13px">${n ? n + (n === 1 ? ' interesado' : ' interesados') : (o.p.published ? 'En la web' : 'No publicada')}</p></div></a>`;
@@ -583,6 +583,30 @@ function falTable() {
   </tbody></table></div>`;
 }
 
+/* ---------- Controles de números (alquileres) ----------
+   Revisa el texto de "Condiciones y requisitos" contra el precio y las expensas de la ficha
+   y contra sí mismo. No cambia nada: solo avisa para que alguien lo mire. */
+const moneyIn = (s) => { const m = /\$\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?/.exec(s || ''); return m ? Number(m[1].replace(/\./g, '')) : null; };
+const priceNum = (s) => { s = String(s || ''); const m = /^\s*\$?\s*(\d{1,3}(?:\.\d{3})+|\d+)\s*$/.exec(s); return /^\s*\$/.test(s) ? moneyIn(s) : m ? Number(m[1].replace(/\./g, '')) : null; };
+const fmtARS = (n) => '$' + Math.round(n).toLocaleString('es-AR');
+function numCheck(o) {
+  if (o.op !== 'Alquiler' || !['Disponible', 'Reservada', 'A confirmar'].includes(o.status)) return [];
+  const t = String(o.d.condiciones_requisitos || ''); if (!t.trim()) return [];
+  const line = (re) => t.split('\n').find((l) => re.test(l)) || '';
+  const A = moneyIn(line(/alquiler inicial/i)), M = moneyIn(line(/primer mes/i)), lg = line(/gesti[oó]n/i), G = moneyIn(lg);
+  const E = moneyIn(line(/expensas/i)), Ef = priceNum(o.d.expensas) ?? moneyIn(o.d.expensas), P = priceNum(o.price), R = P ?? A, out = [];
+  if (P && A && A !== P) out.push(`El alquiler del texto (${fmtARS(A)}) no es el precio de la ficha (${fmtARS(P)}).`);
+  if (R && M && M !== R) out.push(`El primer mes del texto (${fmtARS(M)}) no es igual al alquiler (${fmtARS(R)}).`);
+  if (R && G) {
+    const pct = Number(String((/(\d+(?:[.,]\d+)?)\s*%/.exec(lg) || [])[1] || 5).replace(',', '.'));
+    const meses = Number((/(\d+)\s*meses/i.exec(lg) || /(\d+)\s*meses/i.exec(line(/contrato/i)) || /(\d+)\s*mes/i.exec(o.d.contrato || '') || [])[1] || 24);
+    const ex = R * meses * pct / 100;
+    if (Math.abs(G - ex) > ex * 0.01) out.push(`La gestión del texto (${fmtARS(G)}) no es el ${pct}% de ${meses} meses de alquiler (${fmtARS(ex)}).`);
+  }
+  if (E && Ef && E !== Ef) out.push(`Las expensas del texto (${fmtARS(E)}) no son las de la ficha (${fmtARS(Ef)}).`);
+  return out;
+}
+
 /* ---------- Ficha editable ---------- */
 const STATUS_OPTS = (op) => op === 'Venta' ? ['Disponible', 'Reservada', 'Vendida', 'A confirmar', 'Suspendida'] : ['Disponible', 'Reservada', 'Alquilada', 'A confirmar', 'Suspendida'];
 const TILES = [['tipo', 'Tipo'], ['zona', 'Barrio'], ['dormitorios', 'Dormitorios'], ['banos', 'Baños'], ['sup_cubierta', 'Sup. cubierta (m²)'], ['sup_terreno', 'Terreno (m²)'], ['cochera', 'Cochera'], ['antiguedad', 'Antigüedad']];
@@ -645,6 +669,7 @@ function vFicha(key) {
     <p class="lbl">Precio y expensas</p>
     <div class="pr gl"><button data-act="editPrice"><p class="sm" style="margin:0">${o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler mensual'}</p><p class="pv ${o.price ? '' : 'ph'}">${esc(o.price || 'Completar')}</p></button>
       <button data-act="editD" data-k="expensas" data-l="Expensas"><p class="sm" style="margin:0">Expensas</p><p class="pv ${d.expensas ? '' : 'ph'}">${esc(d.expensas || 'Completar')}</p></button></div>
+    ${(() => { const w = numCheck(o); return w.length ? `<div class="warnbox"><p class="t">Revisá los números</p>${w.map((x) => `<p class="d">• ${esc(x)}</p>`).join('')}<button class="link" data-act="goCond">Ir a Condiciones y requisitos</button></div>` : ''; })()}
     <p class="lbl">Datos principales</p>
     <div class="grid2">${TILES.map(([k, l]) => tile(k, l)).join('')}</div>
     <p class="lbl">Comodidades</p>
@@ -1686,6 +1711,7 @@ document.addEventListener('click', async (e) => {
     case 'eop': S.eop = b.dataset.v; vExternas(); break;
     case 'newExt': openExternal(); break;
     case 'ext': openExternal(b.dataset.id); break;
+    case 'goCond': goSec('cond'); break;
     case 'condTpl': if (o) openEdit({ title: 'Condiciones y requisitos', value: condSkeleton(o), multi: true, hint: 'Es un modelo con lo que ya está cargado. Completalo y tocá Guardar.', onSave: (v) => run(() => saveDetail(o, { condiciones_requisitos: v })) }); break;
     case 'copyTxt': if (o) copyText(b.dataset.k === 'description' ? o.desc : (o.d[b.dataset.k] || '')); break;
     case 'pick': if (o) openPick(o, b.dataset.k); break;
