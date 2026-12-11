@@ -30,6 +30,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 - Barrios, no zonas: cada propiedad lleva su **barrio**; "Noroeste/Sur/Centro" son solo botones atajo que tildan varios barrios.
 - Publicaciones y Faltantes: solo propiedades Disponibles y Reservadas.
 - "Cartera propia" siempre es la primera sección de Propiedades.
+- **Datos inciertos: nunca suponer ni inventar.** Si un dato no está confirmado, poner "Consultar" o dejar el campo vacío (decisión de Uriel, 11/12/2026). Mascotas en alquileres: "Consultar" salvo que esté confirmado.
 
 ## Modelo de datos (resumen)
 
