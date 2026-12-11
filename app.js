@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.19.0';
+const VERSION = '1.20.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -20,7 +20,7 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const S = { owners: [], ownOk: false, ownF: 'todos', user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
   op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
-  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, viewer: null,
+  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, viewer: null,
   pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas' },
   drive: new Map(), driveOk: false, falF: { miss: false, col: null, op: 'Todas' } };
 S.viewer = (() => { const v = store.get('crm-viewer'); return v === 'uriel' || v === 'papa' ? v : null; })();
@@ -705,8 +705,10 @@ const LEVELS = ['', 'Tibio', 'Interesado', 'Muy interesado'];
 const QUICK = ['Lo llamé, no atendió', 'Coordinamos visita', 'Le mandé fotos y precio', 'Vino a ver la propiedad'];
 const viewer = () => S.viewer || '';
 const setViewer = (v) => { S.viewer = v; store.set('crm-viewer', v); syncPushViewer(); };
+const origenName = (o) => (o === 'ZonaProp' ? 'Zona Prop' : (o || 'Sin dato'));
+const origenKey = (o) => String(o || 'sindato').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 function origenLabel(p, long = false) {
-  const o = p.origen === 'ZonaProp' ? 'Zona Prop' : (p.origen || 'Sin dato');
+  const o = origenName(p.origen);
   const m = /^script:([^@]+)@/.exec(p.created_by || '');
   return long && m ? `${o} (cuenta ${m[1]})` : o;
 }
@@ -763,22 +765,41 @@ function vPersonas() {
   const nResp = (k) => base.filter((p) => ofResp(p, k)).length;
   $('#main').innerHTML = `<div class="view">
     <label class="search g">${ICON.search}<input id="peq" placeholder="Buscar por nombre o teléfono" value="${esc(S.pq)}" aria-label="Buscar persona"></label>
-    <p class="lbl" style="margin:0">¿De quién es?</p>
-    <div class="chips">${[['todos', 'Todos'], ['uriel', 'Uriel'], ['papa', 'Bernardo'], ['ambos', 'Ambos'], ['', 'Sin asignar']].map(([k, l]) => `<button class="chip ${S.fResp === k ? 'on' : ''}" data-act="fresp" data-v="${k}">${l} <span class="mu" style="font-weight:500">${nResp(k)}</span></button>`).join('')}</div>
-    <p class="lbl" style="margin:0">¿Qué busca?</p>
-    <div class="chips">${INT_F.map(([k, l]) => `<button class="chip ${S.fInt === k ? 'on' : ''}" data-act="fint" data-v="${k}">${l} <span class="mu" style="font-weight:500">${base.filter((p) => ofInt(p, k)).length}</span></button>`).join('')}</div>
-    ${(() => { const pool = base.filter((p) => ofInt(p, S.fInt)), ts = TIPOS.map((t) => [t, pool.filter((p) => ofTipo(p, t)).length]).filter(([t, n]) => n || S.fTipo === t);
-      return ts.length ? `<div class="chips" aria-label="Tipo de propiedad">${ts.map(([t, n]) => `<button class="chip ${S.fTipo === t ? 'on' : ''}" data-act="ftipo" data-v="${esc(t)}">${esc(t)} <span class="mu" style="font-weight:500">${n}</span></button>`).join('')}</div>` : ''; })()}
-    <p class="lbl" style="margin:0">Etiqueta</p>
-    <div class="chips">${TAGS.map((t) => `<button class="chip ${S.fTag === t.id ? 'on' : ''}" data-act="ftag" data-v="${t.id}">${t.label} <span class="mu" style="font-weight:500">${base.filter((p) => (p.etiquetas || []).includes(t.id)).length}</span></button>`).join('')}</div>
-    <p class="lbl" style="margin:0">Estado</p>
-    <div class="chips">${['Todos', ...ESTADOS].map((e) => `<button class="chip ${S.pf === e ? 'on' : ''}" data-act="pfil" data-v="${e}">${e === 'Todos' ? e : cap(e)}</button>`).join('')}</div>
+    ${(() => {
+      const ofOrig = (p, k) => !k || (p.origen || '__sin') === k;
+      const origs = [...new Set([...ORIGENES, ...base.map((p) => p.origen || '__sin')])].filter((o) => base.some((p) => ofOrig(p, o)) || S.fOrig === o);
+      const pool = base.filter((p) => ofInt(p, S.fInt)), ts = TIPOS.map((t) => [t, pool.filter((p) => ofTipo(p, t)).length]).filter(([t, n]) => n || S.fTipo === t);
+      const cells = [
+        ['resp', 'De quién', S.fResp, [['todos', 'Todos', base.length], ['uriel', 'Uriel', nResp('uriel')], ['papa', 'Bernardo', nResp('papa')], ['ambos', 'Ambos', nResp('ambos')], ['', 'Sin asignar', nResp('')]], S.fResp !== 'todos'],
+        ['int', 'Busca', S.fInt, INT_F.map(([k, l]) => [k, l, base.filter((p) => ofInt(p, k)).length]), S.fInt !== 'Todas'],
+        ['tag', 'Etiqueta', S.fTag || '', [['', 'Todas', null], ...TAGS.map((t) => [t.id, t.label, base.filter((p) => (p.etiquetas || []).includes(t.id)).length])], !!S.fTag],
+        ['est', 'Estado', S.pf, ['Todos', ...ESTADOS].map((e) => [e, e === 'Todos' ? 'Todos' : cap(e), e === 'Todos' ? base.length : base.filter((p) => p.estado === e).length]), S.pf !== 'Todos'],
+        ['orig', 'Origen', S.fOrig || '', [['', 'Todos', base.length], ...origs.map((o) => [o, origenName(o === '__sin' ? '' : o), base.filter((p) => ofOrig(p, o)).length])], !!S.fOrig],
+      ];
+      if (ts.length) cells.push(['tipo', 'Tipo', S.fTipo || '', [['', 'Todos', null], ...ts.map(([t, n]) => [t, t, n])], !!S.fTipo]);
+      return `<div class="fgrid">${cells.map(([id, lb, val, opts, on], i) => {
+        const cur = opts.find(([k]) => k === val) || opts[0];
+        return `<label class="fsel ${on ? 'on' : ''} ${i === cells.length - 1 && cells.length % 2 ? 'wide' : ''}"><span class="fk">${lb}</span><span class="fv">${esc(cur[1])}</span><span class="fch" aria-hidden="true"></span>
+          <select data-fsel="${id}" aria-label="${lb}">${opts.map(([k, l, n]) => `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(l)}${n == null ? '' : ' · ' + n}</option>`).join('')}</select></label>`;
+      }).join('')}</div>`; })()}
     <p class="mu" id="pcount" style="margin:0;font-size:13px"></p>
     <div class="list" id="perlist"></div>
     <button class="btn2" data-act="laVoz">Importar consultas de La Voz (CSV)</button>
     <div style="height:60px"></div></div>`;
   const inp = $('#peq');
   inp.addEventListener('input', debounce(() => { S.pq = inp.value; listPeople(); }, 150));
+  document.querySelectorAll('[data-fsel]').forEach((sel) => sel.addEventListener('change', () => {
+    const v = sel.value;
+    switch (sel.dataset.fsel) {
+      case 'resp': S.fResp = v; break;
+      case 'int': S.fInt = v; S.fTipo = null; break;
+      case 'tag': S.fTag = v || null; break;
+      case 'est': S.pf = v; break;
+      case 'orig': S.fOrig = v || null; break;
+      case 'tipo': S.fTipo = v || null; break;
+    }
+    vPersonas();
+  }));
   listPeople();
   $('#shareBar').innerHTML = `<button class="btn" data-act="newLead" aria-label="Nuevo lead" style="position:fixed;right:20px;bottom:calc(98px + var(--safe-b));z-index:25;width:60px;height:60px;border-radius:50%;padding:0;box-shadow:0 10px 30px rgba(0,0,0,.4)">${ICON.plus}</button>`;
   if (!viewer() && !$('#sheet').classList.contains('show')) askViewer();
@@ -790,10 +811,12 @@ function listPeople() {
   rows = rows.filter((p) => (S.pf === 'Todos' || p.estado === S.pf)
     && (S.fResp === 'todos' || (p.responsable || '') === S.fResp || ((S.fResp === 'uriel' || S.fResp === 'papa') && p.responsable === 'ambos'))
     && (!S.fTag || (p.etiquetas || []).includes(S.fTag))
+    && (!S.fOrig || (p.origen || '__sin') === S.fOrig)
     && ofInt(p, S.fInt) && ofTipo(p, S.fTipo)
     && (!q || (p.nombre + ' ' + p.telefono + ' ' + searchSummary(p) + ' ' + p.busca + ' ' + consultoPor(p)).toLowerCase().includes(q)));
   const withMove = rows.map((p) => ({ p, lm: lastMove(p) })).sort((a, b) => new Date(b.lm.at) - new Date(a.lm.at));
-  $('#pcount').textContent = rows.length === 1 ? '1 persona' : rows.length + ' personas';
+  const hay = S.pf !== 'Todos' || S.fResp !== 'todos' || S.fTag || S.fOrig || S.fInt !== 'Todas' || S.fTipo;
+  $('#pcount').innerHTML = esc(rows.length === 1 ? '1 persona' : rows.length + ' personas') + (hay ? ' · <button class="fclr" data-act="fclear">Quitar filtros</button>' : '');
   $('#perlist').innerHTML = withMove.length ? withMove.map(({ p, lm }) => {
     const r = who(p.responsable || ''), tags = shownTags(p);
     const late = p.proxima_fecha && new Date(p.proxima_fecha) < today0() && !['cerrado', 'descartado'].includes(p.estado);
@@ -803,7 +826,7 @@ function listPeople() {
       <div class="pside"><span class="wav ${r.cls}" aria-label="Responsable: ${esc(r.label)}">${esc(r.ini)}</span>${wa ? `<button class="pwa" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}">${ICON.wa}</button>` : ''}</div>
       <button class="pmain" data-act="person" data-id="${esc(p.id)}">
         <span class="ph"><span class="pn">${esc(p.nombre)}</span><span class="pt">${esc(fmtAgo(lm.at))}</span></span>
-        <span class="pchips"><span class="porig">${esc(origenLabel(p))}</span><span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
+        <span class="pchips"><span class="porig o-${origenKey(p.origen)}">${esc(origenLabel(p))}</span><span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
         <span class="pcons ${cp ? '' : 'none'}"><span class="plb">Consultó por</span><span class="pct">${esc(cp || 'sin propiedad asociada')}</span></span>
         ${tags.length ? `<span class="ptags">${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>` : ''}
         ${lm.who !== 'registro' ? `<span class="pnote"><b>${esc(lm.label)}:</b> ${esc(lm.text)}</span>` : msg ? `<span class="pnote"><b>Mensaje:</b> ${esc(msg)}</span>` : ''}
@@ -1581,12 +1604,8 @@ document.addEventListener('click', async (e) => {
     case 'settings': openSettings(); break;
     case 'op': S.op = b.dataset.v; vProps(); break;
     case 'pf': S.pf = b.dataset.v; S.personOffer = null; break;
-    case 'pfil': S.pf = b.dataset.v; vPersonas(); break;
-    case 'fresp': S.fResp = b.dataset.v; vPersonas(); break;
-    case 'fint': S.fInt = b.dataset.v; S.fTipo = null; vPersonas(); break;
-    case 'ftipo': S.fTipo = S.fTipo === b.dataset.v ? null : b.dataset.v; vPersonas(); break;
+    case 'fclear': S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; vPersonas(); break;
     case 'pwa': { const p = S.people.find((x) => x.id === b.dataset.id); if (!p) break; if (!viewer()) askViewer(() => openWaSheet(p, true)); else openWaSheet(p, true); break; }
-    case 'ftag': S.fTag = S.fTag === b.dataset.v ? null : b.dataset.v; vPersonas(); break;
     case 'viewer': setViewer(b.dataset.v); render(); toast('Usando como ' + WHO[b.dataset.v].label); break;
     case 'laVoz': openLaVoz(); break;
     case 'newLead': openNewLead(view === 'ficha' ? arg : (S.personOffer || '')); break;
