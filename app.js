@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.23.0';
+const VERSION = '1.24.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -589,21 +589,34 @@ function falTable() {
 const moneyIn = (s) => { const m = /\$\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?/.exec(s || ''); return m ? Number(m[1].replace(/\./g, '')) : null; };
 const priceNum = (s) => { s = String(s || ''); const m = /^\s*\$?\s*(\d{1,3}(?:\.\d{3})+|\d+)\s*$/.exec(s); return /^\s*\$/.test(s) ? moneyIn(s) : m ? Number(m[1].replace(/\./g, '')) : null; };
 const fmtARS = (n) => '$' + Math.round(n).toLocaleString('es-AR');
+// Aviso al otro usuario: queda en Cambios y le llega una notificación al celular (si activó los avisos).
+const otroNombre = () => (viewer() === 'papa' ? 'Uriel' : 'Bernardo');
+const avisoKey = (o, w) => 'crm-aviso:' + o.key + ':' + w.map((x) => x.s).join('|');
+const avisoReciente = (o, w) => { const t = Number(store.get(avisoKey(o, w)) || 0); return t && Date.now() - t < 6 * 3600 * 1000; };
+async function avisarRevisar(o) {
+  const w = numCheck(o); if (!w.length) return;
+  await run(async () => {
+    const { error } = await sb.from('crm_changes').insert({ property_id: o.pid, operation: o.op, bp_offer_id: o.d.bp_offer_id || '', categoria: 'Aviso', concepto: 'Revisar números',
+      valor_anterior: '', valor_nuevo: w.map((x) => x.s).join(' · ').slice(0, 300), observaciones: w.map((x) => x.t).join(' '), created_by: S.user?.email || '' });
+    if (error) throw error;
+    store.set(avisoKey(o, w), String(Date.now()));
+  }, `Aviso enviado a ${otroNombre()}`);
+}
 function numCheck(o) {
   if (o.op !== 'Alquiler' || !['Disponible', 'Reservada', 'A confirmar'].includes(o.status)) return [];
   const t = String(o.d.condiciones_requisitos || ''); if (!t.trim()) return [];
   const line = (re) => t.split('\n').find((l) => re.test(l)) || '';
   const A = moneyIn(line(/alquiler inicial/i)), M = moneyIn(line(/primer mes/i)), lg = line(/gesti[oó]n/i), G = moneyIn(lg);
   const E = moneyIn(line(/expensas/i)), Ef = priceNum(o.d.expensas) ?? moneyIn(o.d.expensas), P = priceNum(o.price), R = P ?? A, out = [];
-  if (P && A && A !== P) out.push(`El alquiler del texto (${fmtARS(A)}) no es el precio de la ficha (${fmtARS(P)}).`);
-  if (R && M && M !== R) out.push(`El primer mes del texto (${fmtARS(M)}) no es igual al alquiler (${fmtARS(R)}).`);
+  if (P && A && A !== P) out.push({ t: `El alquiler del texto (${fmtARS(A)}) no es el precio de la ficha (${fmtARS(P)}).`, s: `Alquiler: texto ${fmtARS(A)}, ficha ${fmtARS(P)}` });
+  if (R && M && M !== R) out.push({ t: `El primer mes del texto (${fmtARS(M)}) no es igual al alquiler (${fmtARS(R)}).`, s: `Primer mes ${fmtARS(M)}, alquiler ${fmtARS(R)}` });
   if (R && G) {
     const pct = Number(String((/(\d+(?:[.,]\d+)?)\s*%/.exec(lg) || [])[1] || 5).replace(',', '.'));
     const meses = Number((/(\d+)\s*meses/i.exec(lg) || /(\d+)\s*meses/i.exec(line(/contrato/i)) || /(\d+)\s*mes/i.exec(o.d.contrato || '') || [])[1] || 24);
     const ex = R * meses * pct / 100;
-    if (Math.abs(G - ex) > ex * 0.01) out.push(`La gestión del texto (${fmtARS(G)}) no es el ${pct}% de ${meses} meses de alquiler (${fmtARS(ex)}).`);
+    if (Math.abs(G - ex) > ex * 0.01) out.push({ t: `La gestión del texto (${fmtARS(G)}) no es el ${pct}% de ${meses} meses de alquiler (${fmtARS(ex)}).`, s: `Gestión ${fmtARS(G)}, el ${pct}% de ${meses} meses sería ${fmtARS(ex)}` });
   }
-  if (E && Ef && E !== Ef) out.push(`Las expensas del texto (${fmtARS(E)}) no son las de la ficha (${fmtARS(Ef)}).`);
+  if (E && Ef && E !== Ef) out.push({ t: `Las expensas del texto (${fmtARS(E)}) no son las de la ficha (${fmtARS(Ef)}).`, s: `Expensas: texto ${fmtARS(E)}, ficha ${fmtARS(Ef)}` });
   return out;
 }
 
@@ -669,7 +682,7 @@ function vFicha(key) {
     <p class="lbl">Precio y expensas</p>
     <div class="pr gl"><button data-act="editPrice"><p class="sm" style="margin:0">${o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler mensual'}</p><p class="pv ${o.price ? '' : 'ph'}">${esc(o.price || 'Completar')}</p></button>
       <button data-act="editD" data-k="expensas" data-l="Expensas"><p class="sm" style="margin:0">Expensas</p><p class="pv ${d.expensas ? '' : 'ph'}">${esc(d.expensas || 'Completar')}</p></button></div>
-    ${(() => { const w = numCheck(o); return w.length ? `<div class="warnbox"><p class="t">Revisá los números</p>${w.map((x) => `<p class="d">• ${esc(x)}</p>`).join('')}<button class="link" data-act="goCond">Ir a Condiciones y requisitos</button></div>` : ''; })()}
+    ${(() => { const w = numCheck(o); return w.length ? `<div class="warnbox"><p class="t">Revisá los números</p>${w.map((x) => `<p class="d">• ${esc(x.t)}</p>`).join('')}<div class="wbtns"><button class="link" data-act="goCond">Ir a Condiciones y requisitos</button><button class="wsend" data-act="avisar" ${avisoReciente(o, w) ? 'disabled' : ''}>${avisoReciente(o, w) ? 'Aviso enviado a ' + otroNombre() : 'Avisarle a ' + otroNombre()}</button></div></div>` : ''; })()}
     <p class="lbl">Datos principales</p>
     <div class="grid2">${TILES.map(([k, l]) => tile(k, l)).join('')}</div>
     <p class="lbl">Comodidades</p>
@@ -1712,6 +1725,7 @@ document.addEventListener('click', async (e) => {
     case 'newExt': openExternal(); break;
     case 'ext': openExternal(b.dataset.id); break;
     case 'goCond': goSec('cond'); break;
+    case 'avisar': if (o) { if (!viewer()) askViewer(() => avisarRevisar(o)); else avisarRevisar(o); } break;
     case 'condTpl': if (o) openEdit({ title: 'Condiciones y requisitos', value: condSkeleton(o), multi: true, hint: 'Es un modelo con lo que ya está cargado. Completalo y tocá Guardar.', onSave: (v) => run(() => saveDetail(o, { condiciones_requisitos: v })) }); break;
     case 'copyTxt': if (o) copyText(b.dataset.k === 'description' ? o.desc : (o.d[b.dataset.k] || '')); break;
     case 'pick': if (o) openPick(o, b.dataset.k); break;

@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v36`, versión 1.23.0).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v37`, versión 1.24.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -46,5 +46,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 6. Ideas CRM: próxima acción automática, agenda de visitas, respuestas guardadas de WhatsApp, reactivación de leads, gráficos de origen y oferta vs demanda.
 
 **Avisos de cambios (1.19.0):** notificaciones push silenciosas cuando el otro usuario cambia algo. Ajustes → "Avisos de cambios" (solo anda con el CRM instalado en la pantalla de inicio en iPhone/iPad). Cada dispositivo guarda quién lo usa (`crm-viewer`: uriel/papa) y la app manda la cabecera `x-crm-viewer`; un trigger de `crm_changes` anota `viewer` y otro llama por `pg_net` a la Edge Function `crm-push`, que manda el aviso a los demás dispositivos. Las claves (VAPID y la clave interna del trigger) las genera la función y viven en la bóveda de Supabase: no están en el repo. Cambios muestra "Nuevo" y un número en la pestaña.
+
+**Avisos de revisión (1.24.0):** la caja "Revisá los números" de la Ficha (controles `numCheck` en `app.js`: alquiler, primer mes, gestión 5% de 24 meses y expensas del texto de Condiciones) tiene un botón "Avisarle a Bernardo/Uriel". Inserta una fila en `crm_changes` con `categoria='Aviso'`; el mismo trigger de siempre la manda a `crm-push` (v2), que muestra "te pide que revises algo" y abre la ficha en Condiciones. Para que le llegue, el otro celular tiene que tener activados los avisos y elegido su nombre.
 
 Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones web (el aviso de permiso de DDL se cancela solo): probar primero con un cambio chico.
