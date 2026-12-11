@@ -33,7 +33,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Modelo de datos (resumen)
 
-`crm_offer_details` (1 fila por propiedad+operación), `crm_people` (leads), `crm_person_offers`, `crm_person_notes`, `crm_external_listings` (captaciones externas), `crm_matches`, `crm_changes`, `crm_publications`, `crm_drive_fotos`, `crm_sync_*` (sincronización planilla/Docs). `crm_push_subs` (celulares con avisos activados). Funciones: `crm_update_offer`, `crm_ingest_lead`, `crm_match_run`, `crm_sync_pull/ack`, `is_braier_admin()`.
+`crm_offer_details` (1 fila por propiedad+operación), `crm_people` (leads), `crm_person_offers`, `crm_person_notes`, `crm_external_listings` (captaciones externas), `crm_matches`, `crm_changes`, `crm_publications`, `crm_drive_fotos`, `crm_sync_*` (sincronización planilla/Docs). `crm_push_subs` (celulares con avisos activados). `crm_ad_map` (reglas título/código de aviso → propiedad; un trigger de `crm_people` vincula solo los leads nuevos en `crm_person_offers`: para sumar un aviso o un código de Zona Prop alcanza con agregar una fila, sin tocar la app). Funciones: `crm_update_offer`, `crm_ingest_lead`, `crm_match_run`, `crm_sync_pull/ack`, `is_braier_admin()`.
 
 ## Pendientes (por prioridad; detalle en el Doc de Drive)
 
