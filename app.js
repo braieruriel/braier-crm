@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.20.0';
+const VERSION = '1.21.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -20,7 +20,7 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const S = { owners: [], ownOk: false, ownF: 'todos', user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
   op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
-  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, viewer: null,
+  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, viewer: null,
   pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas' },
   drive: new Map(), driveOk: false, falF: { miss: false, col: null, op: 'Todas' } };
 S.viewer = (() => { const v = store.get('crm-viewer'); return v === 'uriel' || v === 'papa' ? v : null; })();
@@ -769,7 +769,14 @@ function vPersonas() {
       const ofOrig = (p, k) => !k || (p.origen || '__sin') === k;
       const origs = [...new Set([...ORIGENES, ...base.map((p) => p.origen || '__sin')])].filter((o) => base.some((p) => ofOrig(p, o)) || S.fOrig === o);
       const pool = base.filter((p) => ofInt(p, S.fInt)), ts = TIPOS.map((t) => [t, pool.filter((p) => ofTipo(p, t)).length]).filter(([t, n]) => n || S.fTipo === t);
+      const offerName = (o) => o.name + (o.op ? ' · ' + o.op : '');
+      const cnt = new Map(S.offers.map((o) => [o.key, leadsOf(o).length]));
+      const withL = S.offers.filter((o) => cnt.get(o.key)).sort((a, b) => cnt.get(b.key) - cnt.get(a.key) || offerName(a).localeCompare(offerName(b), 'es'));
+      const noL = S.offers.filter((o) => !cnt.get(o.key)).sort((a, b) => offerName(a).localeCompare(offerName(b), 'es'));
+      const propOpts = [['', 'Todas', null], ['__sin', 'Sin propiedad asociada', base.filter((p) => !offersOf(p).length).length],
+        ...withL.map((o) => [o.key, offerName(o), cnt.get(o.key), 'Con consultas']), ...noL.map((o) => [o.key, offerName(o), 0, 'Sin consultas'])];
       const cells = [
+        ['prop', 'Propiedad', S.fProp || '', propOpts, !!S.fProp],
         ['resp', 'De quién', S.fResp, [['todos', 'Todos', base.length], ['uriel', 'Uriel', nResp('uriel')], ['papa', 'Bernardo', nResp('papa')], ['ambos', 'Ambos', nResp('ambos')], ['', 'Sin asignar', nResp('')]], S.fResp !== 'todos'],
         ['int', 'Busca', S.fInt, INT_F.map(([k, l]) => [k, l, base.filter((p) => ofInt(p, k)).length]), S.fInt !== 'Todas'],
         ['tag', 'Etiqueta', S.fTag || '', [['', 'Todas', null], ...TAGS.map((t) => [t.id, t.label, base.filter((p) => (p.etiquetas || []).includes(t.id)).length])], !!S.fTag],
@@ -777,10 +784,16 @@ function vPersonas() {
         ['orig', 'Origen', S.fOrig || '', [['', 'Todos', base.length], ...origs.map((o) => [o, origenName(o === '__sin' ? '' : o), base.filter((p) => ofOrig(p, o)).length])], !!S.fOrig],
       ];
       if (ts.length) cells.push(['tipo', 'Tipo', S.fTipo || '', [['', 'Todos', null], ...ts.map(([t, n]) => [t, t, n])], !!S.fTipo]);
+      const optHtml = (opts, val) => { let g = null, h = '';
+        for (const [k, l, n, grp] of opts) {
+          if (grp !== g) { if (g) h += '</optgroup>'; if (grp) h += `<optgroup label="${esc(grp)}">`; g = grp; }
+          h += `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(l)}${n == null ? '' : ' · ' + n}</option>`;
+        }
+        return h + (g ? '</optgroup>' : ''); };
       return `<div class="fgrid">${cells.map(([id, lb, val, opts, on], i) => {
         const cur = opts.find(([k]) => k === val) || opts[0];
-        return `<label class="fsel ${on ? 'on' : ''} ${i === cells.length - 1 && cells.length % 2 ? 'wide' : ''}"><span class="fk">${lb}</span><span class="fv">${esc(cur[1])}</span><span class="fch" aria-hidden="true"></span>
-          <select data-fsel="${id}" aria-label="${lb}">${opts.map(([k, l, n]) => `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(l)}${n == null ? '' : ' · ' + n}</option>`).join('')}</select></label>`;
+        return `<label class="fsel ${on ? 'on' : ''} ${id === 'prop' || (i === cells.length - 1 && cells.length % 2 === 0) ? 'wide' : ''}"><span class="fk">${lb}</span><span class="fv">${esc(cur[1])}</span><span class="fch" aria-hidden="true"></span>
+          <select data-fsel="${id}" aria-label="${lb}">${optHtml(opts, val)}</select></label>`;
       }).join('')}</div>`; })()}
     <p class="mu" id="pcount" style="margin:0;font-size:13px"></p>
     <div class="list" id="perlist"></div>
@@ -791,6 +804,7 @@ function vPersonas() {
   document.querySelectorAll('[data-fsel]').forEach((sel) => sel.addEventListener('change', () => {
     const v = sel.value;
     switch (sel.dataset.fsel) {
+      case 'prop': S.fProp = v || null; S.personOffer = null; break;
       case 'resp': S.fResp = v; break;
       case 'int': S.fInt = v; S.fTipo = null; break;
       case 'tag': S.fTag = v || null; break;
@@ -807,15 +821,15 @@ function vPersonas() {
 function listPeople() {
   const q = S.pq.trim().toLowerCase();
   let rows = S.people;
-  if (S.personOffer) { const o = S.byKey.get(S.personOffer); rows = o ? leadsOf(o) : []; }
+  const ofProp = (p) => !S.fProp || (S.fProp === '__sin' ? !offersOf(p).length : offersOf(p).some((o) => o.key === S.fProp));
   rows = rows.filter((p) => (S.pf === 'Todos' || p.estado === S.pf)
     && (S.fResp === 'todos' || (p.responsable || '') === S.fResp || ((S.fResp === 'uriel' || S.fResp === 'papa') && p.responsable === 'ambos'))
     && (!S.fTag || (p.etiquetas || []).includes(S.fTag))
-    && (!S.fOrig || (p.origen || '__sin') === S.fOrig)
+    && (!S.fOrig || (p.origen || '__sin') === S.fOrig) && ofProp(p)
     && ofInt(p, S.fInt) && ofTipo(p, S.fTipo)
     && (!q || (p.nombre + ' ' + p.telefono + ' ' + searchSummary(p) + ' ' + p.busca + ' ' + consultoPor(p)).toLowerCase().includes(q)));
   const withMove = rows.map((p) => ({ p, lm: lastMove(p) })).sort((a, b) => new Date(b.lm.at) - new Date(a.lm.at));
-  const hay = S.pf !== 'Todos' || S.fResp !== 'todos' || S.fTag || S.fOrig || S.fInt !== 'Todas' || S.fTipo;
+  const hay = S.pf !== 'Todos' || S.fResp !== 'todos' || S.fTag || S.fOrig || S.fInt !== 'Todas' || S.fTipo || S.fProp;
   $('#pcount').innerHTML = esc(rows.length === 1 ? '1 persona' : rows.length + ' personas') + (hay ? ' · <button class="fclr" data-act="fclear">Quitar filtros</button>' : '');
   $('#perlist').innerHTML = withMove.length ? withMove.map(({ p, lm }) => {
     const r = who(p.responsable || ''), tags = shownTags(p);
@@ -1600,17 +1614,17 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act, { view, arg } = route(), o = view === 'ficha' ? S.byKey.get(arg) : null;
   switch (act) {
-    case 'back': if (view === 'personas') { S.personOffer = null; render(); } else history.length > 1 ? history.back() : (location.hash = view === 'matches' ? 'inicio' : 'propiedades'); break;
+    case 'back': if (view === 'personas') { S.personOffer = null; S.fProp = null; render(); } else history.length > 1 ? history.back() : (location.hash = view === 'matches' ? 'inicio' : 'propiedades'); break;
     case 'settings': openSettings(); break;
     case 'op': S.op = b.dataset.v; vProps(); break;
-    case 'pf': S.pf = b.dataset.v; S.personOffer = null; break;
-    case 'fclear': S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; vPersonas(); break;
+    case 'pf': S.pf = b.dataset.v; S.personOffer = null; S.fProp = null; break;
+    case 'fclear': S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fProp = null; S.personOffer = null; vPersonas(); break;
     case 'pwa': { const p = S.people.find((x) => x.id === b.dataset.id); if (!p) break; if (!viewer()) askViewer(() => openWaSheet(p, true)); else openWaSheet(p, true); break; }
     case 'viewer': setViewer(b.dataset.v); render(); toast('Usando como ' + WHO[b.dataset.v].label); break;
     case 'laVoz': openLaVoz(); break;
     case 'newLead': openNewLead(view === 'ficha' ? arg : (S.personOffer || '')); break;
     case 'person': openPerson(b.dataset.id); break;
-    case 'leadsOf': S.personOffer = arg; S.pf = 'Todos'; S.pq = ''; location.hash = 'personas'; break;
+    case 'leadsOf': S.personOffer = arg; S.fProp = arg; S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.pq = ''; location.hash = 'personas'; break;
     case 'share': if (o) openShare(o); break;
     case 'status': if (o && b.dataset.v !== o.status) run(() => saveOffer(o, { commercial_status: b.dataset.v }), 'Estado guardado. Se ve en la web.'); break;
     case 'editPrice': if (o) openEdit({ title: o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler mensual', value: o.price, placeholder: 'USD 110.000 o $500.000', hint: 'Escribilo como querés que aparezca en la web. Ej: USD 110.000, $500.000 o Consultar precio.', onSave: (v) => run(() => saveOffer(o, { price_label: v || 'Consultar precio' }), 'Precio guardado. Se ve en la web.') }); break;
