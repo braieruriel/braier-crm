@@ -1,0 +1,85 @@
+# Ordenar la "Info nueva" (rutina de Claude)
+
+Bernardo o Uriel escriben o dictan en la caja **Info nueva** de una Ficha. Eso queda en `crm_info_nueva` con `estado='pendiente'`.
+Esta rutina la corre Claude: a demanda ("ordená lo pendiente") o programada 3 veces por día.
+Uriel la autorizó el 12/12/2026: **aplicar directo solo lo que el texto dice**, sin pedir confirmación por cada cambio.
+
+Proyecto Supabase: `mgoffihhtcnksdhsqpyp`. Todo se hace con `execute_sql`.
+
+## 1. ¿Hay algo pendiente?
+
+```sql
+select i.id, i.property_id, i.operation, i.autor, i.created_at, i.texto
+from crm_info_nueva i where i.estado = 'pendiente' order by i.created_at;
+```
+
+Si no hay filas: terminar enseguida, sin escribir nada ni avisar a nadie.
+
+## 2. Por cada info pendiente (de la más vieja a la más nueva)
+
+1. **Leer el estado actual** de la oferta:
+   ```sql
+   select p.card_title, p.commercial_offers->'<op>' as oferta, d.*
+   from braier_properties p join crm_offer_details d on d.property_id = p.id and d.operation = '<op>'
+   where p.id = '<property_id>';
+   ```
+2. **Ver si alguien editó a mano después de que llegó la info:**
+   ```sql
+   select fecha_registro, categoria, concepto, valor_anterior, valor_nuevo, created_by from crm_changes
+   where property_id = '<property_id>' and operation = '<op>' and fecha_registro > '<created_at de la info>'
+     and categoria not in ('Info nueva', 'Info ordenada', 'Aviso') order by fecha_registro;
+   ```
+   Si un campo se cambió a mano después, **no pisarlo**: mencionarlo en el resultado.
+3. **Decidir qué cambia**, solo con lo que el texto dice claramente:
+   - Precio → `price_label` (oferta). Formato `$440.000` o `USD 95.000`.
+   - Estado (Disponible, Reservada, Alquilada, Vendida, A confirmar, Suspendida) → `commercial_status` (oferta).
+   - Expensas → `expensas` (detalle). Formato `$150.000 aprox.` si dice aproximado.
+   - Mascotas → `mascotas` (detalle): `Acepta`, `Acepta mascota chica`, `Consultar`, `No acepta`. **Si no está confirmado: `Consultar`.**
+   - Contrato, ajuste, depósito, requisitos, gastos de ingreso → sus campos de detalle.
+   - Fechas de ingreso, para mostrar, quién tiene las llaves o fotos → `notas` (detalle; agregar, no borrar lo que había).
+   - Datos de la propiedad (dormitorios, baños, m², cochera, antigüedad, tipo, barrio) → sus campos de detalle.
+   - **Condiciones y requisitos** (`condiciones_requisitos`, solo alquileres) → reescribir el texto completo con el modelo de abajo, con todos los valores actualizados y coherentes (alquiler = primer mes; gestión = % × meses de contrato × alquiler, salvo que el texto diga otro importe).
+   - **Descripción comercial** (`description`, oferta) → solo si la info cambia algo que figura ahí (expensas, mascotas, características). Texto corto, sin precio de alquiler si no estaba, sin datos del propietario.
+4. **Nunca suponer ni inventar.** Si algo es dudoso o contradictorio: no cambiarlo, dejar "Consultar" si corresponde y explicarlo en el resultado ("A confirmar: …").
+5. **Nunca** poner nombre ni teléfono de propietarios en la descripción comercial ni en Condiciones (son textos que salen afuera). Los propietarios van solo en el campo interno.
+6. **Aplicar** con una sola llamada (cambia, registra antes→después en Cambios, marca la info como ordenada y le avisa a quien la mandó):
+   ```sql
+   select crm_info_apply(
+     '<id>'::uuid,
+     '{"price_label": "$480.000"}'::jsonb,                       -- campos de la oferta (web); '{}' si nada
+     '{"expensas": "$90.000 aprox.", "condiciones_requisitos": "…"}'::jsonb,  -- campos internos; '{}' si nada
+     'Alquiler $440.000 → $480.000. Expensas → $90.000 aprox. Condiciones actualizadas.'  -- resultado corto
+   );
+   ```
+   - Si la info no tiene nada para cargar (o es solo un comentario): `crm_info_apply('<id>', '{}', '{}', 'No había datos para cargar: …', 'descartada')`.
+   - El resultado lo lee Bernardo en el celular: frases cortas, sin códigos internos, con flechas antes → después.
+
+## 3. Al final
+
+Si hubo cambios, decir en la respuesta (corto, en español rioplatense) qué se ordenó en cada propiedad, nombrándola por su nombre (nunca por códigos como `bp-0041`), y qué quedó a confirmar.
+
+## Modelo de "Condiciones y requisitos" (alquiler)
+
+```
+🏢 <CALLE Y NÚMERO> | DEPTO. <N> DORMITORIO(S) <PISO Y UNIDAD>
+
+📍 <referencia de ubicación>
+
+GASTOS MENSUALES
+💵 Alquiler inicial: $<monto>.
+🏢 Expensas aproximadas: $<monto> (<qué incluyen>).
+💡 <servicios: a nombre del inquilino / consultar>
+
+REQUISITOS PARA ALQUILAR
+👤 Inquilino con ingresos + <N> garantes.
+📑 Garantías con <recibo de sueldo o propiedad…>.
+🐾 Mascotas: <consultar / acepta…>.
+
+CONDICIONES DE INGRESO
+💵 Primer mes de alquiler por adelantado: $<monto> (<si con eso se reserva>).
+📂 Gestión de ingreso, contrato e informes: <N>% del total del contrato ($<monto>).
+🖊️ Escribanía: aprox. $<monto> por firmante.
+```
+
+Si el texto anterior ya tenía otro estilo prolijo (por ejemplo con CONTRATO y viñetas), mantener ese estilo y solo actualizar valores.
+Lo que no se sabe va como "consultar"; no se inventan montos.
