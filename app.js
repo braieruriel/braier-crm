@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.24.0';
+const VERSION = '1.25.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -20,7 +20,7 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const S = { owners: [], ownOk: false, ownF: 'todos', user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
   op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
-  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, fInmo: '', viewer: null,
+  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, fInmo: '', viewer: null, info: [], infoBy: new Map(), infoDraft: {}, infoSent: '', fOpen: {},
   pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas' },
   drive: new Map(), driveOk: false, falF: { miss: false, col: null, op: 'Todas' } };
 S.viewer = (() => { const v = store.get('crm-viewer'); return v === 'uriel' || v === 'papa' ? v : null; })();
@@ -56,6 +56,8 @@ const ICON = {
   share: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>',
   pen: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/></svg>',
   inmo: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V4.5L14 3v18M14 9h6v12M2.5 21h19"/><path d="M7.5 8h3M7.5 12h3M7.5 16h3" stroke-linecap="round"/></svg>',
+  copy: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>',
+  users: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14c2.2.2 3.7 1.6 4.2 4"/></svg>',
   drive: '<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.3 3h7.4l6.3 11H14.6z" fill="#FFBA00"/><path d="M8.3 3L2 14l3.7 6.4L12 9.4z" fill="#1FA463"/><path d="M5.7 20.4h12.6L22 14H9.4z" fill="#4285F4"/></svg>',
   cam: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/></svg>',
 };
@@ -152,7 +154,7 @@ function openWa(url) { const a = document.createElement('a'); a.href = url; a.ta
 
 /* ---------- datos ---------- */
 async function loadAll() {
-  const [p, d, pe, l, c, mt, ex, nt] = await Promise.all([
+  const [p, d, pe, l, c, mt, ex, nt, inf] = await Promise.all([
     sb.from('braier_properties').select('id,card_title,title,location,price_label,operation,property_type,commercial_status,commercial_offers,published,catalog_archived,description,contract,created_at'),
     sb.from('crm_offer_details').select('*'),
     sb.from('crm_people').select('*').eq('activo', true).order('created_at', { ascending: false }),
@@ -161,10 +163,12 @@ async function loadAll() {
     sb.from('crm_matches').select('*').order('created_at', { ascending: false }),
     sb.from('crm_external_listings').select('*').order('created_at', { ascending: false }),
     sb.from('crm_person_notes').select('*').order('created_at', { ascending: false }).limit(5000),
+    sb.from('crm_info_nueva').select('*').order('created_at', { ascending: false }).limit(600),
   ]);
   for (const r of [p, d, pe, l, c, mt, ex]) if (r.error) throw r.error;
   S.notes = nt.error ? [] : [...nt.data].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   S.notesBy = new Map(); for (const n of S.notes) { if (!S.notesBy.has(n.person_id)) S.notesBy.set(n.person_id, []); S.notesBy.get(n.person_id).push(n); }
+  S.info = inf.error ? [] : inf.data; S.infoBy = new Map(); for (const x of S.info) { const k = x.property_id + '|' + x.operation; if (!S.infoBy.has(k)) S.infoBy.set(k, []); S.infoBy.get(k).push(x); }
   S.matches = mt.data; S.externals = ex.data;
   S.props = new Map(p.data.map((x) => [x.id, x]));
   S.details = d.data; S.people = pe.data; S.links = l.data; S.changes = c.data;
@@ -343,7 +347,7 @@ function listProps() {
   $('#plist').innerHTML = rows.length ? rows.map((o) => {
     const n = clientsOf(o).length;
     return `<a class="item card" href="#ficha/${encodeURIComponent(o.key)}">
-      <div class="row" style="margin-bottom:8px"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span style="display:flex;align-items:center;gap:6px">${numCheck(o).length ? '<span class="warnchip">⚠ Revisar números</span>' : ''}<span class="badge ${stCls(o.status)}">${esc(o.status)}</span></span></div>
+      <div class="row" style="margin-bottom:8px"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span style="display:flex;align-items:center;gap:6px">${infoPend(o).length ? '<span class="infochip">✏️ Por ordenar</span>' : ''}${numCheck(o).length ? '<span class="warnchip">⚠ Revisar números</span>' : ''}<span class="badge ${stCls(o.status)}">${esc(o.status)}</span></span></div>
       <div style="min-width:0"><p class="t">${esc(o.name)}</p><p class="s">${esc([o.d.tipo, o.loc].filter(Boolean).join(' · '))}</p></div>
       <div class="row" style="margin-top:10px"><p style="margin:0;font-size:17px;font-weight:650">${esc(o.price || 'Precio a confirmar')}</p>
       <p class="mu" style="margin:0;font-size:13px">${n ? n + (n === 1 ? ' interesado' : ' interesados') : (o.p.published ? 'En la web' : 'No publicada')}</p></div></a>`;
@@ -657,49 +661,96 @@ function condSkeleton(o) {
     'SERVICIOS', 'Consultar', '',
     'MASCOTAS', v(d.mascotas)].join('\n');
 }
+/* ---------- Info nueva: lo que Bernardo/Uriel pasan por texto o voz; Claude lo ordena después ---------- */
+const infoOf = (o) => S.infoBy.get(o.pid + '|' + o.op) || [];
+const infoPend = (o) => infoOf(o).filter((x) => x.estado === 'pendiente');
+const short = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+async function sendInfo(o) {
+  const ta = $('#infoTxt'), texto = (ta?.value || '').trim();
+  if (!texto) { toast('Escribí o dictá la info primero.', true); return; }
+  const btn = document.querySelector('[data-act=infoSend]'); if (btn) btn.disabled = true;
+  const ok = await run(async () => {
+    const quien = viewer(), email = S.user?.email || '';
+    const { error } = await sb.from('crm_info_nueva').insert({ property_id: o.pid, operation: o.op, texto, autor: quien, created_by: email });
+    if (error) throw error;
+    S.infoSent = o.key; S.infoDraft[o.key] = '';
+    // Si lo manda Bernardo, a Uriel le llega el aviso (el mismo mecanismo de siempre).
+    if (quien === 'papa') await sb.from('crm_changes').insert({ property_id: o.pid, operation: o.op, bp_offer_id: o.d.bp_offer_id || '', categoria: 'Info nueva', concepto: 'Info nueva para ordenar', valor_anterior: '', valor_nuevo: short(texto, 80), observaciones: texto.slice(0, 1500), created_by: email });
+  }, 'Recibido');
+  if (!ok && btn) btn.disabled = false;
+}
+async function dropInfo(id) {
+  await run(async () => { const { error } = await sb.from('crm_info_nueva').update({ estado: 'descartada', procesada_at: new Date().toISOString() }).eq('id', id); if (error) throw error; }, 'Quitado');
+}
+function infoBox(o) {
+  const pend = infoPend(o), sent = S.infoSent === o.key;
+  const last = infoOf(o).find((x) => x.estado === 'ordenada' && x.resultado && Date.now() - new Date(x.procesada_at || x.created_at) < 7 * 864e5);
+  const list = pend.length ? `<div class="infolist"><p class="mu" style="margin:0;font-size:13px;font-weight:650">Pendiente de ordenar (${pend.length})</p>${pend.map((x) => `<div class="inforow"><p>${esc(short(x.texto, 160))}</p><span class="mu">${esc(who(x.autor).label)} · ${esc(fmtDay(x.created_at))} · <button class="link" data-act="infoDrop" data-id="${esc(x.id)}">Quitar</button></span></div>`).join('')}</div>` : '';
+  const done = last ? `<p class="mu" style="margin:0;font-size:13px">✓ Último ordenado (${esc(fmtDay(last.procesada_at || last.created_at))}): ${esc(short(last.resultado, 200))}</p>` : '';
+  if (sent) return `<div class="g infobox infook"><p style="margin:0;font-weight:700;font-size:16px">✓ Recibido</p><p class="mu" style="margin:0;font-size:14px">Ya lo anotamos. Lo ordenamos y te avisamos cuando esté listo.</p>${list}<button class="btn2" data-act="infoMore" style="height:44px;font-size:14px">Mandar otra info</button></div>`;
+  return `<div class="g infobox"><p class="lbl">✏️ Info nueva</p>
+    <textarea class="f" id="infoTxt" data-k="${esc(o.key)}" rows="3" aria-label="Info nueva" placeholder="Tirá acá lo que te pasaron: cambios, precio, expensas, requisitos… Podés escribir o dictar.">${esc(S.infoDraft[o.key] || '')}</textarea>
+    <button class="btn" data-act="infoSend" style="height:48px">Enviar</button>${list}${done}</div>`;
+}
+function openStatusPick(o) {
+  openSheet(`<div class="grab"></div><h3>Estado</h3><div class="g" style="padding:2px 16px">${STATUS_OPTS(o.op).map((s) => `<button class="lrow" data-st="${esc(s)}"><span>${esc(s)}</span>${s === o.status ? '<span class="mu">Actual</span>' : ''}</button>`).join('')}</div>`);
+  document.querySelectorAll('[data-st]').forEach((b) => { b.onclick = () => { closeSheet(); if (b.dataset.st !== o.status) run(() => saveOffer(o, { commercial_status: b.dataset.st }), 'Estado guardado. Se ve en la web.'); }; });
+}
+// Una línea con lo principal (el detalle se abre con "Editar").
+function datosLine(d) {
+  const bits = [d.tipo, d.zona, d.dormitorios && fmtTile('dormitorios', d.dormitorios) + (/^monoamb/i.test(d.dormitorios) ? '' : d.dormitorios === '1' ? ' dormitorio' : ' dormitorios'),
+    d.banos && fmtTile('banos', d.banos) + (d.banos === '1' ? ' baño' : ' baños'), d.sup_cubierta && fmtTile('sup_cubierta', d.sup_cubierta), d.sup_terreno && 'terreno ' + fmtTile('sup_terreno', d.sup_terreno),
+    d.cochera && !/^sin cochera$/i.test(d.cochera) && (/^(s[ií]|cochera)/i.test(d.cochera) ? 'Cochera' : 'Cochera: ' + d.cochera), d.antiguedad && fmtTile('antiguedad', d.antiguedad)].filter(Boolean);
+  return bits.join(' · ');
+}
+const fOpen = (key, id) => !!S.fOpen[key + '|' + id];
 function vFicha(key) {
   const o = S.byKey.get(key);
   if (!o) { top('Propiedad', '', { back: 'Propiedades' }); $('#main').innerHTML = '<p class="empty">No se encontró esta propiedad.</p>'; return; }
   const d = o.d, nCli = clientsOf(o).length, rent = o.op !== 'Venta';
   top('Ficha', o.op + ' · ' + o.status, { back: 'Propiedades' });
   const tile = (k, l) => `<button class="tilef g" data-act="${PICKED.has(k) ? 'pick' : 'editD'}" data-k="${k}" data-l="${esc(l)}"><p class="sm" style="margin:0">${esc(l)}</p><p class="tv ${d[k] ? '' : 'ph'}">${esc(fmtTile(k, d[k]) || (PICKED.has(k) ? 'Elegir' : 'Completar'))}</p></button>`;
-  const txt = (k, l, val, act, hint = '') => `<div class="row" id="sec-${k}"><p class="lbl">${esc(l)}</p><span style="display:flex;gap:16px">${['description', 'condiciones_requisitos'].includes(k) ? `<button class="link" data-act="copyTxt" data-k="${k}">Copiar</button>` : ''}<button class="link" data-act="${act}" data-k="${k}" data-l="${esc(l)}">Editar</button></span></div>
-    ${hint ? `<p class="mu" style="margin:-6px 0 0;font-size:12px">${esc(hint)}</p>` : ''}
-    <button class="txt g ${val ? '' : 'ph'}" data-act="${act}" data-k="${k}" data-l="${esc(l)}">${esc(val || 'Tocá para completar')}</button>`;
+  // Texto con vista corta, botón grande de copiar y "Ver todo".
+  const txt = (k, l, val, act, lines, copyLbl) => {
+    const long = String(val || '').split('\n').length > lines || String(val || '').length > lines * 40, full = fOpen(key, 'full-' + k);
+    return `<div class="row" id="sec-${k}"><p class="lbl">${esc(l)}</p><button class="link" data-act="${act}" data-k="${k}" data-l="${esc(l)}">Editar</button></div>
+    <button class="txt g ${val ? '' : 'ph'}" style="--ln:${lines}" data-act="${act}" data-k="${k}" data-l="${esc(l)}"><span class="${long && !full ? 'clamp' : ''}">${esc(val || 'Tocá para completar')}</span></button>
+    ${long ? `<button class="link" data-act="full" data-k="${k}" style="align-self:flex-start;margin-top:-6px">${full ? 'Ver menos' : 'Ver todo'}</button>` : ''}
+    ${val && copyLbl ? `<button class="btn2" data-act="copyTxt" data-k="${k}" style="height:48px;font-size:15px">${ICON.copy}${esc(copyLbl)}</button>` : ''}`;
+  };
+  const more = (id, title, val, body) => `<details class="mrow" data-d="${esc(key + '|' + id)}" ${fOpen(key, id) ? 'open' : ''}><summary><span>${esc(title)}</span><span class="mu mv">${esc(val)}</span></summary><div class="mbody">${body}</div></details>`;
   const dchip = d.drive_url
     ? `<a class="dchip gl" href="${esc(d.drive_url)}" target="_blank" rel="noopener" aria-label="Abrir las fotos en Drive">${ICON.drive}Fotos</a>`
     : `<button class="dchip gl add" data-act="editD" data-k="drive_url" data-l="${DETAIL_LABEL.drive_url}" aria-label="Agregar el enlace a las fotos en Drive">${ICON.drive}+ Fotos</button>`;
   const lastCh = S.changes.find((c) => c.property_id === o.pid && c.operation === o.op);
+  const dl = datosLine(d), nCom = (d.comodidades || []).length, pending = infoPend(o).length;
   $('#main').innerHTML = `<div class="view">
-    <div class="row">
-      <span style="display:flex;align-items:center;gap:8px;min-width:0"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span></span>
-      <span style="display:flex;align-items:center;gap:8px;flex-shrink:0">${dchip}<button class="gl" style="height:38px;padding:0 12px 0 14px;border-radius:999px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:550" data-act="leadsOf">${nCli} ${nCli === 1 ? 'interesado' : 'interesados'}${ICON.next}</button></span>
+    <div class="row rowtop">
+      <span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><button class="badge stbtn ${stCls(o.status)}" data-act="statusPick" aria-label="Cambiar el estado">${esc(o.status)} ▾</button></span>
+      <span style="display:flex;align-items:center;gap:8px;flex-shrink:0">${dchip}<button class="gl cnt-btn" data-act="leadsOf" aria-label="${nCli} ${nCli === 1 ? 'interesado' : 'interesados'}">${ICON.users}${nCli}</button></span>
     </div>
-    <button class="g" style="padding:14px 16px;text-align:left;display:flex;justify-content:space-between;gap:10px" data-act="editName">
-      <span style="min-width:0"><span style="display:block;font-size:19px;font-weight:650;line-height:1.3">${esc(o.name)}</span><span class="mu" style="display:block;font-size:13px;margin-top:3px">${esc(o.loc || 'Agregar ubicación')}</span></span>${ICON.pen}</button>
-    <p class="lbl">Estado</p>
-    <div class="chips" style="flex-wrap:wrap">${STATUS_OPTS(o.op).map((s) => `<button class="chip ${o.status === s ? 'on' : ''}" data-act="status" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-    <p class="lbl">Precio y expensas</p>
+    <button class="g" style="padding:12px 16px;text-align:left;display:flex;justify-content:space-between;gap:10px" data-act="editName">
+      <span style="min-width:0"><span style="display:block;font-size:19px;font-weight:650;line-height:1.3">${esc(o.name)}</span><span class="mu" style="display:block;font-size:13px;margin-top:2px">${esc(o.loc || 'Agregar ubicación')}</span></span>${ICON.pen}</button>
+    ${infoBox(o)}
     <div class="pr gl"><button data-act="editPrice"><p class="sm" style="margin:0">${o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler mensual'}</p><p class="pv ${o.price ? '' : 'ph'}">${esc(o.price || 'Completar')}</p></button>
       <button data-act="editD" data-k="expensas" data-l="Expensas"><p class="sm" style="margin:0">Expensas</p><p class="pv ${d.expensas ? '' : 'ph'}">${esc(d.expensas || 'Completar')}</p></button></div>
     ${(() => { const w = numCheck(o); return w.length ? `<div class="warnbox"><p class="t">Revisá los números</p>${w.map((x) => `<p class="d">• ${esc(x.t)}</p>`).join('')}<div class="wbtns"><button class="link" data-act="goCond">Ir a Condiciones y requisitos</button><button class="wsend" data-act="avisar" ${avisoReciente(o, w) ? 'disabled' : ''}>${avisoReciente(o, w) ? 'Aviso enviado a ' + otroNombre() : 'Avisarle a ' + otroNombre()}</button></div></div>` : ''; })()}
-    <p class="lbl">Datos principales</p>
-    <div class="grid2">${TILES.map(([k, l]) => tile(k, l)).join('')}</div>
-    <p class="lbl">Comodidades</p>
-    <div class="chips" style="flex-wrap:wrap">${COMODIDADES.map((c) => `<button class="chip ${(d.comodidades || []).includes(c) ? 'x-on' : 'x-off'}" data-act="amen" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-    ${rent ? `<p class="lbl">Mascotas</p><div class="chips" style="flex-wrap:wrap">${[...MASC, ...(d.mascotas && !MASC.includes(d.mascotas) ? [d.mascotas] : [])].map((m) => `<button class="chip ${d.mascotas === m ? 'on' : ''}" data-act="masc" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>` : ''}
-    ${txt('description', 'Descripción comercial', o.desc, 'editWeb', 'Para la web y los portales. Uriel y Bernardo usan el mismo texto.')}
-    ${txt('condiciones_requisitos', 'Condiciones y requisitos', d.condiciones_requisitos, 'editDT', rent ? 'Es el texto que se manda por WhatsApp: valores, contrato, requisitos, gastos, mascotas.' : '')}
-    ${rent && !d.condiciones_requisitos ? `<button class="btn2" data-act="condTpl" style="height:44px;font-size:14px">Armar con un modelo ordenado</button>` : ''}
-    <p class="lbl">Propietario (solo interno)</p>
-    <button class="tilef g" data-act="pickOwner" style="width:100%;text-align:left"><p class="tv ${ownerOf(o) ? '' : 'ph'}">${esc(ownerOf(o)?.nombre || (S.ownOk ? 'Sin definir · tocá para elegir' : 'Todavía no disponible'))}</p></button>
-    ${txt('notas', 'Notas internas', d.notas, 'editDT')}
-    <p class="lbl">Publicación y archivos</p>
-    <div class="g" style="padding:2px 16px">
-      <button class="lrow" data-act="pub"><span>Publicada en la web</span><span class="sw ${o.p.published ? 'on' : ''}"></span></button>
-      ${d.drive_url ? `<a class="lrow" href="${esc(d.drive_url)}" target="_blank" rel="noopener"><span>Carpeta de Drive</span><span class="mu">Abrir</span></a>` : `<button class="lrow" data-act="editD" data-k="drive_url" data-l="${DETAIL_LABEL.drive_url}"><span>Carpeta de Drive</span><span class="mu">Agregar</span></button>`}
-      ${d.doc_url ? `<a class="lrow" href="${esc(d.doc_url)}" target="_blank" rel="noopener"><span>Documento comercial</span><span class="mu">Abrir</span></a>` : `<button class="lrow" data-act="editD" data-k="doc_url" data-l="${DETAIL_LABEL.doc_url}"><span>Documento comercial</span><span class="mu">Agregar</span></button>`}
-      <a class="lrow" href="${WEB}/" target="_blank" rel="noopener"><span>Ver la web</span><span class="mu">Abrir</span></a>
+    <details class="g dp" data-d="${esc(key + '|dp')}" ${fOpen(key, 'dp') ? 'open' : ''}><summary><span class="dl ${dl ? '' : 'ph'}">${esc(dl || 'Completar datos principales')}</span><span class="link">Editar</span></summary>
+      <div class="grid2" style="padding:0 14px 14px">${TILES.map(([k, l]) => tile(k, l)).join('')}</div></details>
+    ${txt('description', 'Descripción comercial', o.desc, 'editWeb', 5, 'Copiar descripción')}
+    ${txt('condiciones_requisitos', 'Condiciones y requisitos', d.condiciones_requisitos, 'editDT', 12, rent ? 'Copiar condiciones' : '')}
+    ${rent && !d.condiciones_requisitos ? `<button class="btn2" data-act="condTpl" style="height:46px;font-size:14px">Armar con un modelo ordenado</button>` : ''}
+    <p class="lbl">Más datos</p>
+    <div class="g mlist">
+      ${more('com', 'Comodidades', nCom ? nCom + (nCom === 1 ? ' elegida' : ' elegidas') : 'Ninguna', `<div class="chips" style="flex-wrap:wrap">${COMODIDADES.map((c) => `<button class="chip ${(d.comodidades || []).includes(c) ? 'x-on' : 'x-off'}" data-act="amen" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`)}
+      ${rent ? more('masc', 'Mascotas', d.mascotas || 'Consultar', `<div class="chips" style="flex-wrap:wrap">${[...MASC, ...(d.mascotas && !MASC.includes(d.mascotas) ? [d.mascotas] : [])].map((m) => `<button class="chip ${d.mascotas === m ? 'on' : ''}" data-act="masc" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>`) : ''}
+      ${more('own', 'Propietario (solo interno)', ownerOf(o)?.nombre || (S.ownOk ? 'Sin definir' : 'No disponible'), `<button class="tilef g" data-act="pickOwner" style="width:100%;text-align:left"><p class="tv ${ownerOf(o) ? '' : 'ph'}">${esc(ownerOf(o)?.nombre || (S.ownOk ? 'Sin definir · tocá para elegir' : 'Todavía no disponible'))}</p></button>`)}
+      ${more('notas', 'Notas internas', short(d.notas, 20) || 'Sin notas', `<button class="txt g ${d.notas ? '' : 'ph'}" data-act="editDT" data-k="notas" data-l="Notas internas">${esc(d.notas || 'Tocá para completar')}</button>`)}
+      ${more('pub', 'Publicación y archivos', o.p.published ? 'En la web' : 'No publicada', `<div style="padding:0 0 0">
+        <button class="lrow" data-act="pub"><span>Publicada en la web</span><span class="sw ${o.p.published ? 'on' : ''}"></span></button>
+        ${d.drive_url ? `<a class="lrow" href="${esc(d.drive_url)}" target="_blank" rel="noopener"><span>Carpeta de Drive</span><span class="mu">Abrir</span></a>` : `<button class="lrow" data-act="editD" data-k="drive_url" data-l="${DETAIL_LABEL.drive_url}"><span>Carpeta de Drive</span><span class="mu">Agregar</span></button>`}
+        ${d.doc_url ? `<a class="lrow" href="${esc(d.doc_url)}" target="_blank" rel="noopener"><span>Documento comercial</span><span class="mu">Abrir</span></a>` : `<button class="lrow" data-act="editD" data-k="doc_url" data-l="${DETAIL_LABEL.doc_url}"><span>Documento comercial</span><span class="mu">Agregar</span></button>`}
+        <a class="lrow" href="${WEB}/" target="_blank" rel="noopener"><span>Ver la web</span><span class="mu">Abrir</span></a></div>`)}
     </div>
     ${syncLine(o) ? `<p class="mu" style="margin:0;font-size:12px;text-align:center">${syncLine(o)}</p>` : ''}
     <p class="mu" style="margin:0;font-size:12px;text-align:center">${lastCh ? 'Último cambio: ' + esc(fmtDay(lastCh.fecha_registro)) + ' · ' + esc(lastCh.concepto) : 'Sin cambios registrados'}</p>
@@ -1682,6 +1733,9 @@ function openPassword() {
 }
 
 /* ---------- acciones ---------- */
+// Recuerda qué secciones de la ficha están abiertas y el borrador de "Info nueva" (la pantalla se vuelve a dibujar al guardar).
+document.addEventListener('toggle', (e) => { const t = e.target; if (t.matches?.('details[data-d]')) S.fOpen[t.dataset.d] = t.open; }, true);
+document.addEventListener('input', (e) => { if (e.target.id === 'infoTxt') S.infoDraft[e.target.dataset.k] = e.target.value; });
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act, { view, arg } = route(), o = view === 'ficha' ? S.byKey.get(arg) : null;
@@ -1725,6 +1779,11 @@ document.addEventListener('click', async (e) => {
     case 'newExt': openExternal(); break;
     case 'ext': openExternal(b.dataset.id); break;
     case 'goCond': goSec('cond'); break;
+    case 'statusPick': if (o) openStatusPick(o); break;
+    case 'infoSend': if (o) { if (!viewer()) askViewer(() => sendInfo(o)); else sendInfo(o); } break;
+    case 'infoMore': S.infoSent = ''; render(); setTimeout(() => $('#infoTxt')?.focus(), 50); break;
+    case 'infoDrop': dropInfo(b.dataset.id); break;
+    case 'full': if (o) { S.fOpen[o.key + '|full-' + b.dataset.k] = !S.fOpen[o.key + '|full-' + b.dataset.k]; render(); } break;
     case 'avisar': if (o) { if (!viewer()) askViewer(() => avisarRevisar(o)); else avisarRevisar(o); } break;
     case 'condTpl': if (o) openEdit({ title: 'Condiciones y requisitos', value: condSkeleton(o), multi: true, hint: 'Es un modelo con lo que ya está cargado. Completalo y tocá Guardar.', onSave: (v) => run(() => saveDetail(o, { condiciones_requisitos: v })) }); break;
     case 'copyTxt': if (o) copyText(b.dataset.k === 'description' ? o.desc : (o.d[b.dataset.k] || '')); break;
