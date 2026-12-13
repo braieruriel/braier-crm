@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.25.0';
+const VERSION = '1.26.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -20,7 +20,7 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const S = { owners: [], ownOk: false, ownF: 'todos', user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
   op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
-  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, fInmo: '', viewer: null, info: [], infoBy: new Map(), infoDraft: {}, infoSent: '', fOpen: {},
+  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, fInmo: '', viewer: null, info: [], infoBy: new Map(), preg: [], pregBy: new Map(), infoDraft: {}, infoSent: '', fOpen: {},
   pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas' },
   drive: new Map(), driveOk: false, falF: { miss: false, col: null, op: 'Todas' } };
 S.viewer = (() => { const v = store.get('crm-viewer'); return v === 'uriel' || v === 'papa' ? v : null; })();
@@ -154,7 +154,7 @@ function openWa(url) { const a = document.createElement('a'); a.href = url; a.ta
 
 /* ---------- datos ---------- */
 async function loadAll() {
-  const [p, d, pe, l, c, mt, ex, nt, inf] = await Promise.all([
+  const [p, d, pe, l, c, mt, ex, nt, inf, prg] = await Promise.all([
     sb.from('braier_properties').select('id,card_title,title,location,price_label,operation,property_type,commercial_status,commercial_offers,published,catalog_archived,description,contract,created_at'),
     sb.from('crm_offer_details').select('*'),
     sb.from('crm_people').select('*').eq('activo', true).order('created_at', { ascending: false }),
@@ -164,11 +164,13 @@ async function loadAll() {
     sb.from('crm_external_listings').select('*').order('created_at', { ascending: false }),
     sb.from('crm_person_notes').select('*').order('created_at', { ascending: false }).limit(5000),
     sb.from('crm_info_nueva').select('*').order('created_at', { ascending: false }).limit(600),
+    sb.from('crm_preguntas').select('*').order('created_at', { ascending: false }).limit(400),
   ]);
   for (const r of [p, d, pe, l, c, mt, ex]) if (r.error) throw r.error;
   S.notes = nt.error ? [] : [...nt.data].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   S.notesBy = new Map(); for (const n of S.notes) { if (!S.notesBy.has(n.person_id)) S.notesBy.set(n.person_id, []); S.notesBy.get(n.person_id).push(n); }
   S.info = inf.error ? [] : inf.data; S.infoBy = new Map(); for (const x of S.info) { const k = x.property_id + '|' + x.operation; if (!S.infoBy.has(k)) S.infoBy.set(k, []); S.infoBy.get(k).push(x); }
+  S.preg = prg.error ? [] : prg.data; S.pregBy = new Map(); for (const x of S.preg) { const k = x.property_id + '|' + x.operation; if (!S.pregBy.has(k)) S.pregBy.set(k, []); S.pregBy.get(k).push(x); }
   S.matches = mt.data; S.externals = ex.data;
   S.props = new Map(p.data.map((x) => [x.id, x]));
   S.details = d.data; S.people = pe.data; S.links = l.data; S.changes = c.data;
@@ -294,6 +296,7 @@ function vInicio() {
     <button class="tile gl" data-act="matches" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
       <span><span class="sm" style="display:block;margin:0">Matches para revisar</span><span class="v" style="display:block">${nm}</span></span>
       <span class="mu" style="font-size:12px;text-align:right;max-width:55%">${nm ? 'Leads que coinciden con propiedades. Tocá para revisar' : S.matches.length ? 'Sin matches nuevos' : 'Se activan al cargar qué busca cada lead'}</span></button>
+    ${pregInicio()}
     ${healthAlert()}
     <button class="btn btnk" data-act="newLead">${ICON.plus}Nuevo lead</button>
     ${hoy.length ? `<div class="row"><h2>Para hoy</h2><a href="#personas" class="mu" style="font-size:13px">Ver todo</a></div>
@@ -310,6 +313,12 @@ function vInicio() {
     ${chartFunnel()}
   </div>`;
   $('#gq').addEventListener('keydown', (e) => { if (e.key === 'Enter') globalSearch(e.target.value); });
+}
+function pregInicio() {
+  const v = viewer(), list = S.preg.filter((q) => q.estado === 'pendiente' && (!v || q.para === v) && S.byKey.has(q.property_id + '|' + q.operation));
+  if (!list.length) return '';
+  return `<div class="g pregbox"><p class="lbl">❓ Preguntas para confirmar (${list.length})</p>${list.slice(0, 5).map((q) => { const o = S.byKey.get(q.property_id + '|' + q.operation);
+    return `<a class="pqrow" href="#ficha/${encodeURIComponent(o.key)}"><span class="pqn">${esc(o.name)}</span><span>${esc(short(q.pregunta, 90))}</span></a>`; }).join('')}</div>`;
 }
 function globalSearch(q) {
   q = q.trim(); if (!q) return;
@@ -347,7 +356,7 @@ function listProps() {
   $('#plist').innerHTML = rows.length ? rows.map((o) => {
     const n = clientsOf(o).length;
     return `<a class="item card" href="#ficha/${encodeURIComponent(o.key)}">
-      <div class="row" style="margin-bottom:8px"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span style="display:flex;align-items:center;gap:6px">${infoPend(o).length ? '<span class="infochip">✏️ Por ordenar</span>' : ''}${numCheck(o).length ? '<span class="warnchip">⚠ Revisar números</span>' : ''}<span class="badge ${stCls(o.status)}">${esc(o.status)}</span></span></div>
+      <div class="row" style="margin-bottom:8px"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span style="display:flex;align-items:center;gap:6px">${pregPend(o).length ? '<span class="pregchip">❓ Pregunta</span>' : ''}${infoPend(o).length ? '<span class="infochip">✏️ Por ordenar</span>' : ''}${numCheck(o).length ? '<span class="warnchip">⚠ Revisar números</span>' : ''}<span class="badge ${stCls(o.status)}">${esc(o.status)}</span></span></div>
       <div style="min-width:0"><p class="t">${esc(o.name)}</p><p class="s">${esc([o.d.tipo, o.loc].filter(Boolean).join(' · '))}</p></div>
       <div class="row" style="margin-top:10px"><p style="margin:0;font-size:17px;font-weight:650">${esc(o.price || 'Precio a confirmar')}</p>
       <p class="mu" style="margin:0;font-size:13px">${n ? n + (n === 1 ? ' interesado' : ' interesados') : (o.p.published ? 'En la web' : 'No publicada')}</p></div></a>`;
@@ -692,6 +701,25 @@ function infoBox(o) {
     <textarea class="f" id="infoTxt" data-k="${esc(o.key)}" rows="3" aria-label="Info nueva" placeholder="Tirá acá lo que te pasaron: cambios, precio, expensas, requisitos… Podés escribir o dictar.">${esc(S.infoDraft[o.key] || '')}</textarea>
     <button class="btn" data-act="infoSend" style="height:48px">Enviar</button>${list}${done}</div>`;
 }
+/* ---------- Preguntas importantes (Claude le pregunta a Bernardo/Uriel solo lo que no se le puede decir mal a un cliente) ---------- */
+const pregPend = (o) => (S.pregBy.get(o.pid + '|' + o.op) || []).filter((x) => x.estado === 'pendiente');
+const pregOpts = (q) => [...(Array.isArray(q.opciones) ? q.opciones : []), 'No sé'];
+async function answerPregunta(q, resp) {
+  const o = S.byKey.get(q.property_id + '|' + q.operation);
+  return run(async () => {
+    const { error } = await sb.from('crm_preguntas').update({ estado: 'respondida', respuesta: resp, respondida_por: viewer(), respondida_at: new Date().toISOString() }).eq('id', q.id).eq('estado', 'pendiente');
+    if (error) throw error;
+    // Aviso a la otra persona (mismo mecanismo de siempre)
+    await sb.from('crm_changes').insert({ property_id: q.property_id, operation: q.operation, bp_offer_id: o?.d.bp_offer_id || '', categoria: 'Respuesta', concepto: 'Respondió una pregunta',
+      valor_anterior: short(q.pregunta, 200), valor_nuevo: short(resp, 80), observaciones: q.pregunta + ' → ' + resp, created_by: S.user?.email || '' });
+  }, 'Respuesta enviada. ¡Gracias!');
+}
+function pregBox(o) {
+  const ps = pregPend(o); if (!ps.length) return '';
+  return `<div class="g pregbox"><p class="lbl">❓ Necesitamos que confirmes</p>${ps.map((q) => `<div class="pq"><p>${esc(q.pregunta)}</p>
+    <div class="popts">${pregOpts(q).map((t, i) => `<button class="popt ${t === 'No sé' ? 'dim' : ''}" data-act="pregAns" data-id="${esc(q.id)}" data-i="${i}">${esc(t)}</button>`).join('')}</div>
+    <button class="link" data-act="pregOtra" data-id="${esc(q.id)}">Escribir otra respuesta</button></div>`).join('')}</div>`;
+}
 function openStatusPick(o) {
   openSheet(`<div class="grab"></div><h3>Estado</h3><div class="g" style="padding:2px 16px">${STATUS_OPTS(o.op).map((s) => `<button class="lrow" data-st="${esc(s)}"><span>${esc(s)}</span>${s === o.status ? '<span class="mu">Actual</span>' : ''}</button>`).join('')}</div>`);
   document.querySelectorAll('[data-st]').forEach((b) => { b.onclick = () => { closeSheet(); if (b.dataset.st !== o.status) run(() => saveOffer(o, { commercial_status: b.dataset.st }), 'Estado guardado. Se ve en la web.'); }; });
@@ -731,6 +759,7 @@ function vFicha(key) {
     </div>
     <button class="g" style="padding:12px 16px;text-align:left;display:flex;justify-content:space-between;gap:10px" data-act="editName">
       <span style="min-width:0"><span style="display:block;font-size:19px;font-weight:650;line-height:1.3">${esc(o.name)}</span><span class="mu" style="display:block;font-size:13px;margin-top:2px">${esc(o.loc || 'Agregar ubicación')}</span></span>${ICON.pen}</button>
+    ${pregBox(o)}
     ${infoBox(o)}
     <div class="pr gl"><button data-act="editPrice"><p class="sm" style="margin:0">${o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler mensual'}</p><p class="pv ${o.price ? '' : 'ph'}">${esc(o.price || 'Completar')}</p></button>
       <button data-act="editD" data-k="expensas" data-l="Expensas"><p class="sm" style="margin:0">Expensas</p><p class="pv ${d.expensas ? '' : 'ph'}">${esc(d.expensas || 'Completar')}</p></button></div>
@@ -1780,6 +1809,8 @@ document.addEventListener('click', async (e) => {
     case 'ext': openExternal(b.dataset.id); break;
     case 'goCond': goSec('cond'); break;
     case 'statusPick': if (o) openStatusPick(o); break;
+    case 'pregAns': { const q = S.preg.find((x) => x.id === b.dataset.id); if (!q) break; const t = pregOpts(q)[+b.dataset.i]; const go = () => answerPregunta(q, t); if (!viewer()) askViewer(go); else go(); break; }
+    case 'pregOtra': { const q = S.preg.find((x) => x.id === b.dataset.id); if (!q) break; const go = () => openEdit({ title: 'Tu respuesta', multi: true, hint: q.pregunta, placeholder: 'Escribí o dictá la respuesta', onSave: (v) => v ? answerPregunta(q, v) : false }); if (!viewer()) askViewer(go); else go(); break; }
     case 'infoSend': if (o) { if (!viewer()) askViewer(() => sendInfo(o)); else sendInfo(o); } break;
     case 'infoMore': S.infoSent = ''; render(); setTimeout(() => $('#infoTxt')?.focus(), 50); break;
     case 'infoDrop': dropInfo(b.dataset.id); break;

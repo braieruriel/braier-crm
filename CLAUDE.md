@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v38`, versión 1.25.0).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v39`, versión 1.26.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -50,5 +50,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 **Avisos de revisión (1.24.0):** la caja "Revisá los números" de la Ficha (controles `numCheck` en `app.js`: alquiler, primer mes, gestión 5% de 24 meses y expensas del texto de Condiciones) tiene un botón "Avisarle a Bernardo/Uriel". Inserta una fila en `crm_changes` con `categoria='Aviso'`; el mismo trigger de siempre la manda a `crm-push` (v2), que muestra "te pide que revises algo" y abre la ficha en Condiciones. Para que le llegue, el otro celular tiene que tener activados los avisos y elegido su nombre.
 
 **Info nueva y Ficha compacta (1.25.0):** arriba de cada Ficha hay una caja "Info nueva" donde Bernardo o Uriel pegan o dictan lo que les pasaron. Se guarda al instante en `crm_info_nueva` (`estado` pendiente/ordenada/descartada, `resultado`, `autor` uriel/papa) y muestra "Recibido". Si lo manda Bernardo se inserta además una fila en `crm_changes` con `categoria='Info nueva'` y `crm-push` (v3) le avisa a Uriel. Claude ordena lo pendiente a demanda o programado: lee `crm_info_nueva` con `estado='pendiente'`, lee el estado actual de la propiedad, aplica solo lo que el texto dice (sin pisar ediciones manuales), anota antes→después en `crm_changes`, marca `ordenada` con un `resultado` corto y le avisa a Bernardo. Lo dudoso queda "Consultar". Rutina paso a paso: `docs/ordenar-info-nueva.md`; se aplica con `crm_info_apply(id, oferta, detalle, resultado[, estado])` (solo service_role/base), que registra antes→después firmado "Claude · Info nueva" y avisa a quien la mandó (`crm-push` v4, categoría 'Info ordenada'). Programada 8:43, 15:43 y 19:43 (hora Córdoba). La Ficha se compactó: línea única de datos principales (se abre con "Editar"), Descripción comercial y Condiciones con botón grande de Copiar y "Ver todo", y "Más datos" plegable (Comodidades, Mascotas, Propietario, Notas, Publicación).
+
+**Preguntas importantes (1.26.0):** Claude le deja a Bernardo (o a Uriel) una pregunta con botones cuando una duda puede hacer que se le diga algo falso a un cliente (precio, expensas, requisitos, fecha en que se libera, datos publicados; no por detalles menores). Vive en `crm_preguntas` (`pendiente → respondida → aplicada`); se crea con `crm_pregunta_crear` y se aplica la respuesta con `crm_pregunta_aplicar` (solo service_role/base, firmado "Claude · Pregunta"). La app la muestra en una caja arriba de la Ficha, en Inicio y con "❓ Pregunta" en la lista; al contestar se anota una fila `categoria='Respuesta'` en `crm_changes` y `crm-push` (v5) avisa a la otra persona. Reglas de cuándo preguntar: `docs/ordenar-info-nueva.md`.
 
 Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones web (el aviso de permiso de DDL se cancela solo): probar primero con un cambio chico.

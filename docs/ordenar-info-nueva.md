@@ -83,3 +83,37 @@ CONDICIONES DE INGRESO
 
 Si el texto anterior ya tenía otro estilo prolijo (por ejemplo con CONTRATO y viñetas), mantener ese estilo y solo actualizar valores.
 Lo que no se sabe va como "consultar"; no se inventan montos.
+
+---
+
+# Preguntas importantes para Bernardo/Uriel
+
+Cuando una duda sobre una propiedad es **importante** (algo que no se le puede decir mal a un cliente), Claude la deja como pregunta en `crm_preguntas`.
+Aparece como una caja con botones en la Ficha y en Inicio, y le llega un aviso al celular de quien tiene que contestar.
+
+## Cuándo preguntar (y cuándo NO)
+
+- **Sí:** precio, expensas, requisitos o garantías, gastos de ingreso, fecha en que se libera, estado (alquilada, reservada), cantidades o datos que se publican (por ejemplo cuántos aires acondicionados).
+- **No:** detalles menores, estilo o redacción, cosas que se resuelven con un "Consultar". Ante la duda de si es importante, no preguntar.
+- Juntar varias dudas de una misma propiedad en una sola pregunta clara. Una pregunta, una duda. No repetir una pregunta que ya está pendiente.
+- Las opciones deben ser pocas y concretas (2 a 4). La app agrega siempre "No sé" y "Escribir otra respuesta".
+- Hasta que se responda: en lo publicado va "Consultar"; nunca el dato supuesto.
+
+## Crear una pregunta (le avisa a Bernardo por push)
+
+```sql
+select crm_pregunta_crear('<property_id>', '<op>', '¿Cuántos aires acondicionados tiene el departamento 15 de Tamar?', '["Tiene 1","Tiene 2","No tiene"]'::jsonb, 'papa');
+```
+La pregunta se escribe en español simple y nombra la propiedad por su nombre (nunca por códigos internos).
+
+## Aplicar respuestas (en cada corrida programada, junto con la Info nueva)
+
+```sql
+select id, property_id, operation, pregunta, respuesta, respondida_por, respondida_at from crm_preguntas where estado = 'respondida' order by respondida_at;
+```
+1. Si la respuesta es un dato claro: `select crm_pregunta_aplicar('<id>'::uuid, '{...oferta...}'::jsonb, '{...detalle...}'::jsonb, 'Resultado corto');` Igual que con `crm_info_apply`: lee el estado actual, no pisa ediciones manuales, registra antes → después en Cambios.
+2. Si la respuesta es "No sé": no cambiar nada; aplicar con `'{}'` y resultado "Sigue sin confirmarse; queda Consultar". No volver a preguntar lo mismo el mismo día.
+3. Si la respuesta es texto libre: usarla solo para lo que dice; si es ambigua, dejar "Consultar" y explicarlo en el resultado.
+4. Si cambia un dato que figura en la descripción comercial o en Condiciones, actualizar también esos textos (con el modelo de arriba).
+
+Al terminar, contarle a Uriel en la respuesta, corto, qué respondieron y qué se cambió.
