@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.26.0';
+const VERSION = '1.27.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -32,6 +32,17 @@ const TIPOS_P = ['Interesado', 'Propietario', 'Inquilino', 'Colega', 'Otro'];
 // 'Colega' es la marca de inmobiliaria: se ve en rojo y no se le contesta.
 const isInmo = (p) => p.tipo === 'Colega';
 const TIPO_P_LBL = { Colega: 'Inmobiliaria (no contestar)' };
+/* Alertas rojas (tabla crm_alertas, solo admins): contactos con los que hay que tener cuidado,
+   por ejemplo una inmobiliaria que llama desde varios números. Coincide por teléfono o por una palabra del nombre. */
+const telKey = (t) => { const n = waNumber(t || ''); return n.length >= 10 ? n.slice(-10) : ''; };
+function alertMatch(nombre, tel) {
+  const k = telKey(tel), nm = String(nombre || '').toLowerCase();
+  return (S.alertas || []).find((a) => a.activo !== false && (
+    (k && (a.telefonos || []).some((t) => telKey(t) === k)) ||
+    (nm && (a.palabras || []).some((w) => w && w.length >= 4 && nm.includes(String(w).toLowerCase()))))) || null;
+}
+const alertOf = (p) => alertMatch(p.nombre, p.telefono);
+const alertBox = (a) => `<div class="alertbox"><p class="t">⚠ ALERTA ROJA</p><p class="d"><b>${esc(a.motivo || 'Tener cuidado con este contacto.')}</b></p>${a.titulo ? `<p class="d">${esc(a.titulo)}</p>` : ''}${(a.telefonos || []).length ? `<p class="d">Números conocidos: ${(a.telefonos || []).map(esc).join(' · ')}</p>` : ''}</div>`;
 const INTERES = ['', 'Alquiler', 'Compra', 'Temporal', 'Vender', 'Poner en alquiler', 'Tasación', 'Otro'];
 const COMODIDADES = ['Balcón', 'Patio', 'Jardín', 'Terraza', 'Pileta', 'Quincho', 'Asador', 'Cochera', 'Baulera', 'Ascensor', 'Seguridad 24 h', 'Amoblado', 'Apto crédito', 'Gas natural', 'Aire acondicionado'];
 // Atajos de búsqueda: tildan varios barrios a la vez. Nunca se guarda la zona, siempre el barrio.
@@ -154,7 +165,7 @@ function openWa(url) { const a = document.createElement('a'); a.href = url; a.ta
 
 /* ---------- datos ---------- */
 async function loadAll() {
-  const [p, d, pe, l, c, mt, ex, nt, inf, prg] = await Promise.all([
+  const [p, d, pe, l, c, mt, ex, nt, inf, prg, alr] = await Promise.all([
     sb.from('braier_properties').select('id,card_title,title,location,price_label,operation,property_type,commercial_status,commercial_offers,published,catalog_archived,description,contract,created_at'),
     sb.from('crm_offer_details').select('*'),
     sb.from('crm_people').select('*').eq('activo', true).order('created_at', { ascending: false }),
@@ -165,11 +176,13 @@ async function loadAll() {
     sb.from('crm_person_notes').select('*').order('created_at', { ascending: false }).limit(5000),
     sb.from('crm_info_nueva').select('*').order('created_at', { ascending: false }).limit(600),
     sb.from('crm_preguntas').select('*').order('created_at', { ascending: false }).limit(400),
+    sb.from('crm_alertas').select('*').order('created_at', { ascending: false }),
   ]);
   for (const r of [p, d, pe, l, c, mt, ex]) if (r.error) throw r.error;
   S.notes = nt.error ? [] : [...nt.data].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   S.notesBy = new Map(); for (const n of S.notes) { if (!S.notesBy.has(n.person_id)) S.notesBy.set(n.person_id, []); S.notesBy.get(n.person_id).push(n); }
   S.info = inf.error ? [] : inf.data; S.infoBy = new Map(); for (const x of S.info) { const k = x.property_id + '|' + x.operation; if (!S.infoBy.has(k)) S.infoBy.set(k, []); S.infoBy.get(k).push(x); }
+  S.alertas = alr.error ? [] : alr.data;
   S.preg = prg.error ? [] : prg.data; S.pregBy = new Map(); for (const x of S.preg) { const k = x.property_id + '|' + x.operation; if (!S.pregBy.has(k)) S.pregBy.set(k, []); S.pregBy.get(k).push(x); }
   S.matches = mt.data; S.externals = ex.data;
   S.props = new Map(p.data.map((x) => [x.id, x]));
@@ -296,6 +309,7 @@ function vInicio() {
     <button class="tile gl" data-act="matches" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
       <span><span class="sm" style="display:block;margin:0">Matches para revisar</span><span class="v" style="display:block">${nm}</span></span>
       <span class="mu" style="font-size:12px;text-align:right;max-width:55%">${nm ? 'Leads que coinciden con propiedades. Tocá para revisar' : S.matches.length ? 'Sin matches nuevos' : 'Se activan al cargar qué busca cada lead'}</span></button>
+    ${alertInicio()}
     ${pregInicio()}
     ${healthAlert()}
     <button class="btn btnk" data-act="newLead">${ICON.plus}Nuevo lead</button>
@@ -313,6 +327,14 @@ function vInicio() {
     ${chartFunnel()}
   </div>`;
   $('#gq').addEventListener('keydown', (e) => { if (e.key === 'Enter') globalSearch(e.target.value); });
+}
+function alertInicio() {
+  const list = (S.alertas || []).filter((a) => a.activo !== false);
+  if (!list.length) return '';
+  return list.map((a) => { const ps = S.people.filter((p) => alertOf(p) === a);
+    return `<div class="alertbox"><p class="t">⚠ ALERTA ROJA</p><p class="d"><b>${esc(a.motivo || 'Tener cuidado con este contacto.')}</b></p>
+      ${a.titulo ? `<p class="d">${esc(a.titulo)}</p>` : ''}${(a.telefonos || []).length ? `<p class="d">Números conocidos: ${(a.telefonos || []).map(esc).join(' · ')}</p>` : ''}
+      ${ps.map((p) => `<button class="alink" data-act="person" data-id="${esc(p.id)}">Ver ficha de ${esc(p.nombre)}</button>`).join('')}</div>`; }).join('');
 }
 function pregInicio() {
   const v = viewer(), list = S.preg.filter((q) => q.estado === 'pendiente' && (!v || q.para === v) && S.byKey.has(q.property_id + '|' + q.operation));
@@ -970,13 +992,13 @@ function listPeople() {
   $('#perlist').innerHTML = withMove.length ? withMove.map(({ p, lm }) => {
     const r = who(p.responsable || ''), tags = shownTags(p);
     const late = p.proxima_fecha && new Date(p.proxima_fecha) < today0() && !['cerrado', 'descartado'].includes(p.estado);
-    const wa = waNumber(p.telefono).length >= 10, inmo = isInmo(p);
+    const al = alertOf(p), wa = waNumber(p.telefono).length >= 10, inmo = isInmo(p) || !!al;
     const cp = consultoPor(p), msg = lm.who === 'registro' ? mensajeDe(p) : '';
     return `<div class="card pcard ${inmo ? 'inmo' : ''}">
       <div class="pside"><span class="wav ${r.cls}" aria-label="Responsable: ${esc(r.label)}">${esc(r.ini)}</span>${wa ? `<button class="pwa ${inmo ? 'off' : ''}" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}${inmo ? ' (es inmobiliaria)' : ''}">${ICON.wa}</button>` : ''}<button class="pinmo ${inmo ? 'on' : ''}" data-act="inmo" data-id="${esc(p.id)}" aria-pressed="${inmo}" aria-label="${inmo ? 'Es inmobiliaria: tocá para sacar la marca' : 'Marcar como inmobiliaria'}">${ICON.inmo}</button></div>
       <button class="pmain" data-act="person" data-id="${esc(p.id)}">
         <span class="ph"><span class="pn">${esc(p.nombre)}</span><span class="pt">${esc(fmtAgo(lm.at))}</span></span>
-        ${inmo ? '<span class="inmob">Inmobiliaria · no contestar</span>' : ''}
+        ${al ? '<span class="inmob">⚠ Alerta roja · cuidado</span>' : inmo ? '<span class="inmob">Inmobiliaria · no contestar</span>' : ''}
         <span class="pchips"><span class="porig o-${origenKey(p.origen)}">${esc(origenLabel(p))}</span><span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
         <span class="pcons ${cp ? '' : 'none'}"><span class="plb">Consultó por</span><span class="pct">${esc(cp || 'sin propiedad asociada')}</span></span>
         ${tags.length ? `<span class="ptags">${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>` : ''}
@@ -993,6 +1015,7 @@ function openNewLead(preKey = '') {
         <textarea class="f" name="raw" id="nlRaw" style="min-height:130px;font-size:17px" placeholder="Ej: Juan Pérez, 351 555 1234, busca alquilar depto de 2 dormitorios en Nueva Córdoba hasta $400.000, con cochera"></textarea></label>
       <button class="btn2" type="button" id="nlParse">Interpretar y completar los campos</button>
       <p class="mu" id="nlHint" style="margin:-4px 0 0;font-size:12px">Tocá el micrófono del teclado para dictar. Después revisá los campos de abajo: nada se guarda hasta que toques Guardar.</p>
+      <div id="nlAlert"></div>
       <div id="nlDup"></div>
       <label class="fl">Nombre<input class="f" name="nombre" autocomplete="off" placeholder="Juan Pérez" required style="font-size:17px"></label>
       <label class="fl">Teléfono<input class="f" name="telefono" inputmode="tel" placeholder="351 555 1234" style="font-size:17px"></label>
@@ -1010,6 +1033,7 @@ function openNewLead(preKey = '') {
   const guessOrigen = (t) => { t = t.toLowerCase(); return /zona\s?prop/.test(t) ? 'ZonaProp' : /la voz|clasificados/.test(t) ? 'La Voz' : /marketplace/.test(t) ? 'Marketplace' : /instagram/.test(t) ? 'Instagram' : /facebook/.test(t) ? 'Facebook' : ''; };
   let nlDupPick = null;
   const checkDup = () => {
+    const al = alertMatch(f.nombre.value.trim(), f.telefono.value); $('#nlAlert').innerHTML = al ? alertBox(al) : '';
     const found = findDuplicates(S.people, { nombre: f.nombre.value.trim(), telefono: f.telefono.value });
     const box = $('#nlDup');
     if (!found.length || nlDupPick === 'distinto') { box.innerHTML = ''; return; }
@@ -1206,14 +1230,15 @@ function openPerson(id, keep = false) {
   const ofs = offersOf(p), lm = lastMove(p), tags = p.etiquetas || [], notes = notesOf(p), resp = p.responsable || '';
   const lvl = (o) => S.links.find((l) => l.person_id === p.id && l.property_id === o.pid && l.operation === o.op)?.interes_nivel || 0;
   const summary = searchSummary(p) || p.busca || '';
-  const cs = consultasDe(p), inmo = isInmo(p);
+  const cs = consultasDe(p), inmo = isInmo(p), al = alertOf(p);
   openSheet(`<div class="grab"></div>
     <div class="row"><h3 style="min-width:0;font-size:22px">${esc(p.nombre)}</h3><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></div>
+    ${al ? alertBox(al) : ''}
     ${inmo ? `<div class="inmobox"><p class="t">INMOBILIARIA · NO CONTESTAR</p><p class="d">Esta persona es de otra inmobiliaria, no es un cliente. Se ve en rojo en toda la lista.</p><button class="btn2" id="inmoOff">Es un cliente: sacar la marca</button></div>` : ''}
     <p class="mu" style="margin:-6px 0 0;font-size:13px">Llegó por <b style="color:var(--tx)">${esc(origenLabel(p, true))}</b> · ${esc(fmtAgo(p.created_at))}${p.telefono ? ' · ' + esc(p.telefono) : ''}</p>
     ${consultoPor(p) ? `<p style="margin:0;font-size:15px;font-weight:600"><span class="mu" style="font-weight:500">Consultó por:</span> ${esc(consultoPor(p))}</p>` : ''}
     <div class="lastmv"><b>Último movimiento:</b> ${esc(lm.label)} · ${esc(fmtAgo(lm.at))}<br><span class="mu">${esc(lm.text)}</span></div>
-    ${p.telefono ? `<div class="grid2"><button class="btn wa ${inmo ? 'dim' : ''}" id="pWa">WhatsApp</button><a class="btn2 ${inmo ? 'dim' : ''}" id="pCall" href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">Llamar</a></div>`
+    ${p.telefono ? `<div class="grid2"><button class="btn wa ${inmo || al ? 'dim' : ''}" id="pWa">WhatsApp</button><a class="btn2 ${inmo || al ? 'dim' : ''}" id="pCall" href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">Llamar</a></div>`
       : '<p class="mu" style="margin:0;font-size:13px">Sin teléfono cargado. Agregalo en "Editar datos" para poder escribirle.</p>'}
     ${inmo ? '' : `<button class="btn2 inmobtn" id="inmoOn">${ICON.inmo}Es una inmobiliaria (no contestar)</button>`}
     <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">

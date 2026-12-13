@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v39`, versión 1.26.0).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v40`, versión 1.27.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -54,3 +54,5 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 **Preguntas importantes (1.26.0):** Claude le deja a Bernardo (o a Uriel) una pregunta con botones cuando una duda puede hacer que se le diga algo falso a un cliente (precio, expensas, requisitos, fecha en que se libera, datos publicados; no por detalles menores). Vive en `crm_preguntas` (`pendiente → respondida → aplicada`); se crea con `crm_pregunta_crear` y se aplica la respuesta con `crm_pregunta_aplicar` (solo service_role/base, firmado "Claude · Pregunta"). La app la muestra en una caja arriba de la Ficha, en Inicio y con "❓ Pregunta" en la lista; al contestar se anota una fila `categoria='Respuesta'` en `crm_changes` y `crm-push` (v5) avisa a la otra persona. Reglas de cuándo preguntar: `docs/ordenar-info-nueva.md`.
 
 Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones web (el aviso de permiso de DDL se cancela solo): probar primero con un cambio chico.
+
+**Alertas rojas (1.27.0):** tabla `crm_alertas` (solo admins: `titulo`, `motivo`, `telefonos[]`, `palabras[]`, `activo`). Si el teléfono de una persona (últimos 10 dígitos normalizados) o una palabra de su nombre coincide, la app muestra la caja roja "⚠ ALERTA ROJA" en Inicio, en la ficha de la persona, la tarjeta en rojo en Personas y el aviso al cargar un Nuevo lead. Para sumar otro número del mismo contacto alcanza con agregarlo a `telefonos`.
