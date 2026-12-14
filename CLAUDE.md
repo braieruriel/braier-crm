@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v39`, versión 1.26.0).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v40`, versión 1.27.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -43,7 +43,9 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 3. Tasaciones de la web al CRM; responsable por cuenta (SQL pendientes).
 4. Zona Prop: leer "Tu contacto busca", correr cada 15 min.
 5. Backup diario de leads y notas; seguridad (usuario propio para Bernardo, funciones ejecutables por anon).
-6. Ideas CRM: próxima acción automática, agenda de visitas, respuestas guardadas de WhatsApp, reactivación de leads, gráficos de origen y oferta vs demanda.
+6. Ideas CRM: agenda de visitas, respuestas guardadas de WhatsApp, reactivación de leads (los que ya tuvieron 5 contactos y quedan sin fecha), gráficos de origen y oferta vs demanda.
+
+**Seguimiento automático de leads (1.27.0):** la base le pone sola la próxima acción y la fecha a cada lead (`crm_people.proxima_accion` / `proxima_fecha`, con `proxima_auto=true` si la puso el sistema). Reglas en la función `crm_agenda_next`: nuevo → "Escribirle" el mismo día; contactado → "Seguimiento" a los 3, 7 y 14 días según cuántos WhatsApp/llamadas se anotaron; visita → "Preguntarle cómo le fue" al día siguiente; cerrado/descartado/duplicado/no interesado → nada. Se reprograma con triggers (lead nuevo, cambio de estado, nota de tipo whatsapp/llamada); una fecha puesta a mano se respeta. A las 9:00 (pg_cron `crm-agenda-9am`) `crm_agenda_push()` manda a cada celular, por `crm-push` (v6, categoría "Agenda"), los leads vencidos o de hoy de su responsable (los sin responsable van a Uriel). Inicio ("Para hoy") muestra solo lo de quien usa el celular (sus leads y los sin responsable si es Uriel) y hasta 15.
 
 **Avisos de cambios (1.19.0):** notificaciones push silenciosas cuando el otro usuario cambia algo. Ajustes → "Avisos de cambios" (solo anda con el CRM instalado en la pantalla de inicio en iPhone/iPad). Cada dispositivo guarda quién lo usa (`crm-viewer`: uriel/papa) y la app manda la cabecera `x-crm-viewer`; un trigger de `crm_changes` anota `viewer` y otro llama por `pg_net` a la Edge Function `crm-push`, que manda el aviso a los demás dispositivos. Las claves (VAPID y la clave interna del trigger) las genera la función y viven en la bóveda de Supabase: no están en el repo. Cambios muestra "Nuevo" y un número en la pestaña.
 

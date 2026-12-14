@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.26.0';
+const VERSION = '1.27.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -282,8 +282,12 @@ function vInicio() {
   const d = new Date();
   top('Hola', cap(d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })), { avatar: true });
   const n = (op) => S.offers.filter((o) => o.op === op).length;
+  const v = viewer();
+  // Cada uno ve lo suyo: sus leads y los que todavía no tienen responsable (esos los sigue Uriel, igual que el aviso de las 9:00).
+  // Si todavía no se eligió quién usa el celular, se ven todos.
+  const mio = (p) => !v || p.responsable === v || p.responsable === 'ambos' || (!p.responsable && v === 'uriel');
   const act = S.people.filter((p) => !['cerrado', 'descartado'].includes(p.estado) && !isInmo(p));
-  const hoy = act.filter((p) => p.proxima_fecha && new Date(p.proxima_fecha) <= endToday()).sort((a, b) => new Date(a.proxima_fecha) - new Date(b.proxima_fecha));
+  const hoy = act.filter((p) => mio(p) && p.proxima_fecha && new Date(p.proxima_fecha) <= endToday()).sort((a, b) => new Date(a.proxima_fecha) - new Date(b.proxima_fecha));
   const nm = S.matches.filter((m) => m.estado === 'nuevo' && S.people.some((p) => p.id === m.person_id)).length;
   $('#main').innerHTML = `<div class="view">
     <label class="search g">${ICON.search}<input id="gq" placeholder="Buscar propiedad o persona" enterkeyhint="search" aria-label="Buscar"></label>
@@ -299,8 +303,8 @@ function vInicio() {
     ${pregInicio()}
     ${healthAlert()}
     <button class="btn btnk" data-act="newLead">${ICON.plus}Nuevo lead</button>
-    ${hoy.length ? `<div class="row"><h2>Para hoy</h2><a href="#personas" class="mu" style="font-size:13px">Ver todo</a></div>
-    <div class="g" style="padding:2px 16px">${hoy.slice(0, 8).map((p) => {
+    ${hoy.length ? `<div class="row"><h2>Para hoy (${hoy.length})</h2><a href="#personas" class="mu" style="font-size:13px">Ver todo</a></div>
+    <div class="g" style="padding:2px 16px">${hoy.slice(0, 15).map((p) => {
       const late = new Date(p.proxima_fecha) < today0();
       const ofs = offersOf(p);
       return `<button class="task" data-act="person" data-id="${esc(p.id)}"><span class="time ${late ? 'late' : ''}">${late ? 'Vencido' : esc(new Date(p.proxima_fecha).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }))}</span>
