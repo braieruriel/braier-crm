@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.30.0';
+const VERSION = '1.31.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -792,14 +792,21 @@ function vFicha(key) {
   $('#shareBar').innerHTML = `<div class="sharebar"><button class="btn" data-act="share" style="height:52px;border-radius:18px;box-shadow:0 10px 30px rgba(2,14,18,.40)">${ICON.share}Compartir ficha</button></div>`;
 }
 
+// Datos de la propiedad para el mensaje. Cada tipo de dato va en su renglón; los vacíos no se muestran.
 function offerBits(o) {
   const d = o.d, bits = [];
   if (d.dormitorios) bits.push(/^monoamb/i.test(d.dormitorios) ? 'Monoambiente' : (d.dormitorios === '6+' ? '6 o más' : d.dormitorios) + (d.dormitorios === '1' ? ' dormitorio' : ' dormitorios'));
   if (d.banos) bits.push((d.banos === '5+' ? '5 o más' : d.banos) + (d.banos === '1' ? ' baño' : ' baños'));
-  if (d.cochera && !/^sin cochera$/i.test(d.cochera)) bits.push('Cochera: ' + d.cochera);
   if (d.sup_cubierta) bits.push(d.sup_cubierta + ' m² cubiertos');
-  if (d.sup_terreno) bits.push(d.sup_terreno + ' m² de terreno');
   return bits;
+}
+// "Opcional: subterránea" → "Cochera opcional: subterránea"; "Sin cochera" no se muestra.
+function cocheraText(v) {
+  v = String(v ?? '').trim().replace(/[.:\s]+$/, '');
+  if (!v || /^(sin cochera|no tiene|no)$/i.test(v)) return '';
+  const m = v.match(/^opcional\s*:?\s*(.*)$/i);
+  if (m) return m[1] ? 'Cochera opcional: ' + m[1] : 'Cochera opcional';
+  return /^cochera\b/i.test(v) ? v : 'Cochera: ' + v;
 }
 const opText = (op) => op === 'Venta' ? 'en venta' : op === 'Temporal' ? 'en alquiler temporario' : 'en alquiler';
 // Precio o expensas con signo $: si el dato viene solo con números ("1.100.000") se le agrega; "USD 48.000" o "Consultar" quedan igual.
@@ -813,17 +820,19 @@ function webLink(o) {
 // Bloques del mensaje (cada uno va separado por una línea en blanco).
 function shareBlocks(o) {
   const d = o.d, bits = offerBits(o), lab = o.op === 'Venta' ? 'Venta' : o.op === 'Temporal' ? 'Alquiler temporario' : 'Alquiler';
-  const pr = money(o.price);
+  const pr = money(o.price), coch = cocheraText(d.cochera);
+  const hasRooms = !!(d.dormitorios || d.banos);
   return {
     precio: [`*${lab}:* ${/\d/.test(pr) ? pr : 'consultar precio'}`, d.expensas ? `*Expensas:* ${money(d.expensas)}` : ''].filter(Boolean).join('\n'),
-    datos: [o.loc ? `📍 ${o.loc}` : '', bits.length ? `🛏 ${bits.join(' · ')}` : ''].filter(Boolean).join('\n'),
+    lugar: o.loc ? `📍 ${o.loc}` : '',
+    datos: [bits.length ? `${hasRooms ? '🛏' : '📐'} ${bits.join(' · ')}` : '', d.sup_terreno ? `📐 ${d.sup_terreno} m² de terreno` : '', coch ? `🚗 ${coch}` : ''].filter(Boolean).join('\n'),
     link: `Más fotos e info:\n${webLink(o)}`,
     firma: 'Braier Propiedades\nWhatsApp +54 9 351 719 1888',
   };
 }
 function shareText(o) {
   const b = shareBlocks(o);
-  return [`Hola, te paso la ficha de *${o.name}*.`, b.precio, b.datos, b.link, b.firma].filter(Boolean).join('\n\n');
+  return [`Hola, te paso la ficha de *${o.name}*.`, b.precio, b.lugar, b.datos, b.link, b.firma].filter(Boolean).join('\n\n');
 }
 // Prepara la foto de portada que ve WhatsApp en la vista previa del link (la web la genera la primera vez que alguien la pide).
 function warmShareImage(pid) {
@@ -835,12 +844,35 @@ function warmShareImage(pid) {
 function openShare(o) {
   const text = shareText(o); warmShareImage(o.pid);
   openSheet(`<div class="grab"></div><h3>Compartir ficha</h3>
+    <div id="shFoto"></div>
     <div style="padding:14px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:14px;line-height:1.5;white-space:pre-line;word-break:break-word">${esc(text)}</div>
-    <div class="grid2"><button class="btn2" id="cpy">Copiar mensaje</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Abrir WhatsApp</a></div>
+    <div class="grid2"><button class="btn2" id="cpy">Copiar mensaje</button><a class="btn" id="shWa" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Abrir WhatsApp</a></div>
     ${navigator.share ? '<button class="btn2" id="nsh">Más opciones</button>' : ''}
     <p class="mu" style="margin:0;font-size:12px;text-align:center">El cliente se elige dentro de WhatsApp. Nada se envía solo.</p>`);
   $('#cpy').onclick = async () => { try { await navigator.clipboard.writeText(text); $('#cpy').textContent = 'Copiado'; } catch { toast('No se pudo copiar. Mantené apretado el texto.', true); } };
   const n = $('#nsh'); if (n) n.onclick = () => navigator.share({ text }).catch(() => {});
+  preloadShareFoto(o, text);
+}
+// Baja la foto de portada ANTES de que toquen el botón: iOS solo deja compartir archivos si el toque llega sin esperas.
+async function preloadShareFoto(o, text) {
+  try {
+    if (!navigator.canShare || !navigator.share) return;
+    const { data } = await sb.from('braier_property_images').select('url').eq('property_id', o.pid).order('sort_order').limit(1);
+    const u = data && data[0] && data[0].url; if (!u) return;
+    const r = await fetch(u, { mode: 'cors' }); if (!r.ok) return;
+    const blob = await r.blob(); if (!blob.size || blob.size > 6e6) return;
+    const file = new File([blob], 'ficha.jpg', { type: blob.type || 'image/jpeg' });
+    if (!navigator.canShare({ files: [file] })) return;
+    const box = $('#shFoto'); if (!box) return; // se cerró la hoja
+    const url = URL.createObjectURL(blob);
+    box.innerHTML = `<img src="${url}" alt="Foto de portada" style="width:100%;max-height:190px;object-fit:cover;border-radius:16px;display:block;margin-bottom:10px"><button class="btn" id="shPic" style="width:100%">Enviar con foto</button>`;
+    const wa = $('#shWa'); if (wa) wa.className = 'btn2';
+    $('#shPic').onclick = () => {
+      try { navigator.clipboard.writeText(text).catch(() => {}); } catch {}
+      toast('Mensaje copiado por si WhatsApp no trae el texto');
+      navigator.share({ files: [file], text }).catch(() => {});
+    };
+  } catch (e) { console.warn('foto compartir', e); }
 }
 
 /* ---------- Personas ---------- */
@@ -1464,7 +1496,7 @@ function matchCard(m) {
 }
 function msgLead(p, o) {
   const b = shareBlocks(o); warmShareImage(o.pid);
-  return [`Hola ${firstName(p.nombre)}, ¿cómo estás? Te escribo de Braier Propiedades. Tengo *${o.name}*, ${opText(o.op)}, y creo que encaja con lo que estás buscando.`, b.precio, b.datos, b.link, '¿Querés que coordinemos una visita?', b.firma].filter(Boolean).join('\n\n');
+  return [`Hola ${firstName(p.nombre)}, ¿cómo estás? Te escribo de Braier Propiedades. Tengo *${o.name}*, ${opText(o.op)}, y creo que encaja con lo que estás buscando.`, b.precio, b.lugar, b.datos, b.link, '¿Querés que coordinemos una visita?', b.firma].filter(Boolean).join('\n\n');
 }
 function msgLeadExternal(p, e) {
   const bits = [e.tipo, e.zona, e.dormitorios === 0 ? 'Monoambiente' : e.dormitorios ? e.dormitorios + (e.dormitorios === 1 ? ' dormitorio' : ' dormitorios') : '', e.banos ? e.banos + (e.banos === 1 ? ' baño' : ' baños') : ''].filter(Boolean);
