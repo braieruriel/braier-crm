@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.31.0';
+const VERSION = '1.32.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -846,7 +846,7 @@ function openShare(o) {
   openSheet(`<div class="grab"></div><h3>Compartir ficha</h3>
     <div id="shFoto"></div>
     <div style="padding:14px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:14px;line-height:1.5;white-space:pre-line;word-break:break-word">${esc(text)}</div>
-    <div class="grid2"><button class="btn2" id="cpy">Copiar mensaje</button><a class="btn" id="shWa" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Abrir WhatsApp</a></div>
+    <div class="grid2"><button class="btn2" id="cpy">Copiar mensaje</button><a class="btn" id="shWa" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>
     ${navigator.share ? '<button class="btn2" id="nsh">Más opciones</button>' : ''}
     <p class="mu" style="margin:0;font-size:12px;text-align:center">El cliente se elige dentro de WhatsApp. Nada se envía solo.</p>`);
   $('#cpy').onclick = async () => { try { await navigator.clipboard.writeText(text); $('#cpy').textContent = 'Copiado'; } catch { toast('No se pudo copiar. Mantené apretado el texto.', true); } };
@@ -865,8 +865,12 @@ async function preloadShareFoto(o, text) {
     if (!navigator.canShare({ files: [file] })) return;
     const box = $('#shFoto'); if (!box) return; // se cerró la hoja
     const url = URL.createObjectURL(blob);
-    box.innerHTML = `<img src="${url}" alt="Foto de portada" style="width:100%;max-height:190px;object-fit:cover;border-radius:16px;display:block;margin-bottom:10px"><button class="btn" id="shPic" style="width:100%">Enviar con foto</button>`;
-    const wa = $('#shWa'); if (wa) wa.className = 'btn2';
+    box.innerHTML = `<img src="${url}" alt="Foto de portada" style="width:100%;max-height:190px;object-fit:cover;border-radius:16px;display:block;margin-bottom:4px">`;
+    // Un solo botón: con foto, reemplaza al de "solo texto"
+    const wa = $('#shWa'); if (!wa) return;
+    const pic = document.createElement('button'); pic.className = 'btn'; pic.id = 'shPic'; pic.textContent = 'Enviar por WhatsApp';
+    wa.replaceWith(pic);
+    const more = $('#nsh'); if (more) more.remove();
     $('#shPic').onclick = () => {
       try { navigator.clipboard.writeText(text).catch(() => {}); } catch {}
       toast('Mensaje copiado por si WhatsApp no trae el texto');
