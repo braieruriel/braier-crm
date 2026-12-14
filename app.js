@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.26.0';
+const VERSION = '1.27.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -1186,19 +1186,20 @@ async function setInmo(p, on) {
 }
 function openWaSheet(p, fromList = false) {
   const tel = waNumber(p.telefono), inmo = isInmo(p);
-  openSheet(`<div class="grab"></div><h3>Mensaje para ${esc(firstName(p.nombre))}</h3>
-    ${inmo ? '<div class="inmowarn"><b>Es una inmobiliaria.</b> Acordate: a estos contactos no se les contesta. Si igual querés escribirle, seguí.</div>' : ''}
-    <p class="mu" style="margin:-4px 0 0;font-size:13px">Se abre WhatsApp con este texto. Lo revisás y lo mandás vos: no se envía nada solo.</p>
-    <textarea class="f" id="waTxt" style="min-height:120px;font-size:16px" aria-label="Texto del mensaje">${esc(waDraft(p))}</textarea>
-    <div class="grid2"><button class="btn2" id="waNo">Cancelar</button><button class="btn" id="waGo" ${inmo ? 'style="background:#7F1D1D"' : ''}>${inmo ? 'Escribir igual' : 'Abrir WhatsApp'}</button></div>`);
-  $('#waNo').onclick = () => fromList ? closeSheet() : openPerson(p.id);
-  $('#waGo').onclick = async () => {
-    openWa('https://wa.me/' + (tel.length >= 10 ? tel : '') + '?text=' + encodeURIComponent($('#waTxt').value));
+  // Abre WhatsApp con el chat vacío (sin texto precargado) y anota el contacto.
+  const abrir = async () => {
+    openWa('https://wa.me/' + (tel.length >= 10 ? tel : ''));
     const v = viewer(), patch = { etiquetas: (p.etiquetas || []).filter((t) => t !== 'sinresp') };
     if (p.estado === 'nuevo') patch.estado = 'contactado';
     if (!p.responsable && v) patch.responsable = v;
     if (await run(async () => { await addNote(p, `${who(v || 'registro').label === 'Registro' ? 'Alguien' : who(v).label} le escribió por WhatsApp.`, 'whatsapp', 'registro'); await patchPerson(p, patch); }, 'Quedó anotado que le escribiste')) { if (fromList) closeSheet(); else openPerson(p.id); }
   };
+  if (!inmo) return abrir();
+  openSheet(`<div class="grab"></div><h3>Es una inmobiliaria</h3>
+    <div class="inmowarn"><b>Es una inmobiliaria.</b> Acordate: a estos contactos no se les contesta. Si igual querés escribirle, seguí.</div>
+    <div class="grid2"><button class="btn2" id="waNo">Cancelar</button><button class="btn" id="waGo" style="background:#7F1D1D">Escribir igual</button></div>`);
+  $('#waNo').onclick = () => fromList ? closeSheet() : openPerson(p.id);
+  $('#waGo').onclick = abrir;
 }
 function openPerson(id, keep = false) {
   const p = S.people.find((x) => x.id === id); if (!p) return;
