@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.28.0';
+const VERSION = '1.29.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -448,7 +448,7 @@ function openOwnerFilter() {
 }
 
 /* ---------- Publicaciones ---------- */
-const PUB_L = [{ k: 'zonaprop', n: 'Zona Prop' }, { k: 'lavoz', n: 'La Voz' }, { k: 'marketplace', n: 'Marketplace' }, { k: 'instagram', n: 'Instagram' }, { k: 'web', n: 'Web', auto: true }, { k: 'whatsapp', n: 'Catálogo WhatsApp' }];
+const PUB_L = [{ k: 'zonaprop', n: 'Zona Prop' }, { k: 'lavoz', n: 'La Voz' }, { k: 'marketplace', n: 'Marketplace' }, { k: 'instagram', n: 'Instagram' }, { k: 'web', n: 'Web', auto: true }, { k: 'whatsapp', n: 'Catálogo WhatsApp', s: 'WhatsApp' }];
 const PUB_MAN = PUB_L.filter((l) => !l.auto).map((l) => l.k);
 const PUB_NEXT = { falta: 'publicado', publicado: 'desactualizado', desactualizado: 'falta' };
 const PUB_TXT = { publicado: 'Publicado', desactualizado: 'Desact.', falta: 'Falta' };
@@ -466,9 +466,9 @@ function vPubs() {
   const F = S.pubF, all = pubOffers();
   const zonas = ['Todas', ...[...new Set(all.map((o) => o.d.zona || 'Sin barrio'))].sort((a, b) => a.localeCompare(b, 'es'))];
   const sum = PUB_L.map((l) => {
-    if (l.auto) { const m = all.filter((o) => !o.p.published).length; return `<div class="pubs-s g"><b>${l.n}</b><span class="n ${m ? 'bad' : 'ok'}">${m} <small>${m === 1 ? 'falta' : 'faltan'}</small></span><small class="mu">Se completa sola</small></div>`; }
+    if (l.auto) { const m = all.filter((o) => !o.p.published).length; return `<div class="pubs-s g"><b>${l.s || l.n}</b><span class="n ${m ? 'bad' : 'ok'}">${m} <small>${m === 1 ? 'falta' : 'faltan'}</small></span><small class="mu">Se completa sola</small></div>`; }
     const m = all.filter((o) => pubGet(o, l.k).estado === 'falta').length, d = all.filter((o) => pubGet(o, l.k).estado === 'desactualizado').length;
-    return `<div class="pubs-s g"><b>${l.n}</b><span class="n ${m ? 'bad' : 'ok'}">${m} <small>${m === 1 ? 'falta' : 'faltan'}</small></span><small class="mu">${d} ${d === 1 ? 'desactualizada' : 'desactualizadas'}</small></div>`;
+    return `<div class="pubs-s g"><b>${l.s || l.n}</b><span class="n ${m ? 'bad' : 'ok'}">${m} <small>${m === 1 ? 'falta' : 'faltan'}</small></span><small class="mu">${d} ${d === 1 ? 'desact.' : 'desact.'}</small></div>`;
   }).join('');
   $('#main').innerHTML = `<div class="view">
     ${segProps('publicaciones')}
@@ -479,7 +479,7 @@ function vPubs() {
       <select class="chip pubsel" id="pubOp" aria-label="Operación">${OPS.map((x) => `<option value="${x}" ${F.op === x ? 'selected' : ''}>${x === 'Todas' ? 'Operación: todas' : x}</option>`).join('')}</select>
       <select class="chip pubsel" id="pubZona" aria-label="Barrio">${zonas.map((x) => `<option value="${esc(x)}" ${F.zona === x ? 'selected' : ''}>${x === 'Todas' ? 'Barrio: todos' : esc(x)}</option>`).join('')}</select>
     </div>
-    <p class="mu" style="margin:-4px 0 0;font-size:13px">Tocá una celda para cambiar: 🟢 Publicado → 🟡 Desactualizado → 🔴 Falta. Queda la fecha de hoy.</p>
+    <p class="mu" style="margin:-4px 0 0;font-size:13px">Tocá un casillero para cambiar: 🟢 Publicado → 🟡 Desactualizado → 🔴 Falta. Queda la fecha de hoy.</p>
     <div id="pubT"></div>
     <p class="mu" style="margin:0;font-size:12px">Solo se listan las propiedades Disponibles o Reservadas${pubHidden() ? ` (${pubHidden()} alquiladas o vendidas quedan afuera hasta que vuelvan a estar disponibles)` : ''}. La columna Web se completa sola desde el CRM. Más adelante se pueden sumar Mercado Libre y Argenprop.</p>
   </div>`;
@@ -498,24 +498,30 @@ function pubTable() {
     return true;
   });
   const total = pubOffers().length;
-  $('#pubT').innerHTML = `<p class="mu" style="margin:0 0 8px;font-size:13px;text-align:right">${rows.length} de ${total}</p>
-  <div class="pubs-wrap g"><table class="pubs"><thead><tr><th scope="col">Propiedad</th>${PUB_L.map((l) => `<th scope="col">${l.n}</th>`).join('')}</tr></thead><tbody>
-  ${rows.length ? rows.map((o) => {
+  const alerts = (o) => {
     const al = [];
     if (!S.imgs.get(o.pid)) al.push('Sin fotos en la web');
     if (!String(o.desc || '').trim()) al.push('Le falta descripción');
     const viejos = PUB_MAN.filter((k) => { const r = pubGet(o, k); return r.estado === 'publicado' && daysAgo(r.revisado_at) > 30; }).length;
     if (viejos) al.push(`Publicado hace más de 30 días${viejos > 1 ? ' en ' + viejos + ' lugares' : ''}`);
-    return `<tr><th scope="row"><a href="#ficha/${encodeURIComponent(o.key)}" class="pn">${esc(o.name)}</a>
-      <span class="pm"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span class="badge">${esc(o.d.zona || 'Sin barrio')}</span></span>
-      ${al.map((a) => `<span class="pa">⚠ ${esc(a)}</span>`).join('')}</th>
-      ${PUB_L.map((l) => {
-        const r = pubGet(o, l.k);
-        let sub = l.auto ? 'Automático' : r.estado === 'falta' ? 'Sin publicar' : 'Rev. ' + fmtShort(r.revisado_at);
-        if (l.k === 'zonaprop' && r.estado !== 'falta' && r.cuenta) sub = 'Cuenta ' + esc(r.cuenta) + (r.revisado_at ? ' · ' + fmtShort(r.revisado_at) : '');
-        return `<td><button class="pc pc-${r.estado}${l.auto ? ' auto' : ''}" ${l.auto ? 'disabled' : `data-act="pubTap" data-key="${esc(o.key)}" data-l="${l.k}"`} aria-label="${esc(l.n)}: ${PUB_TXT[r.estado]}${l.auto ? ', automático' : ', tocá para cambiar'}"><b><i></i>${PUB_TXT[r.estado]}</b><small>${sub}</small></button></td>`;
-      }).join('')}</tr>`;
-  }).join('') : `<tr><td colspan="7"><p class="empty">No hay propiedades con ese filtro.</p></td></tr>`}
+    return al.map((a) => `<span class="pa">⚠ ${esc(a)}</span>`).join('');
+  };
+  const sub = (l, r) => {
+    if (l.auto) return 'Automático';
+    if (r.estado === 'falta') return 'Sin publicar';
+    if (l.k === 'zonaprop' && r.cuenta) return 'Cuenta ' + esc(r.cuenta) + (r.revisado_at ? ' · ' + fmtShort(r.revisado_at) : '');
+    return 'Rev. ' + fmtShort(r.revisado_at);
+  };
+  const btn = (o, l, r, label) => `<button class="pc pc-${r.estado}${l.auto ? ' auto' : ''}" ${l.auto ? 'disabled' : `data-act="pubTap" data-key="${esc(o.key)}" data-l="${l.k}"`} aria-label="${esc(l.n)}: ${PUB_TXT[r.estado]}${l.auto ? ', automático' : ', tocá para cambiar'}">${label ? `<span class="pl">${esc(l.s || l.n)}</span>` : ''}<b><i></i>${PUB_TXT[r.estado]}</b><small>${sub(l, r)}</small></button>`;
+  const meta = (o) => `<span class="pm"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span class="badge">${esc(o.d.zona || 'Sin barrio')}</span></span>`;
+  const empty = '<p class="empty">No hay propiedades con ese filtro.</p>';
+  // Celular: una tarjeta por propiedad (nombre completo arriba y los 6 lugares en cuadrícula). Compu: tabla.
+  $('#pubT').innerHTML = `<p class="mu" style="margin:0 0 8px;font-size:13px;text-align:right">${rows.length} de ${total}</p>
+  <div class="pubs-cards">${rows.length ? rows.map((o) => `<div class="pcard g"><a href="#ficha/${encodeURIComponent(o.key)}" class="pcn">${esc(o.name)}</a>${meta(o)}${alerts(o)}
+    <div class="pgrid">${PUB_L.map((l) => btn(o, l, pubGet(o, l.k), true)).join('')}</div></div>`).join('') : empty}</div>
+  <div class="pubs-wrap pubs-tbl g"><table class="pubs"><thead><tr><th scope="col">Propiedad</th>${PUB_L.map((l) => `<th scope="col">${l.n}</th>`).join('')}</tr></thead><tbody>
+  ${rows.length ? rows.map((o) => `<tr><th scope="row"><a href="#ficha/${encodeURIComponent(o.key)}" class="pn">${esc(o.name)}</a>${meta(o)}${alerts(o)}</th>
+      ${PUB_L.map((l) => `<td>${btn(o, l, pubGet(o, l.k), false)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="7">${empty}</td></tr>`}
   </tbody></table></div>`;
 }
 const fmtShort = (iso) => { if (!iso) return ''; const d = new Date(iso); return d.getDate() + '/' + (d.getMonth() + 1); };
