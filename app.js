@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.29.0';
+const VERSION = '1.30.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -802,14 +802,38 @@ function offerBits(o) {
   return bits;
 }
 const opText = (op) => op === 'Venta' ? 'en venta' : op === 'Temporal' ? 'en alquiler temporario' : 'en alquiler';
+// Precio o expensas con signo $: si el dato viene solo con números ("1.100.000") se le agrega; "USD 48.000" o "Consultar" quedan igual.
+const money = (v) => { v = String(v ?? '').trim(); return /^\d[\d.,]*(\s|$)/.test(v) ? '$' + v : v; };
+// Link a la ficha en la web. Si la propiedad tiene venta y alquiler, la web tiene una ficha por operación (id~venta / id~alquiler).
+function webLink(o) {
+  const ops = Object.keys((o.p && o.p.commercial_offers) || {});
+  const suf = ops.length > 1 ? '~' + o.op.toLowerCase() : '';
+  return `${WEB}/propiedad/${encodeURIComponent(o.pid)}${suf}`;
+}
+// Bloques del mensaje (cada uno va separado por una línea en blanco).
+function shareBlocks(o) {
+  const d = o.d, bits = offerBits(o), lab = o.op === 'Venta' ? 'Venta' : o.op === 'Temporal' ? 'Alquiler temporario' : 'Alquiler';
+  const pr = money(o.price);
+  return {
+    precio: [`*${lab}:* ${/\d/.test(pr) ? pr : 'consultar precio'}`, d.expensas ? `*Expensas:* ${money(d.expensas)}` : ''].filter(Boolean).join('\n'),
+    datos: [o.loc ? `📍 ${o.loc}` : '', bits.length ? `🛏 ${bits.join(' · ')}` : ''].filter(Boolean).join('\n'),
+    link: `Más fotos e info:\n${webLink(o)}`,
+    firma: 'Braier Propiedades\nWhatsApp +54 9 351 719 1888',
+  };
+}
 function shareText(o) {
-  const d = o.d, bits = offerBits(o), opTxt = opText(o.op);
-  return `Hola, te paso la ficha de ${o.name}, ${opTxt}${o.price ? ' por ' + o.price : ''}.` +
-    (o.loc ? `\n📍 ${o.loc}` : '') + (bits.length ? `\n${bits.join(' · ')}` : '') + (d.expensas ? `\nExpensas: ${d.expensas}` : '') +
-    `\n\nMás fotos e info: ${WEB}/propiedad/${encodeURIComponent(o.pid)}\nBraier Propiedades · WhatsApp +54 9 351 719 1888`;
+  const b = shareBlocks(o);
+  return [`Hola, te paso la ficha de *${o.name}*.`, b.precio, b.datos, b.link, b.firma].filter(Boolean).join('\n\n');
+}
+// Prepara la foto de portada que ve WhatsApp en la vista previa del link (la web la genera la primera vez que alguien la pide).
+function warmShareImage(pid) {
+  sb.from('braier_property_images').select('url').eq('property_id', pid).order('sort_order').limit(1).then(({ data }) => {
+    const u = data && data[0] && data[0].url; if (!u) return;
+    fetch(WEB + '/.netlify/images?url=' + encodeURIComponent(u) + '&w=1200&h=630&fit=cover&fm=jpg&q=70', { mode: 'no-cors' }).catch(() => {});
+  }, () => {});
 }
 function openShare(o) {
-  const text = shareText(o);
+  const text = shareText(o); warmShareImage(o.pid);
   openSheet(`<div class="grab"></div><h3>Compartir ficha</h3>
     <div style="padding:14px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:14px;line-height:1.5;white-space:pre-line;word-break:break-word">${esc(text)}</div>
     <div class="grid2"><button class="btn2" id="cpy">Copiar mensaje</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Abrir WhatsApp</a></div>
@@ -1439,10 +1463,8 @@ function matchCard(m) {
   </div>`;
 }
 function msgLead(p, o) {
-  const bits = offerBits(o);
-  return `Hola ${firstName(p.nombre)}, ¿cómo estás? Te escribo de Braier Propiedades. Tengo ${o.name}, ${opText(o.op)}${o.price ? ' por ' + o.price : ''}, y creo que encaja con lo que estás buscando.` +
-    (o.loc ? `\n📍 ${o.loc}` : '') + (bits.length ? `\n${bits.join(' · ')}` : '') + (o.d.expensas ? `\nExpensas: ${o.d.expensas}` : '') +
-    `\n\nMás fotos e info: ${WEB}/propiedad/${encodeURIComponent(o.pid)}\n\n¿Querés que coordinemos una visita?\nBraier Propiedades · WhatsApp +54 9 351 719 1888`;
+  const b = shareBlocks(o); warmShareImage(o.pid);
+  return [`Hola ${firstName(p.nombre)}, ¿cómo estás? Te escribo de Braier Propiedades. Tengo *${o.name}*, ${opText(o.op)}, y creo que encaja con lo que estás buscando.`, b.precio, b.datos, b.link, '¿Querés que coordinemos una visita?', b.firma].filter(Boolean).join('\n\n');
 }
 function msgLeadExternal(p, e) {
   const bits = [e.tipo, e.zona, e.dormitorios === 0 ? 'Monoambiente' : e.dormitorios ? e.dormitorios + (e.dormitorios === 1 ? ' dormitorio' : ' dormitorios') : '', e.banos ? e.banos + (e.banos === 1 ? ' baño' : ' baños') : ''].filter(Boolean);
