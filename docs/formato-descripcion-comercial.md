@@ -10,7 +10,7 @@ Definido por Uriel (17/12/2026). Se usa siempre que arme una descripción comerc
 4. **Párrafo que venda**: corto (2-3 oraciones). Lo más atractivo primero (patio, vista, luz, ubicación).
 5. **CARACTERÍSTICAS**, agrupadas con subtítulos en negrita: Planta baja / Planta alta / Exterior / Otros (según corresponda). Antigüedad e ingreso van en "Otros".
 6. **AMENITIES DEL COMPLEJO**: pileta, SUM/quincho, seguridad, etc. (solo lo confirmado).
-7. **PRECIO Y CONDICIONES**: precio en negrita, ajuste, expensas, rentas/impuestos, garantes, requisitos, ingreso.
+7. **PRECIO Y CONDICIONES**: solo precio, ajuste, expensas y rentas/impuestos aproximados, e ingreso. Nada de requisitos ni gastos de ingreso.
 
 ## Reglas de estilo
 
@@ -21,3 +21,5 @@ Definido por Uriel (17/12/2026). Se usa siempre que arme una descripción comerc
 - No decir "pequeño" ni minimizar ambientes (ej. "Toilette de recepción").
 - Expensas: si Bernardo pidió que no figuren en la web, quedan solo en la ficha interna del CRM.
 - Propietario: solo interno (campo del CRM), nunca en el texto.
+
+- **Condiciones y requisitos NO van en la descripción web** (garantes, recibos, gestión de ingreso, escribanía, depósito, duración del contrato, titularidad de servicios). Son internos: se cargan solo en la ficha del CRM (campo Condiciones) y se le pasan al cliente por WhatsApp con la respuesta rápida (decisión de Uriel, 17/12/2026).
