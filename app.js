@@ -50,6 +50,7 @@ const BANOS_MIN = [['', 'Cualquiera'], ['1', '1 o más'], ['2', '2 o más'], ['3
 const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
 const stCls = (s) => 'st-' + String(s || '').split(' ')[0];
 const ICON = {
+  pen: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
   stop: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>',
   key: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4"/><path d="M10.5 12.5 20 3m-4 4 3 3m-5-1 2 2"/></svg>',
   wa: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6a9.4 9.4 0 0 0-8.1 14.1L2.6 21.4l4.8-1.3A9.4 9.4 0 1 0 12 2.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path transform="translate(6.3 6.3) scale(.48)" fill="currentColor" d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1z"/></svg>',
@@ -1321,47 +1322,29 @@ function openPerson(id, keep = false) {
   const summary = searchSummary(p) || p.busca || '';
   const cs = consultasDe(p), inmo = isInmo(p), prob = isProb(p);
   openSheet(`<div class="grab"></div>
-    <div class="row"><h3 style="min-width:0;font-size:22px">${esc(p.nombre)}</h3><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></div>
+    <div class="row" id="pnameRow"><button class="pname" id="pNameEdit" aria-label="Editar nombre"><h3 style="min-width:0;font-size:22px;margin:0">${esc(p.nombre)}</h3><span class="pen">${ICON.pen}</span></button><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></div>
+    <form id="pNameF" class="pnamef" hidden><input class="f" name="n" value="${esc(p.nombre)}" aria-label="Nombre" autocomplete="off"><button class="btn" type="submit" style="width:auto;padding:0 16px">Guardar</button><button class="btn2" type="button" id="pNameX" style="width:auto;padding:0 14px">✕</button></form>
     ${prob ? `<div class="probbox"><p class="t">⛔ PROBLEMÁTICO · NO SEGUIR</p><p class="d">${probWhy(p) ? '<b>Motivo:</b> ' + esc(probWhy(p)) + '<br>' : ''}Ojo con lo que se le dice: cualquier respuesta, pensarla bien o consultarla antes entre Uriel y Bernardo. No le llegan recordatorios ni aparece en "Para hoy".</p><button class="btn2" id="probOff">Sacar la marca</button></div>` : ''}
     ${inmo ? `<div class="inmobox"><p class="t">INMOBILIARIA · NO CONTESTAR</p><p class="d">Esta persona es de otra inmobiliaria, no es un cliente. Se ve en rojo en toda la lista.</p><button class="btn2" id="inmoOff">Es un cliente: sacar la marca</button></div>` : ''}
     <p class="mu" style="margin:-6px 0 0;font-size:13px">Llegó por <b style="color:var(--tx)">${esc(origenLabel(p, true))}</b> · ${esc(fmtAgo(p.created_at))}${p.telefono ? ' · ' + esc(p.telefono) : ''}</p>
-    ${consultoPor(p) ? `<p style="margin:0;font-size:15px;font-weight:600"><span class="mu" style="font-weight:500">Consultó por:</span> ${esc(consultoPor(p))}</p>` : ''}
-    <div class="lastmv"><b>Último movimiento:</b> ${esc(lm.label)} · ${esc(fmtAgo(lm.at))}<br><span class="mu">${esc(lm.text)}</span></div>
+    <div class="pcon"><p class="lbl" style="margin:0">Consultó por</p>
+      ${ofs.length ? ofs.map((o) => `<a class="pconp" href="#ficha/${encodeURIComponent(o.key)}"><span><b>${esc(o.name)}</b> <span class="mu">· ${esc(o.op)}</span></span><i>›</i></a>`).join('') : cs.length ? cs.map((c) => `<p style="margin:0;font-size:15px;font-weight:600">${esc(c.titulo)}</p>`).join('') : '<p class="mu" style="margin:0;font-size:14px">Sin propiedad asociada</p>'}
+      ${summary ? `<p class="mu" style="margin:2px 0 0;font-size:13px">Busca: ${esc(summary)}</p>` : ''}</div>
     ${p.telefono ? `<div class="grid2"><button class="btn wa ${inmo ? 'dim' : ''}" id="pWa">WhatsApp</button><a class="btn2 ${inmo ? 'dim' : ''}" id="pCall" href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">Llamar</a></div>`
       : '<p class="mu" style="margin:0;font-size:13px">Sin teléfono cargado. Agregalo en "Editar datos" para poder escribirle.</p>'}
-    ${inmo ? '' : `<button class="btn2 inmobtn" id="inmoOn">${ICON.inmo}Es una inmobiliaria (no contestar)</button>`}
-    ${prob ? '' : `<button class="btn2 probbtn" id="probOn">${ICON.stop}Lead problemático (no seguir)</button>`}
     <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
-      <p class="lbl" style="margin:0">¿Quién lo sigue?</p>
-      <div class="opts c4">${['uriel', 'papa', 'ambos', ''].map((k) => `<button class="opt ${resp === k ? 'on ' + WHO[k].cls : ''}" data-presp="${k}" style="font-size:14px;padding-left:4px;padding-right:4px">${WHO[k].label}</button>`).join('')}</div>
-      <p class="lbl" style="margin:4px 0 0">Estado</p>
+      <p class="lbl" style="margin:0">Estado</p>
       <div class="chips" style="flex-wrap:wrap">${ESTADOS.map((e) => `<button class="chip ${p.estado === e ? 'on' : ''}" data-pest="${e}">${cap(e)}</button>`).join('')}</div>
     </div>
-    <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
-      <p class="lbl" style="margin:0">Etiquetas <span style="text-transform:none;letter-spacing:0;font-weight:500">· tocá para poner o sacar</span></p>
-      <div class="chips" style="flex-wrap:wrap">${TAGS.map((t) => { const on = tags.includes(t.id); return `<button class="chip tagc ${on ? 't-' + t.id + ' x-on' : 'x-off'}" data-ptag="${t.id}">${on ? '✓ ' : '+ '}${t.label}</button>`; }).join('')}</div>
-    </div>
-    <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
-      <p class="lbl" style="margin:0">Qué busca</p>
-      <p style="margin:0;font-size:14px">${esc([p.interes, summary].filter(Boolean).join(' · ') || 'Sin datos todavía.')}</p>
-      ${cs.length ? `<p class="lbl" style="margin:6px 0 0">Avisos por los que consultó</p>${cs.map((c) => `<p style="margin:0;font-size:14px">${esc(c.titulo)} <span class="mu">· ${esc(c.fuente)}</span></p>`).join('')}` : ''}
-      <p class="lbl" style="margin:6px 0 0">Propiedades que le interesan</p>
-      ${ofs.length ? ofs.map((o) => { const n = lvl(o); return `<div class="pint">
-        <div class="row"><a href="#ficha/${encodeURIComponent(o.key)}" style="min-width:0;font-weight:600">${esc(o.name)} <span class="mu" style="font-weight:400">· ${esc(o.op)}</span></a><button class="link" data-unlink="${esc(o.key)}">Quitar</button></div>
-        <div style="display:flex;align-items:center;gap:6px;margin-top:8px">${[1, 2, 3].map((k) => `<button class="lvl ${k <= n ? 'on' : ''}" data-plvl="${esc(o.key)}|${k}" aria-label="Interés ${k}">${k}</button>`).join('')}<span class="lvlt">${esc(LEVELS[n] || 'Marcá cuánto le interesa')}</span></div></div>`; }).join('') : '<p class="mu" style="margin:0;font-size:13px">Sin propiedades vinculadas.</p>'}
-      <div class="row" style="gap:8px"><select class="f" id="addOf" style="flex:1">${offerOptions()}</select><button class="btn2" id="addOfBtn" style="width:auto;padding:0 16px">Vincular</button></div>
-    </div>
-    <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
-      <p class="lbl" style="margin:0">Notas compartidas</p>
-      <p class="mu" style="margin:-4px 0 0;font-size:12px">Las ven Uriel y Bernardo. Escribís como <b style="color:var(--tx)">${esc(WHO[viewer()].label)}</b>.</p>
-      <textarea class="f" id="pNote" style="min-height:76px" placeholder="Ej: lo llamé, viene el sábado a ver el dúplex" aria-label="Nueva nota"></textarea>
-      <div class="chips" style="flex-wrap:wrap">${QUICK.map((q) => `<button class="chip x-off" data-pquick="${esc(q)}" style="height:34px;font-size:13px">${esc(q)}</button>`).join('')}</div>
-      <button class="btn" id="pNoteGo">Guardar nota</button>
+    <div class="g pnotes" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+      <p class="lbl" style="margin:0">Notas</p>
+      <div class="pnin"><textarea class="f" id="pNote" rows="2" placeholder="Ej: lo llamé, viene el sábado a ver el dúplex" aria-label="Nueva nota"></textarea><button class="btn" id="pNoteGo" aria-label="Guardar nota">Guardar</button></div>
       <div class="notes">${notes.map((n) => { const w = who(n.autor); return `<div class="note"><span class="wav sm ${w.cls}">${esc(w.ini)}</span><div style="flex:1;min-width:0"><p class="mu" style="margin:0;font-size:12px"><b style="color:var(--tx)">${esc(w.label)}</b> · ${esc(fmtAgo(n.created_at))}</p><p class="${n.autor === 'registro' ? 'auto' : ''}" style="margin:2px 0 0;font-size:14px;line-height:1.45;white-space:pre-line;word-break:break-word">${esc(noteText(n.texto))}</p></div></div>`; }).join('')}
       ${p.notas ? `<div class="note"><span class="wav sm w-reg">•</span><div style="flex:1;min-width:0"><p class="mu" style="margin:0;font-size:12px"><b style="color:var(--tx)">Primera consulta</b> · ${esc(fmtAgo(p.created_at))}</p><p style="margin:2px 0 0;font-size:14px;line-height:1.45;white-space:pre-line;word-break:break-word">${esc(p.notas)}</p></div></div>` : ''}
       ${!notes.length && !p.notas ? '<p class="mu" style="margin:0;font-size:13px">Todavía no hay notas.</p>' : ''}</div>
     </div>
-    <details class="g" style="padding:14px 16px"><summary style="font-weight:650;cursor:pointer">Editar datos y búsqueda</summary>
+    <div class="grid2">${inmo ? '<span></span>' : `<button class="btn2 inmobtn" id="inmoOn">${ICON.inmo}Inmobiliaria</button>`}${prob ? '<span></span>' : `<button class="btn2 probbtn" id="probOn">${ICON.stop}Problemático</button>`}</div>
+    <details class="g" style="padding:14px 16px"><summary style="font-weight:650;cursor:pointer">Editar datos, búsqueda y propiedad</summary>
     <form id="pf" style="display:flex;flex-direction:column;gap:12px;margin-top:12px" novalidate>
       <div class="grid2"><label class="fl">Próxima acción<input class="f" name="proxima_accion" value="${esc(p.proxima_accion)}" placeholder="Llamar"></label>
       <label class="fl">Cuándo<input class="f" type="datetime-local" name="proxima_fecha" value="${esc(toLocalInput(p.proxima_fecha))}"></label></div>
@@ -1372,6 +1355,9 @@ function openPerson(id, keep = false) {
       <label class="fl">Nombre<input class="f" name="nombre" value="${esc(p.nombre)}"></label>
       <label class="fl">Teléfono<input class="f" name="telefono" inputmode="tel" value="${esc(p.telefono)}"></label>
       <label class="fl">Primera consulta<textarea class="f" name="notas" style="min-height:96px">${esc(p.notas)}</textarea></label>
+      <div class="fl">Propiedad (se vincula sola con el aviso; solo si hay que corregirla)
+        ${ofs.map((o) => `<div class="row" style="margin-top:6px"><span style="min-width:0">${esc(o.name)} <span class="mu">· ${esc(o.op)}</span></span><button type="button" class="link" data-unlink="${esc(o.key)}">Quitar</button></div>`).join('')}
+        <div class="row" style="gap:8px;margin-top:6px"><select class="f" id="addOf" style="flex:1">${offerOptions()}</select><button type="button" class="btn2" id="addOfBtn" style="width:auto;padding:0 16px">Vincular</button></div></div>
       <button class="btn" type="submit">Guardar cambios</button></form></details>
     <button class="btn2" id="deact" style="color:#FFC9C9">Archivar persona</button>`, { keep });
   $('#sheet').dataset.person = p.id;
@@ -1381,6 +1367,10 @@ function openPerson(id, keep = false) {
   const qOff = $('#probOff'); if (qOff) qOff.onclick = async () => { if (await setProb(p, false)) again(); };
   const iOn = $('#inmoOn'); if (iOn) iOn.onclick = async () => { if (await setInmo(p, true)) again(); };
   const iOff = $('#inmoOff'); if (iOff) iOff.onclick = async () => { if (await setInmo(p, false)) again(); };
+  const nf = $('#pNameF'), nr = $('#pnameRow');
+  $('#pNameEdit').onclick = () => { nr.hidden = true; nf.hidden = false; nf.n.focus(); nf.n.select(); };
+  $('#pNameX').onclick = () => { nf.hidden = true; nr.hidden = false; };
+  nf.onsubmit = async (e) => { e.preventDefault(); const v = nf.n.value.trim(); if (!v) { toast('El nombre no puede quedar vacío.', true); return; } if (v === p.nombre) { $('#pNameX').click(); return; } if (await run(() => patchPerson(p, { nombre: v }), 'Nombre guardado')) again(); };
   const call = $('#pCall'); if (call) call.addEventListener('click', () => { addNote(p, `${WHO[viewer()].label} lo llamó por teléfono.`, 'llamada', 'registro').then(reloadSoon).catch(() => {}); });
   document.querySelectorAll('[data-presp]').forEach((b) => b.onclick = async () => {
     const k = b.dataset.presp; if (k === resp) return;
