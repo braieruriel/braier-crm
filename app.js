@@ -327,6 +327,7 @@ function vInicio() {
     ${chartIntent()}
     ${chartWeeks()}
     ${chartFunnel()}
+    ${chartProps()}
   </div>`;
   $('#gq').addEventListener('keydown', (e) => { if (e.key === 'Enter') globalSearch(e.target.value); });
 }
@@ -1635,6 +1636,16 @@ function chartFunnel() {
     : '<p class="empty" style="padding:8px 0">Todavía no hay leads cargados. Cuando cargues, vas a ver cuántos hay en cada etapa.</p>';
   return `<div class="g chart"><h3>Embudo de leads</h3><p class="cs">Cuántas personas hay en cada etapa</p>${body}</div>`;
 }
+// Interesados por propiedad (solo Disponibles y Reservadas). Lista compacta con barras de colores; tocar una fila abre sus interesados.
+const PROP_COLS = ['#22C55E', '#3B82F6', '#F97316', '#A855F7', '#EAB308', '#06B6D4', '#EC4899', '#84CC16', '#6366F1', '#14B8A6', '#F43F5E', '#F59E0B'];
+function chartProps() {
+  const rows = S.offers.filter((o) => PUB_OK.includes(o.status)).map((o) => [o, clientsOf(o).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
+  if (!rows.length) return '';
+  const max = rows[0][1], all = S.homePropsAll, show = all ? rows : rows.slice(0, 10);
+  return `<div class="g chart"><div class="row" style="align-items:flex-end"><div><h3>Interesados por propiedad</h3><p class="cs" style="margin-bottom:0">Disponibles y reservadas · tocá una para ver sus leads</p></div></div>
+    <div class="pbars">${show.map(([o, n], i) => `<button class="pbar" data-act="cardLeads" data-k="${esc(o.key)}" aria-label="${esc(o.name)}: ${n} interesados"><span class="pbl">${esc(o.name)}<small> · ${esc(o.op)}</small></span><span class="pbt"><span style="width:${Math.max(4, n / max * 100)}%;background:${PROP_COLS[i % PROP_COLS.length]}"></span></span><span class="pbv">${n}</span></button>`).join('')}</div>
+    ${rows.length > 10 ? `<button class="link" data-act="homePropsAll" style="margin-top:8px;font-size:13px">${all ? 'Ver menos' : `Ver las ${rows.length}`}</button>` : ''}</div>`;
+}
 const GRUPOS = [
   ['Compra', ['Compra'], '#4A8FE0'],
   ['Alquiler', ['Alquiler'], '#D0822A'],
@@ -1892,6 +1903,7 @@ document.addEventListener('click', async (e) => {
     case 'laVoz': openLaVoz(); break;
     case 'newLead': openNewLead(view === 'ficha' ? arg : (S.personOffer || '')); break;
     case 'person': openPerson(b.dataset.id); break;
+    case 'homePropsAll': S.homePropsAll = !S.homePropsAll; render(); break;
     case 'cardLeads': case 'cardPubs': case 'cardOwner': case 'cardDrive': {
       e.preventDefault(); e.stopPropagation();
       const co = S.byKey.get(b.dataset.k); if (!co) break;
