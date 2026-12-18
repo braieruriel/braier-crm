@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.35.1';
+const VERSION = '1.36.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -48,6 +48,7 @@ const BANOS_MIN = [['', 'Cualquiera'], ['1', '1 o más'], ['2', '2 o más'], ['3
 const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
 const stCls = (s) => 'st-' + String(s || '').split(' ')[0];
 const ICON = {
+  key: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4"/><path d="M10.5 12.5 20 3m-4 4 3 3m-5-1 2 2"/></svg>',
   wa: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6a9.4 9.4 0 0 0-8.1 14.1L2.6 21.4l4.8-1.3A9.4 9.4 0 1 0 12 2.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path transform="translate(6.3 6.3) scale(.48)" fill="currentColor" d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1z"/></svg>',
   back: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   next: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
@@ -366,7 +367,7 @@ function listProps() {
   $('#plist').innerHTML = rows.length ? rows.map((o) => {
     const cl = clientsOf(o), n = cl.length, wk = Date.now() - 7 * 864e5;
     const nuevos = S.links.filter((l) => l.property_id === o.pid && l.operation === o.op && new Date(l.created_at) > wk).map((l) => cl.find((p) => p.id === l.person_id)).filter(Boolean).length;
-    const act = PUB_OK.includes(o.status), d = o.d;
+    const act = PUB_OK.includes(o.status), d = o.d, own = ownerOf(o);
     const sub = [d.tipo, d.zona, o.loc].filter(Boolean).join(' · ');
     const exp = d.expensas ? (/^\d+$/.test(String(d.expensas).trim()) ? '$' + Number(d.expensas).toLocaleString('es-AR') : money(d.expensas)) : '';
     const ing = d.disponible_desde || '';
@@ -379,8 +380,9 @@ function listProps() {
       <div class="prr"><div class="prm"><p class="prt">${esc(o.name)}</p>${sub ? `<p class="prs">${esc(sub)}</p>` : ''}
         <div class="prd"><span class="prp">${esc(o.price || 'Precio a confirmar')}</span>${exp || o.op !== 'Venta' ? `<span class="prc2"><b>EXP.</b>${esc(exp || 'Consultar')}</span>` : ''}${ing ? `<span class="prc2 ${/inmediat/i.test(ing) ? 'ok' : 'wt'}"><b>${o.op === 'Venta' ? 'ENTREGA' : 'INGRESO'}</b>${esc(ing)}</span>` : ''}</div>
         ${act ? `<p class="prmeta"><span class="${pd >= 45 ? 'old' : ''}">Precio igual hace ${pd} ${pd === 1 ? 'día' : 'días'}</span>${falta.length ? ` · <span class="miss">Falta: ${esc(falta.join(', '))}</span>` : ''}</p>` : ''}</div>
-      <div class="prside"><span class="prpb"><span class="prpi ${n ? '' : 'zero'}">${ICON.people}<b>${n}</b>${nuevos ? `<span class="prnw">+${nuevos} semana</span>` : ''}</span></span>
-        ${act ? `<span class="prport">${portal('zonaprop', 'ZP')}${portal('lavoz', 'LV')}${portal('instagram', ICON.pIg)}${portal('whatsapp', ICON.pWab)}${portal('marketplace', ICON.pMkt)}</span>` : ''}</div></div></a>`;
+      <div class="prside"><span class="prpb" role="button" data-act="cardLeads" data-k="${esc(o.key)}" aria-label="Ver ${n} ${n === 1 ? 'interesado' : 'interesados'}"><span class="prpi ${n ? '' : 'zero'}">${ICON.people}<b>${n}</b>${nuevos ? `<span class="prnw">+${nuevos} semana</span>` : ''}</span></span>
+        ${act ? `<span class="prport" role="button" data-act="cardPubs" data-k="${esc(o.key)}" aria-label="Ver en Publicaciones">${portal('zonaprop', 'ZP')}${portal('lavoz', 'LV')}${portal('instagram', ICON.pIg)}${portal('whatsapp', ICON.pWab)}${portal('marketplace', ICON.pMkt)}</span>` : ''}</div></div>
+      ${S.ownOk ? (own ? `<span class="prow" role="button" data-act="cardOwner" data-k="${esc(o.key)}">${ICON.key}<span>Propietario: <b>${esc(own.nombre)}</b></span><i>›</i></span>` : `<span class="prow none" role="button" data-act="cardOwner" data-k="${esc(o.key)}">${ICON.key}<span>Propietario sin cargar · tocá para elegir</span><i>›</i></span>`) : ''}</a>`;
   }).join('') : '<p class="empty">No hay propiedades con ese filtro.</p>';
 }
 
@@ -409,6 +411,7 @@ function vOwners() {
     <button class="btn2" data-act="ownNew">+ Nuevo propietario</button>
     <div class="list">${S.owners.map(card).join('') || '<p class="empty">Todavía no cargaste propietarios.</p>'}
     ${sin.length ? `<button class="item card" data-act="ownf2" style="text-align:left;width:100%"><div class="row"><p class="t" style="margin:0">A confirmar</p><span class="mu" style="font-size:13px">${physCount(sin)} ${physCount(sin) === 1 ? 'propiedad' : 'propiedades'}</span></div><p class="s" style="margin:6px 0 0">Sin propietario cargado. Se asigna desde la ficha de cada una.</p></button>` : ''}</div></div>`;
+  if (S.ownFocus) { const id = S.ownFocus; S.ownFocus = null; const c = [...document.querySelectorAll('[data-act="own"]')].find((x) => x.dataset.id === id); if (c) { c.classList.add('pfocus'); c.scrollIntoView({ block: 'center' }); setTimeout(() => c.classList.remove('pfocus'), 4000); } openOwner(id); }
   const b = document.querySelector('[data-act="ownf2"]'); if (b) b.removeAttribute('data-act'), b.onclick = () => { S.ownF = 'sin'; location.hash = 'propiedades'; };
 }
 function openOwner(id) {
@@ -523,7 +526,7 @@ function pubTable() {
     if (!String(o.desc || '').trim()) al.push('Le falta descripción');
     const viejos = PUB_MAN.filter((k) => { const r = pubGet(o, k); return r.estado === 'publicado' && daysAgo(r.revisado_at) > 30; }).length;
     if (viejos) al.push(`Publicado hace más de 30 días${viejos > 1 ? ' en ' + viejos + ' lugares' : ''}`);
-    return `<tr><th scope="row"><a href="#ficha/${encodeURIComponent(o.key)}" class="pn">${esc(o.name)}</a>
+    return `<tr data-key="${esc(o.key)}"><th scope="row"><a href="#ficha/${encodeURIComponent(o.key)}" class="pn">${esc(o.name)}</a>
       <span class="pm"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span class="badge">${esc(o.d.zona || 'Sin barrio')}</span></span>
       ${al.map((a) => `<span class="pa">⚠ ${esc(a)}</span>`).join('')}</th>
       ${PUB_L.map((l) => {
@@ -534,6 +537,15 @@ function pubTable() {
       }).join('')}</tr>`;
   }).join('') : `<tr><td colspan="7"><p class="empty">No hay propiedades con ese filtro.</p></td></tr>`}
   </tbody></table></div>`;
+  if (S.pubFocus) { const f = S.pubFocus; S.pubFocus = null; setTimeout(() => pubFocusRow(f), 80); }
+}
+// Viene de tocar los portales en la tarjeta: lleva a la fila de esa propiedad y la resalta.
+function pubFocusRow(f) {
+  const tr = [...document.querySelectorAll('.pubs tr[data-key]')].find((r) => r.dataset.key === f.k); if (!tr) return;
+  tr.classList.add('pfocus'); tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const i = PUB_L.findIndex((l) => l.k === f.l), td = i >= 0 ? tr.children[i + 1] : null, w = $('.pubs-wrap');
+  if (td) { td.classList.add('pfocus'); if (w) w.scrollTo({ left: Math.max(0, td.offsetLeft - w.clientWidth / 2 + td.offsetWidth / 2), behavior: 'smooth' }); }
+  setTimeout(() => { tr.classList.remove('pfocus'); td?.classList.remove('pfocus'); }, 4000);
 }
 const fmtShort = (iso) => { if (!iso) return ''; const d = new Date(iso); return d.getDate() + '/' + (d.getMonth() + 1); };
 async function pubTap(key, lugar) {
@@ -1865,6 +1877,15 @@ document.addEventListener('click', async (e) => {
     case 'laVoz': openLaVoz(); break;
     case 'newLead': openNewLead(view === 'ficha' ? arg : (S.personOffer || '')); break;
     case 'person': openPerson(b.dataset.id); break;
+    case 'cardLeads': case 'cardPubs': case 'cardOwner': {
+      e.preventDefault(); e.stopPropagation();
+      const co = S.byKey.get(b.dataset.k); if (!co) break;
+      if (act === 'cardLeads') { S.personOffer = co.key; S.fProp = co.key; S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fInmo = ''; S.pq = ''; location.hash = 'personas'; }
+      else if (act === 'cardPubs') { Object.assign(S.pubF, { miss: false, old: false, op: 'Todas', zona: 'Todas' }); S.pubFocus = { k: co.key, l: e.target.closest('.prport i')?.className.match(/pp-(\w+)/)?.[1] || '' }; location.hash = 'publicaciones'; }
+      else if (co.d.owner_id) { S.ownFocus = co.d.owner_id; location.hash = 'propietarios'; }
+      else openPickOwner(co);
+      break;
+    }
     case 'leadsOf': S.personOffer = arg; S.fProp = arg; S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fInmo = ''; S.pq = ''; location.hash = 'personas'; break;
     case 'share': if (o) openShare(o); break;
     case 'status': if (o && b.dataset.v !== o.status) run(() => saveOffer(o, { commercial_status: b.dataset.v }), 'Estado guardado. Se ve en la web.'); break;
