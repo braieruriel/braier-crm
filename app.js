@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.36.0';
+const VERSION = '1.37.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -1071,7 +1071,7 @@ function listPeople() {
     const owner = p.responsable === 'ambos' ? 'Uriel y Bernardo' : r.label;
     const band = p.responsable ? 'Cliente de ' + owner : 'Sin responsable';
     return `<div class="card pcard ${inmo ? 'inmo' : ''} ${prob ? 'prob' : ''}">
-      <div class="pband ${p.responsable === 'papa' ? 'b' : ''}"><span>${prob ? '⛔ No seguir la conversación' : esc(band)}</span><button class="pinmo ${inmo ? 'on' : ''}" data-act="inmo" data-id="${esc(p.id)}" aria-pressed="${inmo}" aria-label="${inmo ? 'Es inmobiliaria: tocá para sacar la marca' : 'Marcar como inmobiliaria'}">${ICON.inmo}</button></div>
+      <div class="pband ${({ papa: 'b', uriel: 'u', ambos: 'a' })[p.responsable] || 'n'}"><span>${prob ? '⛔ No seguir la conversación' : esc(band)}</span><button class="pinmo ${inmo ? 'on' : ''}" data-act="inmo" data-id="${esc(p.id)}" aria-pressed="${inmo}" aria-label="${inmo ? 'Es inmobiliaria: tocá para sacar la marca' : 'Marcar como inmobiliaria'}">${ICON.inmo}</button></div>
       <div class="prow">
       <button class="pmain" data-act="person" data-id="${esc(p.id)}">
         <span class="ph"><span class="pn">${esc(p.nombre)}</span><span class="pt">${esc(fmtAgo(lm.at))}</span></span>
@@ -1082,7 +1082,7 @@ function listPeople() {
         ${lm.who !== 'registro' ? `<span class="pnote"><b>${esc(lm.label)}:</b> ${esc(lm.text)}</span>` : msg ? `<span class="pnote"><b>Mensaje:</b> ${esc(msg)}</span>` : ''}
         ${late ? `<span class="pnext late">${esc(p.proxima_accion || 'Seguimiento')} · vencido ${esc(fmtWhen(p.proxima_fecha).toLowerCase())}</span>` : ''}
       </button>
-      ${prob ? `<button class="pnowa pstop" data-act="person" data-id="${esc(p.id)}" aria-label="No escribirle">${ICON.stop}<span>No<br>escribir</span></button>` : wa ? `<button class="pwab ${inmo ? 'off' : ''}" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}${inmo ? ' (es inmobiliaria)' : ''}"><span class="pwi">${ICON.waLogo}</span></button>` : '<span class="pnowa">Sin WhatsApp</span>'}
+      ${wa ? `<button class="pwab ${inmo ? 'off' : ''}" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}${inmo ? ' (es inmobiliaria)' : ''}"><span class="pwi">${ICON.waLogo}</span></button>` : '<span class="pnowa">Sin WhatsApp</span>'}
       </div></div>`;
   }).join('') : `<p class="empty">${S.people.length ? 'Nadie con ese filtro.' : 'Todavía no hay personas cargadas. Tocá + para cargar el primer lead.'}</p>`;
 }
@@ -1282,7 +1282,7 @@ const probWhy = (p) => { const n = notesOf(p).find((x) => /marcó como problemá
 async function setProb(p, on) {
   const v = viewer(), name = v ? who(v).label : 'Alguien';
   let why = '';
-  if (on) { why = prompt('¿Por qué no hay que seguir la conversación? (opcional, ej: amenazó con denunciar)') ; if (why === null) return; why = why.trim(); }
+  if (on) { why = prompt('Motivo (opcional, podés dejarlo vacío)') ; if (why === null) return; why = why.trim(); }
   const et = (p.etiquetas || []).filter((t) => t !== 'problema');
   return run(async () => {
     await patchPerson(p, on ? { etiquetas: [...et, 'problema'], proxima_accion: '', proxima_fecha: null, proxima_auto: false } : { etiquetas: et });
@@ -1322,12 +1322,12 @@ function openPerson(id, keep = false) {
   const cs = consultasDe(p), inmo = isInmo(p), prob = isProb(p);
   openSheet(`<div class="grab"></div>
     <div class="row"><h3 style="min-width:0;font-size:22px">${esc(p.nombre)}</h3><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></div>
-    ${prob ? `<div class="probbox"><p class="t">⛔ PROBLEMÁTICO · NO SEGUIR</p><p class="d">${probWhy(p) ? '<b>Motivo:</b> ' + esc(probWhy(p)) + '<br>' : ''}No escribirle ni llamarlo. No le llegan recordatorios ni aparece en "Para hoy". Cualquier respuesta, consultarla antes entre Uriel y Bernardo.</p><button class="btn2" id="probOff">Sacar la marca</button></div>` : ''}
+    ${prob ? `<div class="probbox"><p class="t">⛔ PROBLEMÁTICO · NO SEGUIR</p><p class="d">${probWhy(p) ? '<b>Motivo:</b> ' + esc(probWhy(p)) + '<br>' : ''}Ojo con lo que se le dice: cualquier respuesta, pensarla bien o consultarla antes entre Uriel y Bernardo. No le llegan recordatorios ni aparece en "Para hoy".</p><button class="btn2" id="probOff">Sacar la marca</button></div>` : ''}
     ${inmo ? `<div class="inmobox"><p class="t">INMOBILIARIA · NO CONTESTAR</p><p class="d">Esta persona es de otra inmobiliaria, no es un cliente. Se ve en rojo en toda la lista.</p><button class="btn2" id="inmoOff">Es un cliente: sacar la marca</button></div>` : ''}
     <p class="mu" style="margin:-6px 0 0;font-size:13px">Llegó por <b style="color:var(--tx)">${esc(origenLabel(p, true))}</b> · ${esc(fmtAgo(p.created_at))}${p.telefono ? ' · ' + esc(p.telefono) : ''}</p>
     ${consultoPor(p) ? `<p style="margin:0;font-size:15px;font-weight:600"><span class="mu" style="font-weight:500">Consultó por:</span> ${esc(consultoPor(p))}</p>` : ''}
     <div class="lastmv"><b>Último movimiento:</b> ${esc(lm.label)} · ${esc(fmtAgo(lm.at))}<br><span class="mu">${esc(lm.text)}</span></div>
-    ${p.telefono ? `<div class="grid2"><button class="btn wa ${inmo || prob ? 'dim' : ''}" id="pWa">WhatsApp</button><a class="btn2 ${inmo || prob ? 'dim' : ''}" id="pCall" href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">Llamar</a></div>`
+    ${p.telefono ? `<div class="grid2"><button class="btn wa ${inmo ? 'dim' : ''}" id="pWa">WhatsApp</button><a class="btn2 ${inmo ? 'dim' : ''}" id="pCall" href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">Llamar</a></div>`
       : '<p class="mu" style="margin:0;font-size:13px">Sin teléfono cargado. Agregalo en "Editar datos" para poder escribirle.</p>'}
     ${inmo ? '' : `<button class="btn2 inmobtn" id="inmoOn">${ICON.inmo}Es una inmobiliaria (no contestar)</button>`}
     ${prob ? '' : `<button class="btn2 probbtn" id="probOn">${ICON.stop}Lead problemático (no seguir)</button>`}
