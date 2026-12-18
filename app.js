@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.34.0';
+const VERSION = '1.35.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -55,6 +55,7 @@ const ICON = {
   plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   share: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>',
   pen: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/></svg>',
+  people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M17.5 14.2c2.5.2 4 2.2 4 5.3"/></svg>',
   waLogo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>',
   inmo: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V4.5L14 3v18M14 9h6v12M2.5 21h19"/><path d="M7.5 8h3M7.5 12h3M7.5 16h3" stroke-linecap="round"/></svg>',
   copy: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>',
@@ -193,7 +194,8 @@ async function loadAll() {
 /* Publicaciones: dónde está publicada cada oferta (Zona Prop, La Voz, etc.). Si falla no rompe el resto. */
 async function loadPubs() {
   try {
-    const [pb, im] = await Promise.all([sb.from('crm_publications').select('*'), sb.from('braier_property_images').select('property_id')]);
+    const [pb, im, pc] = await Promise.all([sb.from('crm_publications').select('*'), sb.from('braier_property_images').select('property_id'), sb.from('crm_changes').select('property_id,operation,fecha_registro').or('categoria.eq.Precio,concepto.ilike.*precio*').order('fecha_registro', { ascending: false }).limit(2000)]);
+    S.priceAt = new Map(); if (pc && !pc.error) for (const r of pc.data) { const k = r.property_id + '|' + r.operation; if (!S.priceAt.has(k)) S.priceAt.set(k, r.fecha_registro); }
     if (pb.error) throw pb.error;
     S.pubs = new Map(pb.data.map((r) => [r.property_id + '|' + r.operation + '|' + r.lugar, r])); S.pubOk = true;
     S.imgs = new Map(); if (!im.error) for (const r of im.data) S.imgs.set(r.property_id, (S.imgs.get(r.property_id) || 0) + 1);
@@ -359,12 +361,23 @@ function listProps() {
   setCounts((o) => o === 'Todas' ? hit.length : hit.filter((x) => x.op === o).length);
   const rows = hit.filter((o) => S.op === 'Todas' || o.op === S.op);
   $('#plist').innerHTML = rows.length ? rows.map((o) => {
-    const n = clientsOf(o).length;
-    return `<a class="item card" href="#ficha/${encodeURIComponent(o.key)}">
-      <div class="row" style="margin-bottom:8px"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><span style="display:flex;align-items:center;gap:6px">${pregPend(o).length ? '<span class="pregchip">❓ Pregunta</span>' : ''}${infoPend(o).length ? '<span class="infochip">✏️ Por ordenar</span>' : ''}${numCheck(o).length ? '<span class="warnchip">⚠ Revisar números</span>' : ''}<span class="badge ${stCls(o.status)}">${esc(o.status)}</span></span></div>
-      <div style="min-width:0"><p class="t">${esc(o.name)}</p><p class="s">${esc([o.d.tipo, o.loc].filter(Boolean).join(' · '))}</p></div>
-      <div class="row" style="margin-top:10px"><p style="margin:0;font-size:17px;font-weight:650">${esc(o.price || 'Precio a confirmar')}</p>
-      <p class="mu" style="margin:0;font-size:13px">${n ? n + (n === 1 ? ' interesado' : ' interesados') : (o.p.published ? 'En la web' : 'No publicada')}</p></div></a>`;
+    const cl = clientsOf(o), n = cl.length, wk = Date.now() - 7 * 864e5;
+    const nuevos = S.links.filter((l) => l.property_id === o.pid && l.operation === o.op && new Date(l.created_at) > wk).map((l) => cl.find((p) => p.id === l.person_id)).filter(Boolean).length;
+    const act = PUB_OK.includes(o.status), d = o.d;
+    const sub = [d.tipo, d.zona, o.loc].filter(Boolean).join(' · ');
+    const exp = d.expensas ? (/^\d+$/.test(String(d.expensas).trim()) ? '$' + Number(d.expensas).toLocaleString('es-AR') : money(d.expensas)) : '';
+    const ing = d.disponible_desde || '';
+    const pAt = S.priceAt?.get(o.key) || o.p.created_at, pd = daysAgo(pAt);
+    const falta = act ? [!S.imgs?.get(o.pid) && 'fotos', !d.expensas && o.op !== 'Venta' && 'expensas', !d.owner_id && 'propietario', !d.drive_url && 'Drive'].filter(Boolean) : [];
+    const portal = (k, t) => { const r = k === 'web' ? pubGet(o, 'web') : S.pubs?.get(o.key + '|' + k); const e = r ? r.estado : ''; return `<i class="pp-${k} ${e === 'publicado' ? 'on' : e === 'falta' || e === 'desactualizado' ? 'falta' : ''}">${t}</i>`; };
+    const chips = (pregPend(o).length ? '<span class="pregchip">❓</span>' : '') + (infoPend(o).length ? '<span class="infochip">✏️</span>' : '') + (numCheck(o).length ? '<span class="warnchip">⚠</span>' : '');
+    return `<a class="item card prc" href="#ficha/${encodeURIComponent(o.key)}">
+      <div class="prb sb-${esc(String(o.status || '').split(' ')[0])}"><span>${esc(o.status)}</span><span class="prbr">${chips}<span class="prop">${esc(o.op)}</span></span></div>
+      <div class="prr"><div class="prm"><p class="prt">${esc(o.name)}</p>${sub ? `<p class="prs">${esc(sub)}</p>` : ''}
+        <div class="prd"><span class="prp">${esc(o.price || 'Precio a confirmar')}</span>${exp || o.op !== 'Venta' ? `<span class="prc2"><b>EXP.</b>${esc(exp || 'Consultar')}</span>` : ''}${ing ? `<span class="prc2 ${/inmediat/i.test(ing) ? 'ok' : 'wt'}"><b>${o.op === 'Venta' ? 'ENTREGA' : 'INGRESO'}</b>${esc(ing)}</span>` : ''}</div>
+        ${act ? `<p class="prmeta"><span class="${pd >= 45 ? 'old' : ''}">Precio igual hace ${pd} ${pd === 1 ? 'día' : 'días'}</span>${falta.length ? ` · <span class="miss">Falta: ${esc(falta.join(', '))}</span>` : ''}</p>` : ''}</div>
+      <div class="prside"><span class="prpb"><span class="prpi ${n ? '' : 'zero'}">${ICON.people}<b>${n}</b>${nuevos ? `<span class="prnw">+${nuevos} semana</span>` : ''}</span></span>
+        ${act ? `<span class="prport">${portal('zonaprop', 'ZP')}${portal('lavoz', 'LV')}${portal('instagram', 'IG')}${portal('web', 'W')}</span>` : ''}</div></div></a>`;
   }).join('') : '<p class="empty">No hay propiedades con ese filtro.</p>';
 }
 
@@ -640,7 +653,7 @@ function numCheck(o) {
 
 /* ---------- Ficha editable ---------- */
 const STATUS_OPTS = (op) => op === 'Venta' ? ['Disponible', 'Reservada', 'Vendida', 'A confirmar', 'Suspendida'] : ['Disponible', 'Reservada', 'Alquilada', 'A confirmar', 'Suspendida'];
-const TILES = [['tipo', 'Tipo'], ['zona', 'Barrio'], ['dormitorios', 'Dormitorios'], ['banos', 'Baños'], ['sup_cubierta', 'Sup. cubierta (m²)'], ['sup_terreno', 'Terreno (m²)'], ['cochera', 'Cochera'], ['antiguedad', 'Antigüedad']];
+const TILES = [['tipo', 'Tipo'], ['zona', 'Barrio'], ['dormitorios', 'Dormitorios'], ['banos', 'Baños'], ['sup_cubierta', 'Sup. cubierta (m²)'], ['sup_terreno', 'Terreno (m²)'], ['cochera', 'Cochera'], ['antiguedad', 'Antigüedad'], ['disponible_desde', 'Disponible desde']];
 const TIPOS = ['Departamento', 'Dúplex', 'PH', 'Casa', 'Loft', 'Local comercial', 'Oficina', 'Galpón', 'Predio comercial', 'Predio industrial', 'Terreno'];
 const OPTS = {
   tipo: { t: 'Tipo de propiedad', cols: 2, o: TIPOS.map((v) => [v, v]) },
@@ -658,7 +671,7 @@ const SHOW = {
   sup_terreno: (v) => /^[\d.,]+$/.test(v) ? v + ' m²' : v,
 };
 const fmtTile = (k, v) => v ? (SHOW[k] ? SHOW[k](v) : v) : '';
-const DETAIL_LABEL = { expensas: 'Expensas', requisitos: 'Requisitos y garantías', gastos_ingreso: 'Gastos de ingreso', deposito: 'Depósito', mascotas: 'Mascotas', contrato: 'Duración del contrato', ajuste: 'Ajuste', drive_url: 'Enlace a la carpeta de Drive', doc_url: 'Enlace al documento comercial', notas: 'Notas internas' };
+const DETAIL_LABEL = { expensas: 'Expensas', requisitos: 'Requisitos y garantías', gastos_ingreso: 'Gastos de ingreso', deposito: 'Depósito', mascotas: 'Mascotas', contrato: 'Duración del contrato', ajuste: 'Ajuste', disponible_desde: 'Disponible desde (Inmediato o fecha, ej. 15/01)', drive_url: 'Enlace a la carpeta de Drive', doc_url: 'Enlace al documento comercial', notas: 'Notas internas' };
 const SEC_ID = { desc: 'sec-description', cond: 'sec-condiciones_requisitos' };
 function goSec(sec) {
   const el = document.getElementById(SEC_ID[sec]); if (!el) return;
