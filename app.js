@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.40.0';
+const VERSION = '1.41.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -311,9 +311,19 @@ function vInicio() {
       <div><p class="mid">${n('Temporal')}</p><p class="sm">Temporal</p></div>
     </a>
     ${leadStats()}
+    <button class="tile gl" data-act="matches" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <span><span class="sm" style="display:block;margin:0">Matches para revisar</span><span class="v" style="display:block">${nm}</span></span>
+      <span class="mu" style="font-size:12px;text-align:right;max-width:55%">${nm ? 'Leads que coinciden con propiedades. Tocá para revisar' : S.matches.length ? 'Sin matches nuevos' : 'Se activan al cargar qué busca cada lead'}</span></button>
     ${pregInicio()}
     ${healthAlert()}
-    ${bandeja()}
+    ${hoy.length ? `<div class="row"><h2>Para hoy (${hoy.length})</h2><a href="#personas" class="mu" style="font-size:13px">Ver todo</a></div>
+    <div class="g" style="padding:2px 16px">${hoy.slice(0, 15).map((p) => {
+      const late = new Date(p.proxima_fecha) < today0();
+      const ofs = offersOf(p);
+      return `<button class="task" data-act="person" data-id="${esc(p.id)}"><span class="time ${late ? 'late' : ''}">${late ? 'Vencido' : esc(new Date(p.proxima_fecha).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }))}</span>
+        <span style="min-width:0;display:block"><span style="display:block;font-size:15px;font-weight:550">${esc(p.proxima_accion || 'Seguimiento')}: ${esc(p.nombre)}</span>
+        <span class="mu" style="display:block;font-size:13px;margin-top:2px">${esc(ofs[0]?.name || searchSummary(p) || p.origen)}</span></span></button>`;
+    }).join('')}</div>` : ''}
     <h2 style="margin-top:10px">Números</h2>
     ${chartIntent()}
     ${chartWeeks()}
@@ -333,20 +343,6 @@ function leadStats() {
       <div><p class="mid">${sem}</p><p class="sm">7 días</p></div>
       <div><p class="mid ${sinc ? 'warn' : ''}">${sinc}</p><p class="sm">Sin contestar</p></div>
     </a>`;
-}
-// Bandeja de leads: lo que entró hoy / ayer / lo que sigue sin contestar, agrupado por propiedad. Un toque al WhatsApp y queda como contactado.
-function bandeja() {
-  const cl = clientes().filter((p) => p.activo !== false && !isProb(p)), t0 = today0(), t1 = new Date(t0.getTime() - 864e5);
-  const tabs = { hoy: cl.filter((p) => new Date(p.created_at) >= t0), ayer: cl.filter((p) => { const d = new Date(p.created_at); return d >= t1 && d < t0; }), sin: cl.filter((p) => p.estado === 'nuevo') };
-  const tab = S.bTab || (tabs.hoy.length ? 'hoy' : 'sin'), list = tabs[tab].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  const groups = new Map();
-  for (const p of list) { const o = offersOf(p)[0], k = o ? o.key : ''; if (!groups.has(k)) groups.set(k, { o, ps: [] }); groups.get(k).ps.push(p); }
-  const gs = [...groups.values()].sort((a, b) => b.ps.length - a.ps.length);
-  const row = (p) => { const wa = waNumber(p.telefono).length >= 10; return `<div class="brow"><button class="bmain" data-act="person" data-id="${esc(p.id)}"><span class="bn">${esc(p.nombre)}</span><span class="bl2"><span class="porig o-${origenKey(p.origen)}">${esc(origenLabel(p))}</span>${p.estado !== 'nuevo' ? `<span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span>` : ''}<span class="bt">${esc(fmtAgo(p.created_at))}</span></span></button>${wa ? `<button class="bwa ${p.estado === 'nuevo' ? '' : 'done'}" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}">${ICON.waLogo}</button>` : `<span class="bnowa">${p.email ? 'Mail' : 'Sin tel.'}</span>`}</div>`; };
-  const tb = (k, l) => `<button class="chip ${tab === k ? 'on' : ''}" data-act="bTab" data-v="${k}">${l} <b>${tabs[k].length}</b></button>`;
-  return `<div class="g bandeja"><div class="row"><h2 style="margin:0">Bandeja de leads</h2><a href="#personas" class="mu" style="font-size:13px">Ver todos</a></div>
-    <div class="chips">${tb('hoy', 'Hoy')}${tb('ayer', 'Ayer')}${tb('sin', 'Sin contestar')}</div>
-    ${gs.length ? gs.slice(0, 8).map((g) => `<div class="bgrp"><button class="bgh" ${g.o ? `data-act="cardLeads" data-k="${esc(g.o.key)}"` : 'disabled'}><span>${esc(g.o ? g.o.name : 'Sin propiedad asociada')}</span><b>${g.ps.length}</b></button>${g.ps.slice(0, 3).map(row).join('')}${g.ps.length > 3 ? `<button class="bmore" ${g.o ? `data-act="cardLeads" data-k="${esc(g.o.key)}"` : ''}>+${g.ps.length - 3} más</button>` : ''}</div>`).join('') : `<p class="mu" style="margin:4px 0 0;font-size:14px">${tab === 'sin' ? '🟢 No queda nadie sin contestar.' : 'No entraron leads.'}</p>`}</div>`;
 }
 function pregInicio() {
   const v = viewer(), list = S.preg.filter((q) => q.estado === 'pendiente' && (!v || q.para === v) && S.byKey.has(q.property_id + '|' + q.operation));
@@ -1113,6 +1109,41 @@ function listPeople() {
   }).join('') : `<p class="empty">${S.people.length ? 'Nadie con ese filtro.' : 'Todavía no hay personas cargadas. Tocá + para cargar el primer lead.'}</p>`;
 }
 const offerOptions = (sel = '') => `<option value="">Sin propiedad</option>` + S.offers.map((o) => `<option value="${esc(o.key)}" ${o.key === sel ? 'selected' : ''}>${esc(o.name)} · ${esc(o.op)}</option>`).join('');
+// Nueva propiedad: se crea en el CRM y queda OCULTA en la web hasta que se publique desde su ficha.
+const TIPO_WEB = { Departamento: 'Departamentos', Loft: 'Departamentos', 'Dúplex': 'Casas', PH: 'Casas', Casa: 'Casas', 'Local comercial': 'Locales', Oficina: 'Locales', 'Galpón': 'Galpones', 'Predio comercial': 'Predios', 'Predio industrial': 'Predios', Terreno: 'Terrenos' };
+const slugify = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70);
+function openNewProp() {
+  openSheet(`<div class="grab"></div><h3>Nueva propiedad</h3>
+    <form id="np" style="display:flex;flex-direction:column;gap:12px" novalidate>
+      <label class="fl">Nombre (como la llamamos)<input class="f" name="nombre" autocomplete="off" placeholder="Ej: Dúplex Soles 2 · Valle Escondido" style="font-size:17px"></label>
+      <div class="fl">Operación<div class="opts c3" id="npOp">${['Alquiler', 'Venta', 'Temporal'].map((x, i) => `<button type="button" class="opt ${i ? '' : 'on'}" data-v="${x}">${x}</button>`).join('')}</div></div>
+      <div class="grid2"><label class="fl">Tipo<select class="f" name="tipo">${TIPOS.map((t) => `<option>${t}</option>`).join('')}</select></label>
+      <label class="fl">Barrio<select class="f" name="zona"><option value="">Elegir…</option>${ZONAS.map((z) => `<option>${esc(z)}</option>`).join('')}</select></label></div>
+      <label class="fl">Dirección / ubicación<input class="f" name="loc" autocomplete="off" placeholder="Ej: Sarmiento 334 · Centro · Córdoba"></label>
+      <label class="fl">Precio<input class="f" name="precio" autocomplete="off" placeholder="Ej: $650.000 o USD 120.000 (vacío = Consultar precio)"></label>
+      <p class="mu" style="margin:-2px 0 0;font-size:12px">Queda cargada como <b>Disponible</b> y <b>oculta en la web</b>. Fotos, descripción y condiciones se completan después en su ficha.</p>
+      <div class="grid2"><button type="button" class="btn2" id="npX">Cancelar</button><button class="btn" type="submit">Crear</button></div></form>`);
+  const f = $('#np'); let op = 'Alquiler';
+  document.querySelectorAll('#npOp .opt').forEach((b) => b.onclick = () => { op = b.dataset.v; document.querySelectorAll('#npOp .opt').forEach((x) => x.classList.toggle('on', x === b)); });
+  $('#npX').onclick = () => closeSheet();
+  setTimeout(() => f.nombre.focus(), 320);
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const name = f.nombre.value.trim(); if (!name) { toast('Poné un nombre.', true); return; }
+    const loc = f.loc.value.trim(), price = f.precio.value.trim() || 'Consultar precio', type = TIPO_WEB[f.tipo.value] || 'Departamentos';
+    let id = slugify(name + ' ' + op.toLowerCase()) || 'propiedad'; while (S.props.has(id)) id += '-2';
+    const offer = { title: name + ' · ' + op, card_title: name, location: loc, price_label: price, property_type: type, commercial_status: 'Disponible', description: '', note: '', contract: '', meta: [], badges: [], features: [] };
+    f.querySelector('[type=submit]').disabled = true;
+    const ok = await run(async () => {
+      const r1 = await sb.from('braier_properties').insert({ id, card_title: name, title: offer.title, location: loc, price_label: price, operation: op, property_type: type, published: false, commercial_status: 'Disponible', commercial_offers: { [op]: offer } });
+      if (r1.error) throw r1.error;
+      const r2 = await sb.from('crm_offer_details').insert({ property_id: id, operation: op, tipo: f.tipo.value, zona: f.zona.value, updated_by: S.user?.email || '' });
+      if (r2.error) throw r2.error;
+      await loadAll();
+    }, 'Propiedad creada');
+    if (ok) { closeSheet(true); location.hash = 'ficha/' + encodeURIComponent(id + '|' + op); } else f.querySelector('[type=submit]').disabled = false;
+  };
+}
 function openNewLead(preKey = '') {
   openSheet(`<div class="grab"></div><h3>Nuevo lead</h3>
     <form id="nl" style="display:flex;flex-direction:column;gap:12px" novalidate>
@@ -1654,7 +1685,7 @@ function chartFunnel() {
   return `<div class="g chart"><h3>Embudo de leads</h3><p class="cs">Cuántas personas hay en cada etapa</p>${body}</div>`;
 }
 // Interesados por propiedad (solo Disponibles y Reservadas). Lista compacta con barras de colores; tocar una fila abre sus interesados.
-const PROP_COLS = ['#22C55E', '#3B82F6', '#F97316', '#A855F7', '#EAB308', '#06B6D4', '#EC4899', '#84CC16', '#6366F1', '#14B8A6', '#F43F5E', '#F59E0B'];
+const PROP_COLS = ['#86C5A4', '#93B5E1', '#E3B38E', '#B9A6D9', '#DCCB8F', '#8FC6CF', '#DDA7BF', '#B3C98F', '#A6ABDB', '#8EC2B6', '#DFA5A8', '#D4BB91'];
 function chartProps() {
   const rows = S.offers.filter((o) => PUB_OK.includes(o.status)).map((o) => [o, clientsOf(o).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
   if (!rows.length) return '';
@@ -1920,8 +1951,7 @@ document.addEventListener('click', async (e) => {
     case 'laVoz': openLaVoz(); break;
     case 'newLead': openNewLead(view === 'ficha' ? arg : (S.personOffer || '')); break;
     case 'person': openPerson(b.dataset.id); break;
-    case 'bTab': S.bTab = b.dataset.v; render(); break;
-    case 'newProp': toast('Vista previa: acá se va a cargar una propiedad nueva.'); break;
+    case 'newProp': openNewProp(); break;
     case 'homePropsAll': S.homePropsAll = !S.homePropsAll; render(); break;
     case 'cardLeads': case 'cardPubs': case 'cardOwner': case 'cardDrive': {
       e.preventDefault(); e.stopPropagation();
