@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.38.0';
+const VERSION = '1.38.1';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -929,7 +929,7 @@ const WHO = {
   registro: { label: 'Registro', ini: '•', cls: 'w-reg' },
 };
 // Notas viejas guardadas con "Papá" se muestran como "Bernardo" (no se toca la base).
-const noteText = (t) => String(t || '').replace(/^Papá (le escribió|lo llamó)/, 'Bernardo $1');
+const noteText = (t) => String(t || '').replace(/^Papá (le escribió|lo llamó)/, 'Bernardo $1').replace(/^(\S+) le escribió por WhatsApp\.$/, '$1 abrió el WhatsApp.');
 const who = (k) => WHO[k] || { label: k || 'Alguien', ini: initials(k), cls: 'w-reg' };
 const LEVELS = ['', 'Tibio', 'Interesado', 'Muy interesado'];
 const QUICK = ['Lo llamé, no atendió', 'Coordinamos visita', 'Le mandé fotos y precio', 'Vino a ver la propiedad'];
@@ -1305,7 +1305,7 @@ function openWaSheet(p, fromList = false) {
     const v = viewer(), patch = { etiquetas: (p.etiquetas || []).filter((t) => t !== 'sinresp') };
     if (p.estado === 'nuevo') patch.estado = 'contactado';
     if (!p.responsable && v) patch.responsable = v;
-    if (await run(async () => { await addNote(p, `${who(v || 'registro').label === 'Registro' ? 'Alguien' : who(v).label} le escribió por WhatsApp.`, 'whatsapp', 'registro'); await patchPerson(p, patch); }, 'Quedó anotado que le escribiste')) { if (fromList) closeSheet(); else openPerson(p.id); }
+    if (await run(async () => { await addNote(p, `${who(v || 'registro').label === 'Registro' ? 'Alguien' : who(v).label} abrió el WhatsApp.`, 'whatsapp', 'registro'); await patchPerson(p, patch); }, 'Se abrió el chat de WhatsApp')) { if (fromList) closeSheet(); else openPerson(p.id); }
   };
   if (!inmo) return abrir();
   openSheet(`<div class="grab"></div><h3>Es una inmobiliaria</h3>
