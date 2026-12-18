@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.41.0';
+const VERSION = '1.42.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -32,12 +32,13 @@ const TIPOS_P = ['Interesado', 'Propietario', 'Inquilino', 'Colega', 'Otro'];
 // 'Colega' es la marca de inmobiliaria: se ve en rojo y no se le contesta.
 const isInmo = (p) => p.tipo === 'Colega';
 // Filtro "Cuándo entró" de Personas.
-const WHEN_L = { hoy: 'Hoy', ayer: 'Ayer', '7': 'Últimos 7 días', '30': 'Últimos 30 días' };
+const WHEN_L = { hoy: 'Hoy', ayer: 'Ayer', anteayer: 'Anteayer', '7': 'Últimos 7 días', '30': 'Últimos 30 días' };
 function ofWhen(p, k) {
   if (!k) return true;
   const t = new Date(p.created_at), t0 = today0();
   if (k === 'hoy') return t >= t0;
   if (k === 'ayer') return t >= new Date(t0.getTime() - 864e5) && t < t0;
+  if (k === 'anteayer') return t >= new Date(t0.getTime() - 2 * 864e5) && t < new Date(t0.getTime() - 864e5);
   return t >= new Date(Date.now() - Number(k) * 864e5);
 }
 // Lead problemático: no seguir la conversación (etiqueta interna 'problema', no se muestra como etiqueta común).
@@ -326,15 +327,9 @@ function vInicio() {
 }
 // Totales de leads (solo clientes activos, sin inmobiliarias).
 function leadStats() {
-  const cl = clientes().filter((p) => p.activo !== false), t0 = today0(), wk = new Date(Date.now() - 7 * 864e5);
-  const hoy = cl.filter((p) => new Date(p.created_at) >= t0).length, sem = cl.filter((p) => new Date(p.created_at) >= wk).length;
-  const sinc = cl.filter((p) => p.estado === 'nuevo' && !isProb(p)).length;
-  return `<div class="stats g lstats">
-      <button data-act="goLeads" data-v="todos"><p class="big">${cl.length}</p><p class="sm">Leads</p></button>
-      <button data-act="goLeads" data-v="hoy"><p class="mid">${hoy}</p><p class="sm">Hoy</p></button>
-      <button data-act="goLeads" data-v="7"><p class="mid">${sem}</p><p class="sm">7 días</p></button>
-      <button data-act="goLeads" data-v="sin"><p class="mid ${sinc ? 'warn' : ''}">${sinc}</p><p class="sm">Sin contestar</p></button>
-    </div>`;
+  const cl = clientes().filter((p) => p.activo !== false), c = (k) => cl.filter((p) => ofWhen(p, k)).length;
+  const cell = (v, n, l, big) => `<button data-act="goLeads" data-v="${v}"><p class="${big ? 'big' : 'mid'}">${n}</p><p class="sm">${l}</p></button>`;
+  return `<div class="stats g lstats">${cell('todos', cl.length, 'Leads', true)}${cell('hoy', c('hoy'), 'Hoy')}${cell('ayer', c('ayer'), 'Ayer')}${cell('anteayer', c('anteayer'), 'Anteayer')}${cell('7', c('7'), '7 días')}</div>`;
 }
 // Tarjeta "Sin contestar": total y las 3 propiedades con más consultas sin contestar. Todo lleva a Personas ya filtrado.
 function sinContestar() {
@@ -366,8 +361,8 @@ function vProps() {
   $('#main').innerHTML = `<div class="view">
     ${segProps('propiedades')}
     <label class="search g">${ICON.search}<input id="pq" placeholder="Buscar por nombre o barrio" value="${esc(S.q)}" aria-label="Buscar propiedad"></label>
-    <div class="chips opc opfit">${OPS.map((o) => `<button class="chip ${S.op === o ? 'on' : ''}" data-act="op" data-v="${o}">${o}<span class="cnt" data-c="${o}"></span></button>`).join('')}</div>
-    ${S.owners.length ? `<div class="chips"><button class="chip ${S.ownF !== 'todos' ? 'on' : ''}" data-act="ownf">Propietario: ${esc(ownFLabel())}</button></div>` : ''}
+    <div class="chips opc opfit">${OPS.map((o) => `<button class="chip ${S.op === o ? 'on' : ''} ${S.op === o && o !== 'Todas' ? 'fon' : ''}" data-act="op" data-v="${o}">${o}<span class="cnt" data-c="${o}"></span></button>`).join('')}</div>
+    ${S.owners.length ? `<div class="chips"><button class="chip ${S.ownF !== 'todos' ? 'on fon' : ''}" data-act="ownf">Propietario: ${esc(ownFLabel())}</button></div>` : ''}
     <div class="list" id="plist"></div></div>`;
   const inp = $('#pq');
   inp.addEventListener('input', debounce(() => { S.q = inp.value; listProps(); }, 150));
@@ -1960,7 +1955,7 @@ document.addEventListener('click', async (e) => {
     case 'goLeads': {
       const v = b.dataset.v;
       Object.assign(S, { pf: 'Todos', fResp: 'todos', fInt: 'Todas', fTipo: null, fTag: null, fOrig: null, fInmo: 'cli', fWhen: '', pq: '', personOffer: null, fProp: b.dataset.k || null });
-      if (v === 'sin') S.pf = 'nuevo'; else if (v === 'hoy' || v === '7') S.fWhen = v;
+      if (v === 'sin') S.pf = 'nuevo'; else if (WHEN_L[v]) S.fWhen = v;
       location.hash = 'personas'; break;
     }
     case 'homePropsAll': S.homePropsAll = !S.homePropsAll; render(); break;
