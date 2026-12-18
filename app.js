@@ -20,7 +20,7 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const S = { owners: [], ownOk: false, ownF: 'todos', user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
   op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
-  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, fInmo: '', viewer: null, info: [], infoBy: new Map(), preg: [], pregBy: new Map(), infoDraft: {}, infoSent: '', fOpen: {},
+  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, fInmo: '', fWhen: '', viewer: null, info: [], infoBy: new Map(), preg: [], pregBy: new Map(), infoDraft: {}, infoSent: '', fOpen: {},
   pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas' },
   drive: new Map(), driveOk: false, falF: { miss: false, col: null, op: 'Todas' } };
 S.viewer = (() => { const v = store.get('crm-viewer'); return v === 'uriel' || v === 'papa' ? v : null; })();
@@ -31,6 +31,15 @@ const ORIGENES = ['WhatsApp', 'WhatsApp Business', 'ZonaProp', 'Marketplace', 'I
 const TIPOS_P = ['Interesado', 'Propietario', 'Inquilino', 'Colega', 'Otro'];
 // 'Colega' es la marca de inmobiliaria: se ve en rojo y no se le contesta.
 const isInmo = (p) => p.tipo === 'Colega';
+// Filtro "Cuándo entró" de Personas.
+const WHEN_L = { hoy: 'Hoy', ayer: 'Ayer', '7': 'Últimos 7 días', '30': 'Últimos 30 días' };
+function ofWhen(p, k) {
+  if (!k) return true;
+  const t = new Date(p.created_at), t0 = today0();
+  if (k === 'hoy') return t >= t0;
+  if (k === 'ayer') return t >= new Date(t0.getTime() - 864e5) && t < t0;
+  return t >= new Date(Date.now() - Number(k) * 864e5);
+}
 // Lead problemático: no seguir la conversación (etiqueta interna 'problema', no se muestra como etiqueta común).
 const isProb = (p) => (p.etiquetas || []).includes('problema');
 const TIPO_P_LBL = { Colega: 'Inmobiliaria (no contestar)' };
@@ -294,13 +303,6 @@ function vInicio() {
   const d = new Date();
   top('Hola', cap(d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })), { avatar: true });
   const n = (op) => S.offers.filter((o) => o.op === op).length;
-  const v = viewer();
-  // Cada uno ve lo suyo: sus leads y los que todavía no tienen responsable (esos los sigue Uriel, igual que el aviso de las 9:00).
-  // Si todavía no se eligió quién usa el celular, se ven todos.
-  const mio = (p) => !v || p.responsable === v || p.responsable === 'ambos' || (!p.responsable && v === 'uriel');
-  const act = S.people.filter((p) => !['cerrado', 'descartado'].includes(p.estado) && !isInmo(p) && !isProb(p));
-  const hoy = act.filter((p) => mio(p) && p.proxima_fecha && new Date(p.proxima_fecha) <= endToday()).sort((a, b) => new Date(a.proxima_fecha) - new Date(b.proxima_fecha));
-  const nm = S.matches.filter((m) => m.estado === 'nuevo' && S.people.some((p) => p.id === m.person_id)).length;
   $('#main').innerHTML = `<div class="view">
     <label class="search g">${ICON.search}<input id="gq" placeholder="Buscar propiedad o persona" enterkeyhint="search" aria-label="Buscar"></label>
     <div class="grid2 hbtns"><button class="btn btnk" data-act="newLead">${ICON.plus}Nuevo lead</button><button class="btn btnk prop" data-act="newProp">${ICON.plus}Nueva propiedad</button></div>
@@ -311,19 +313,9 @@ function vInicio() {
       <div><p class="mid">${n('Temporal')}</p><p class="sm">Temporal</p></div>
     </a>
     ${leadStats()}
-    <button class="tile gl" data-act="matches" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-      <span><span class="sm" style="display:block;margin:0">Matches para revisar</span><span class="v" style="display:block">${nm}</span></span>
-      <span class="mu" style="font-size:12px;text-align:right;max-width:55%">${nm ? 'Leads que coinciden con propiedades. Tocá para revisar' : S.matches.length ? 'Sin matches nuevos' : 'Se activan al cargar qué busca cada lead'}</span></button>
+    ${sinContestar()}
     ${pregInicio()}
     ${healthAlert()}
-    ${hoy.length ? `<div class="row"><h2>Para hoy (${hoy.length})</h2><a href="#personas" class="mu" style="font-size:13px">Ver todo</a></div>
-    <div class="g" style="padding:2px 16px">${hoy.slice(0, 15).map((p) => {
-      const late = new Date(p.proxima_fecha) < today0();
-      const ofs = offersOf(p);
-      return `<button class="task" data-act="person" data-id="${esc(p.id)}"><span class="time ${late ? 'late' : ''}">${late ? 'Vencido' : esc(new Date(p.proxima_fecha).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }))}</span>
-        <span style="min-width:0;display:block"><span style="display:block;font-size:15px;font-weight:550">${esc(p.proxima_accion || 'Seguimiento')}: ${esc(p.nombre)}</span>
-        <span class="mu" style="display:block;font-size:13px;margin-top:2px">${esc(ofs[0]?.name || searchSummary(p) || p.origen)}</span></span></button>`;
-    }).join('')}</div>` : ''}
     <h2 style="margin-top:10px">Números</h2>
     ${chartIntent()}
     ${chartWeeks()}
@@ -337,12 +329,23 @@ function leadStats() {
   const cl = clientes().filter((p) => p.activo !== false), t0 = today0(), wk = new Date(Date.now() - 7 * 864e5);
   const hoy = cl.filter((p) => new Date(p.created_at) >= t0).length, sem = cl.filter((p) => new Date(p.created_at) >= wk).length;
   const sinc = cl.filter((p) => p.estado === 'nuevo' && !isProb(p)).length;
-  return `<a href="#personas" class="stats g lstats">
-      <div><p class="big">${cl.length}</p><p class="sm">Leads</p></div>
-      <div><p class="mid">${hoy}</p><p class="sm">Hoy</p></div>
-      <div><p class="mid">${sem}</p><p class="sm">7 días</p></div>
-      <div><p class="mid ${sinc ? 'warn' : ''}">${sinc}</p><p class="sm">Sin contestar</p></div>
-    </a>`;
+  return `<div class="stats g lstats">
+      <button data-act="goLeads" data-v="todos"><p class="big">${cl.length}</p><p class="sm">Leads</p></button>
+      <button data-act="goLeads" data-v="hoy"><p class="mid">${hoy}</p><p class="sm">Hoy</p></button>
+      <button data-act="goLeads" data-v="7"><p class="mid">${sem}</p><p class="sm">7 días</p></button>
+      <button data-act="goLeads" data-v="sin"><p class="mid ${sinc ? 'warn' : ''}">${sinc}</p><p class="sm">Sin contestar</p></button>
+    </div>`;
+}
+// Tarjeta "Sin contestar": total y las 3 propiedades con más consultas sin contestar. Todo lleva a Personas ya filtrado.
+function sinContestar() {
+  const ps = clientes().filter((p) => p.activo !== false && p.estado === 'nuevo' && !isProb(p));
+  if (!ps.length) return `<div class="g scbox ok"><span>🟢 No queda nadie sin contestar</span></div>`;
+  const cnt = new Map(); let sinProp = 0;
+  for (const p of ps) { const o = offersOf(p)[0]; if (o) cnt.set(o.key, (cnt.get(o.key) || 0) + 1); else sinProp++; }
+  const top3 = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const old = ps.filter((p) => new Date(p.created_at) < new Date(Date.now() - 3 * 864e5)).length;
+  return `<div class="g scbox"><button class="schead" data-act="goLeads" data-v="sin"><span><b>${ps.length}</b> sin contestar</span><span class="mu">${old ? `${old} hace más de 3 días · ` : ''}Ver todos ›</span></button>
+    <div class="scprops">${top3.map(([k, n]) => `<button class="scp" data-act="goLeads" data-v="sin" data-k="${esc(k)}"><span>${esc(S.byKey.get(k)?.name || '')}</span><b>${n}</b></button>`).join('')}${sinProp ? `<button class="scp" data-act="goLeads" data-v="sin" data-k="__sin"><span>Sin propiedad asociada</span><b>${sinProp}</b></button>` : ''}</div></div>`;
 }
 function pregInicio() {
   const v = viewer(), list = S.preg.filter((q) => q.estado === 'pendiente' && (!v || q.para === v) && S.byKey.has(q.property_id + '|' + q.operation));
@@ -1028,6 +1031,7 @@ function vPersonas() {
         ...withL.map((o) => [o.key, offerName(o), cnt.get(o.key), 'Con consultas']), ...noL.map((o) => [o.key, offerName(o), 0, 'Sin consultas'])];
       const cells = [
         ['prop', 'Propiedad', S.fProp || '', propOpts, !!S.fProp],
+        ['cuando', 'Entró', S.fWhen, [['', 'Siempre', base.length], ...Object.entries(WHEN_L).map(([k, l]) => [k, l, base.filter((p) => ofWhen(p, k)).length])], !!S.fWhen],
         ['resp', 'De quién', S.fResp, [['todos', 'Todos', base.length], ['uriel', 'Uriel', nResp('uriel')], ['papa', 'Bernardo', nResp('papa')], ['ambos', 'Ambos', nResp('ambos')], ['', 'Sin asignar', nResp('')]], S.fResp !== 'todos'],
         ['int', 'Busca', S.fInt, INT_F.map(([k, l]) => [k, l, base.filter((p) => ofInt(p, k)).length]), S.fInt !== 'Todas'],
         ['tag', 'Etiqueta', S.fTag || '', [['', 'Todas', null], ...TAGS.map((t) => [t.id, t.label, base.filter((p) => (p.etiquetas || []).includes(t.id)).length])], !!S.fTag],
@@ -1057,6 +1061,7 @@ function vPersonas() {
     const v = sel.value;
     switch (sel.dataset.fsel) {
       case 'prop': S.fProp = v || null; S.personOffer = null; break;
+      case 'cuando': S.fWhen = v; break;
       case 'resp': S.fResp = v; break;
       case 'int': S.fInt = v; S.fTipo = null; break;
       case 'tag': S.fTag = v || null; break;
@@ -1078,12 +1083,12 @@ function listPeople() {
   rows = rows.filter((p) => (S.pf === 'Todos' || p.estado === S.pf)
     && (S.fResp === 'todos' || (p.responsable || '') === S.fResp || ((S.fResp === 'uriel' || S.fResp === 'papa') && p.responsable === 'ambos'))
     && (!S.fTag || (p.etiquetas || []).includes(S.fTag))
-    && (!S.fOrig || (p.origen || '__sin') === S.fOrig) && ofProp(p)
+    && (!S.fOrig || (p.origen || '__sin') === S.fOrig) && ofProp(p) && ofWhen(p, S.fWhen)
     && ofInt(p, S.fInt) && ofTipo(p, S.fTipo)
     && (!S.fInmo || (S.fInmo === 'inmo') === isInmo(p))
     && (!q || (p.nombre + ' ' + p.telefono + (isInmo(p) ? ' inmobiliaria' : '') + ' ' + searchSummary(p) + ' ' + p.busca + ' ' + consultoPor(p)).toLowerCase().includes(q)));
   const withMove = rows.map((p) => ({ p, lm: lastMove(p) })).sort((a, b) => new Date(b.lm.at) - new Date(a.lm.at));
-  const hay = S.pf !== 'Todos' || S.fResp !== 'todos' || S.fTag || S.fOrig || S.fInt !== 'Todas' || S.fTipo || S.fProp || S.fInmo;
+  const hay = S.pf !== 'Todos' || S.fResp !== 'todos' || S.fTag || S.fOrig || S.fInt !== 'Todas' || S.fTipo || S.fProp || S.fInmo || S.fWhen;
   $('#pcount').innerHTML = esc(rows.length === 1 ? '1 persona' : rows.length + ' personas') + (hay ? ' · <button class="fclr" data-act="fclear">Quitar filtros</button>' : '');
   $('#perlist').innerHTML = withMove.length ? withMove.map(({ p, lm }) => {
     const r = who(p.responsable || ''), tags = shownTags(p);
@@ -1944,7 +1949,7 @@ document.addEventListener('click', async (e) => {
     case 'settings': openSettings(); break;
     case 'op': S.op = b.dataset.v; vProps(); break;
     case 'pf': S.pf = b.dataset.v; S.personOffer = null; S.fProp = null; break;
-    case 'fclear': S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fProp = null; S.fInmo = ''; S.personOffer = null; vPersonas(); break;
+    case 'fclear': S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fProp = null; S.fInmo = ''; S.fWhen = ''; S.personOffer = null; vPersonas(); break;
     case 'pwa': { const p = S.people.find((x) => x.id === b.dataset.id); if (!p) break; if (!viewer()) askViewer(() => openWaSheet(p, true)); else openWaSheet(p, true); break; }
     case 'inmo': { const p = S.people.find((x) => x.id === b.dataset.id); if (!p) break; const go = () => setInmo(p, !isInmo(p)); if (!viewer()) askViewer(go); else go(); break; }
     case 'viewer': setViewer(b.dataset.v); render(); toast('Usando como ' + WHO[b.dataset.v].label); break;
@@ -1952,18 +1957,24 @@ document.addEventListener('click', async (e) => {
     case 'newLead': openNewLead(view === 'ficha' ? arg : (S.personOffer || '')); break;
     case 'person': openPerson(b.dataset.id); break;
     case 'newProp': openNewProp(); break;
+    case 'goLeads': {
+      const v = b.dataset.v;
+      Object.assign(S, { pf: 'Todos', fResp: 'todos', fInt: 'Todas', fTipo: null, fTag: null, fOrig: null, fInmo: 'cli', fWhen: '', pq: '', personOffer: null, fProp: b.dataset.k || null });
+      if (v === 'sin') S.pf = 'nuevo'; else if (v === 'hoy' || v === '7') S.fWhen = v;
+      location.hash = 'personas'; break;
+    }
     case 'homePropsAll': S.homePropsAll = !S.homePropsAll; render(); break;
     case 'cardLeads': case 'cardPubs': case 'cardOwner': case 'cardDrive': {
       e.preventDefault(); e.stopPropagation();
       const co = S.byKey.get(b.dataset.k); if (!co) break;
       if (act === 'cardDrive') { if (co.d.drive_url) window.open(co.d.drive_url, '_blank', 'noopener'); else location.hash = 'ficha/' + encodeURIComponent(co.key); break; }
-      if (act === 'cardLeads') { S.personOffer = co.key; S.fProp = co.key; S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fInmo = ''; S.pq = ''; location.hash = 'personas'; }
+      if (act === 'cardLeads') { S.personOffer = co.key; S.fProp = co.key; S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fInmo = ''; S.fWhen = ''; S.pq = ''; location.hash = 'personas'; }
       else if (act === 'cardPubs') { Object.assign(S.pubF, { miss: false, old: false, op: 'Todas', zona: 'Todas' }); S.pubFocus = { k: co.key, l: e.target.closest('.prport i')?.className.match(/pp-(\w+)/)?.[1] || '' }; location.hash = 'publicaciones'; }
       else if (co.d.owner_id) { S.ownFocus = co.d.owner_id; location.hash = 'propietarios'; }
       else openPickOwner(co);
       break;
     }
-    case 'leadsOf': S.personOffer = arg; S.fProp = arg; S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fInmo = ''; S.pq = ''; location.hash = 'personas'; break;
+    case 'leadsOf': S.personOffer = arg; S.fProp = arg; S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fInmo = ''; S.fWhen = ''; S.pq = ''; location.hash = 'personas'; break;
     case 'share': if (o) openShare(o); break;
     case 'status': if (o && b.dataset.v !== o.status) run(() => saveOffer(o, { commercial_status: b.dataset.v }), 'Estado guardado. Se ve en la web.'); break;
     case 'editPrice': if (o) openEdit({ title: o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler mensual', value: o.price, placeholder: 'USD 110.000 o $500.000', hint: 'Escribilo como querés que aparezca en la web. Ej: USD 110.000, $500.000 o Consultar precio.', onSave: (v) => run(() => saveOffer(o, { price_label: v || 'Consultar precio' }), 'Precio guardado. Se ve en la web.') }); break;
