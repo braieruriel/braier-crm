@@ -228,7 +228,14 @@ main.wide{max-width:1240px}
 .prc2{font-size:12.5px;padding:3px 8px;border-radius:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.13)}.prc2 b{color:#9fc0c8;font-weight:600;margin-right:3px;font-size:10.5px}
 .prc2.ok{color:#86EFAC}.prc2.wt{color:#FDBA74}
 .prmeta{margin:5px 0 0;font-size:11.5px;color:var(--mu)}.prmeta .old{color:#FCA5A5}.prmeta .miss{color:#FCD34D}
-.prside{width:84px;flex-shrink:0;display:flex;flex-direction:column;gap:9px}
+.prside{width:136px;flex-shrink:0;display:flex;flex-direction:column;gap:9px}
+.prtools{display:flex;gap:6px;align-items:flex-start}.prtools .prport{display:grid;grid-template-columns:repeat(3,24px);gap:4px;width:auto}
+.prdrv{position:relative;width:52px;height:52px;flex-shrink:0;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent}.prdrv:active{transform:scale(.95)}
+.prdrv svg{width:30px;height:27px}
+.prdrv em{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);white-space:nowrap;font-style:normal;font-size:8.5px;font-weight:800;padding:1px 5px;border-radius:6px;background:#B91C1C;color:#fff;letter-spacing:.02em}
+.prdrv em.n{background:#1F2937;color:#D1D5DB}
+.prdrv.nofo{background:rgba(255,255,255,.35)}.prdrv.nofo svg{filter:grayscale(1);opacity:.55}
+.prdrv.none{background:transparent;border:1.5px dashed rgba(255,255,255,.35);box-shadow:none}.prdrv.none svg{filter:grayscale(1);opacity:.3}.prdrv.none em{background:#374151;color:#E5E7EB}
 .prpb{border-radius:22px;padding:4px;display:flex;border:1.5px solid rgba(255,255,255,.55);background:rgba(255,255,255,.06);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 18px rgba(0,0,0,.3)}
 .prpi{flex:1;height:62px;border-radius:18px;background:linear-gradient(180deg,#3a8fa0,#1B6B77 55%,#14525c);color:#fff;display:flex;align-items:center;justify-content:center;gap:5px;position:relative;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
 .prpi svg{width:24px;height:24px}.prpi b{font-size:28px;line-height:1;font-weight:800}
