@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.42.0';
+const VERSION = '1.42.1';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -331,16 +331,17 @@ function leadStats() {
   const cell = (v, n, l, big) => `<button data-act="goLeads" data-v="${v}"><p class="${big ? 'big' : 'mid'}">${n}</p><p class="sm">${l}</p></button>`;
   return `<div class="stats g lstats">${cell('todos', cl.length, 'Leads', true)}${cell('hoy', c('hoy'), 'Hoy')}${cell('ayer', c('ayer'), 'Ayer')}${cell('anteayer', c('anteayer'), 'Anteayer')}${cell('7', c('7'), '7 días')}</div>`;
 }
-// Tarjeta "Sin contestar": total y las 3 propiedades con más consultas sin contestar. Todo lleva a Personas ya filtrado.
+// Tarjeta "Sin contestar": total y las 5 propiedades con más consultas sin contestar. Todo lleva a Personas ya filtrado.
 function sinContestar() {
   const ps = clientes().filter((p) => p.activo !== false && p.estado === 'nuevo' && !isProb(p));
   if (!ps.length) return `<div class="g scbox ok"><span>🟢 No queda nadie sin contestar</span></div>`;
   const cnt = new Map(); let sinProp = 0;
   for (const p of ps) { const o = offersOf(p)[0]; if (o) cnt.set(o.key, (cnt.get(o.key) || 0) + 1); else sinProp++; }
-  const top3 = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const top3 = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
   const old = ps.filter((p) => new Date(p.created_at) < new Date(Date.now() - 3 * 864e5)).length;
-  return `<div class="g scbox"><button class="schead" data-act="goLeads" data-v="sin"><span><b>${ps.length}</b> sin contestar</span><span class="mu">${old ? `${old} hace más de 3 días · ` : ''}Ver todos ›</span></button>
-    <div class="scprops">${top3.map(([k, n]) => `<button class="scp" data-act="goLeads" data-v="sin" data-k="${esc(k)}"><span>${esc(S.byKey.get(k)?.name || '')}</span><b>${n}</b></button>`).join('')}${sinProp ? `<button class="scp" data-act="goLeads" data-v="sin" data-k="__sin"><span>Sin propiedad asociada</span><b>${sinProp}</b></button>` : ''}</div></div>`;
+  return `<div class="g scbox"><button class="schead" data-act="goLeads" data-v="sin"><span><b>${ps.length}</b> sin contestar</span><span class="mu">${old ? `${old} hace más de 3 días` : ''}</span></button>
+    <div class="scprops">${top3.map(([k, n]) => `<button class="scp" data-act="goLeads" data-v="sin" data-k="${esc(k)}"><span>${esc(S.byKey.get(k)?.name || '')}</span><b>${n}</b></button>`).join('')}${sinProp ? `<button class="scp" data-act="goLeads" data-v="sin" data-k="__sin"><span>Sin propiedad asociada</span><b>${sinProp}</b></button>` : ''}</div>
+    <button class="scall" data-act="goLeads" data-v="sin">Ver los ${ps.length} sin contestar ›</button></div>`;
 }
 function pregInicio() {
   const v = viewer(), list = S.preg.filter((q) => q.estado === 'pendiente' && (!v || q.para === v) && S.byKey.has(q.property_id + '|' + q.operation));
