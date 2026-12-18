@@ -31,6 +31,8 @@ const ORIGENES = ['WhatsApp', 'WhatsApp Business', 'ZonaProp', 'Marketplace', 'I
 const TIPOS_P = ['Interesado', 'Propietario', 'Inquilino', 'Colega', 'Otro'];
 // 'Colega' es la marca de inmobiliaria: se ve en rojo y no se le contesta.
 const isInmo = (p) => p.tipo === 'Colega';
+// Lead problemático: no seguir la conversación (etiqueta interna 'problema', no se muestra como etiqueta común).
+const isProb = (p) => (p.etiquetas || []).includes('problema');
 const TIPO_P_LBL = { Colega: 'Inmobiliaria (no contestar)' };
 const INTERES = ['', 'Alquiler', 'Compra', 'Temporal', 'Vender', 'Poner en alquiler', 'Tasación', 'Otro'];
 const COMODIDADES = ['Balcón', 'Patio', 'Jardín', 'Terraza', 'Pileta', 'Quincho', 'Asador', 'Cochera', 'Baulera', 'Ascensor', 'Seguridad 24 h', 'Amoblado', 'Apto crédito', 'Gas natural', 'Aire acondicionado'];
@@ -48,6 +50,7 @@ const BANOS_MIN = [['', 'Cualquiera'], ['1', '1 o más'], ['2', '2 o más'], ['3
 const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
 const stCls = (s) => 'st-' + String(s || '').split(' ')[0];
 const ICON = {
+  stop: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>',
   key: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4"/><path d="M10.5 12.5 20 3m-4 4 3 3m-5-1 2 2"/></svg>',
   wa: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6a9.4 9.4 0 0 0-8.1 14.1L2.6 21.4l4.8-1.3A9.4 9.4 0 1 0 12 2.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path transform="translate(6.3 6.3) scale(.48)" fill="currentColor" d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1z"/></svg>',
   back: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -293,7 +296,7 @@ function vInicio() {
   // Cada uno ve lo suyo: sus leads y los que todavía no tienen responsable (esos los sigue Uriel, igual que el aviso de las 9:00).
   // Si todavía no se eligió quién usa el celular, se ven todos.
   const mio = (p) => !v || p.responsable === v || p.responsable === 'ambos' || (!p.responsable && v === 'uriel');
-  const act = S.people.filter((p) => !['cerrado', 'descartado'].includes(p.estado) && !isInmo(p));
+  const act = S.people.filter((p) => !['cerrado', 'descartado'].includes(p.estado) && !isInmo(p) && !isProb(p));
   const hoy = act.filter((p) => mio(p) && p.proxima_fecha && new Date(p.proxima_fecha) <= endToday()).sort((a, b) => new Date(a.proxima_fecha) - new Date(b.proxima_fecha));
   const nm = S.matches.filter((m) => m.estado === 'nuevo' && S.people.some((p) => p.id === m.person_id)).length;
   $('#main').innerHTML = `<div class="view">
@@ -1062,24 +1065,24 @@ function listPeople() {
   $('#pcount').innerHTML = esc(rows.length === 1 ? '1 persona' : rows.length + ' personas') + (hay ? ' · <button class="fclr" data-act="fclear">Quitar filtros</button>' : '');
   $('#perlist').innerHTML = withMove.length ? withMove.map(({ p, lm }) => {
     const r = who(p.responsable || ''), tags = shownTags(p);
-    const late = p.proxima_fecha && new Date(p.proxima_fecha) < today0() && !['cerrado', 'descartado'].includes(p.estado);
-    const wa = waNumber(p.telefono).length >= 10, inmo = isInmo(p);
+    const late = p.proxima_fecha && new Date(p.proxima_fecha) < today0() && !['cerrado', 'descartado'].includes(p.estado) && !isProb(p);
+    const wa = waNumber(p.telefono).length >= 10, inmo = isInmo(p), prob = isProb(p);
     const cp = consultoPor(p), msg = lm.who === 'registro' ? mensajeDe(p) : '';
     const owner = p.responsable === 'ambos' ? 'Uriel y Bernardo' : r.label;
     const band = p.responsable ? 'Cliente de ' + owner : 'Sin responsable';
-    return `<div class="card pcard ${inmo ? 'inmo' : ''}">
-      <div class="pband ${p.responsable === 'papa' ? 'b' : ''}"><span>${esc(band)}</span><button class="pinmo ${inmo ? 'on' : ''}" data-act="inmo" data-id="${esc(p.id)}" aria-pressed="${inmo}" aria-label="${inmo ? 'Es inmobiliaria: tocá para sacar la marca' : 'Marcar como inmobiliaria'}">${ICON.inmo}</button></div>
+    return `<div class="card pcard ${inmo ? 'inmo' : ''} ${prob ? 'prob' : ''}">
+      <div class="pband ${p.responsable === 'papa' ? 'b' : ''}"><span>${prob ? '⛔ No seguir la conversación' : esc(band)}</span><button class="pinmo ${inmo ? 'on' : ''}" data-act="inmo" data-id="${esc(p.id)}" aria-pressed="${inmo}" aria-label="${inmo ? 'Es inmobiliaria: tocá para sacar la marca' : 'Marcar como inmobiliaria'}">${ICON.inmo}</button></div>
       <div class="prow">
       <button class="pmain" data-act="person" data-id="${esc(p.id)}">
         <span class="ph"><span class="pn">${esc(p.nombre)}</span><span class="pt">${esc(fmtAgo(lm.at))}</span></span>
-        ${inmo ? '<span class="inmob">Inmobiliaria · no contestar</span>' : ''}
+        ${inmo ? '<span class="inmob">Inmobiliaria · no contestar</span>' : ''}${prob ? `<span class="probb">Problemático${probWhy(p) ? ': ' + esc(probWhy(p)) : ''}</span>` : ''}
         <span class="pchips"><span class="porig o-${origenKey(p.origen)}">${esc(origenLabel(p))}</span><span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
         <span class="pcons ${cp ? '' : 'none'}"><span class="plb">Consultó por</span><span class="pct">${esc(cp || 'sin propiedad asociada')}</span></span>
         ${tags.length ? `<span class="ptags">${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>` : ''}
         ${lm.who !== 'registro' ? `<span class="pnote"><b>${esc(lm.label)}:</b> ${esc(lm.text)}</span>` : msg ? `<span class="pnote"><b>Mensaje:</b> ${esc(msg)}</span>` : ''}
         ${late ? `<span class="pnext late">${esc(p.proxima_accion || 'Seguimiento')} · vencido ${esc(fmtWhen(p.proxima_fecha).toLowerCase())}</span>` : ''}
       </button>
-      ${wa ? `<button class="pwab ${inmo ? 'off' : ''}" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}${inmo ? ' (es inmobiliaria)' : ''}"><span class="pwi">${ICON.waLogo}</span></button>` : '<span class="pnowa">Sin WhatsApp</span>'}
+      ${prob ? `<button class="pnowa pstop" data-act="person" data-id="${esc(p.id)}" aria-label="No escribirle">${ICON.stop}<span>No<br>escribir</span></button>` : wa ? `<button class="pwab ${inmo ? 'off' : ''}" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}${inmo ? ' (es inmobiliaria)' : ''}"><span class="pwi">${ICON.waLogo}</span></button>` : '<span class="pnowa">Sin WhatsApp</span>'}
       </div></div>`;
   }).join('') : `<p class="empty">${S.people.length ? 'Nadie con ese filtro.' : 'Todavía no hay personas cargadas. Tocá + para cargar el primer lead.'}</p>`;
 }
@@ -1275,6 +1278,17 @@ function waDraft(p) {
   return `Hola ${firstName(p.nombre)}, ¿cómo estás? Te escribo de Braier Propiedades por tu consulta${of ? ' del ' + of.name : ''}. ¿Te queda bien coordinar una visita?`;
 }
 // Marca / desmarca a un contacto como inmobiliaria (se comparte con Bernardo: queda en la base).
+const probWhy = (p) => { const n = notesOf(p).find((x) => /marcó como problemático/.test(x.texto || '')); return n ? (n.texto.split('Motivo: ')[1] || '') : ''; };
+async function setProb(p, on) {
+  const v = viewer(), name = v ? who(v).label : 'Alguien';
+  let why = '';
+  if (on) { why = prompt('¿Por qué no hay que seguir la conversación? (opcional, ej: amenazó con denunciar)') ; if (why === null) return; why = why.trim(); }
+  const et = (p.etiquetas || []).filter((t) => t !== 'problema');
+  return run(async () => {
+    await patchPerson(p, on ? { etiquetas: [...et, 'problema'], proxima_accion: '', proxima_fecha: null, proxima_auto: false } : { etiquetas: et });
+    await addNote(p, on ? `${name} lo marcó como problemático: no seguir la conversación.${why ? ' Motivo: ' + why : ''}` : `${name} sacó la marca de problemático.`, 'registro', 'registro');
+  }, on ? 'Marcado: no seguir la conversación' : 'Listo: se sacó la marca');
+}
 async function setInmo(p, on) {
   const v = viewer(), name = v ? who(v).label : 'Alguien';
   return run(async () => {
@@ -1305,16 +1319,18 @@ function openPerson(id, keep = false) {
   const ofs = offersOf(p), lm = lastMove(p), tags = p.etiquetas || [], notes = notesOf(p), resp = p.responsable || '';
   const lvl = (o) => S.links.find((l) => l.person_id === p.id && l.property_id === o.pid && l.operation === o.op)?.interes_nivel || 0;
   const summary = searchSummary(p) || p.busca || '';
-  const cs = consultasDe(p), inmo = isInmo(p);
+  const cs = consultasDe(p), inmo = isInmo(p), prob = isProb(p);
   openSheet(`<div class="grab"></div>
     <div class="row"><h3 style="min-width:0;font-size:22px">${esc(p.nombre)}</h3><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></div>
+    ${prob ? `<div class="probbox"><p class="t">⛔ PROBLEMÁTICO · NO SEGUIR</p><p class="d">${probWhy(p) ? '<b>Motivo:</b> ' + esc(probWhy(p)) + '<br>' : ''}No escribirle ni llamarlo. No le llegan recordatorios ni aparece en "Para hoy". Cualquier respuesta, consultarla antes entre Uriel y Bernardo.</p><button class="btn2" id="probOff">Sacar la marca</button></div>` : ''}
     ${inmo ? `<div class="inmobox"><p class="t">INMOBILIARIA · NO CONTESTAR</p><p class="d">Esta persona es de otra inmobiliaria, no es un cliente. Se ve en rojo en toda la lista.</p><button class="btn2" id="inmoOff">Es un cliente: sacar la marca</button></div>` : ''}
     <p class="mu" style="margin:-6px 0 0;font-size:13px">Llegó por <b style="color:var(--tx)">${esc(origenLabel(p, true))}</b> · ${esc(fmtAgo(p.created_at))}${p.telefono ? ' · ' + esc(p.telefono) : ''}</p>
     ${consultoPor(p) ? `<p style="margin:0;font-size:15px;font-weight:600"><span class="mu" style="font-weight:500">Consultó por:</span> ${esc(consultoPor(p))}</p>` : ''}
     <div class="lastmv"><b>Último movimiento:</b> ${esc(lm.label)} · ${esc(fmtAgo(lm.at))}<br><span class="mu">${esc(lm.text)}</span></div>
-    ${p.telefono ? `<div class="grid2"><button class="btn wa ${inmo ? 'dim' : ''}" id="pWa">WhatsApp</button><a class="btn2 ${inmo ? 'dim' : ''}" id="pCall" href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">Llamar</a></div>`
+    ${p.telefono ? `<div class="grid2"><button class="btn wa ${inmo || prob ? 'dim' : ''}" id="pWa">WhatsApp</button><a class="btn2 ${inmo || prob ? 'dim' : ''}" id="pCall" href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">Llamar</a></div>`
       : '<p class="mu" style="margin:0;font-size:13px">Sin teléfono cargado. Agregalo en "Editar datos" para poder escribirle.</p>'}
     ${inmo ? '' : `<button class="btn2 inmobtn" id="inmoOn">${ICON.inmo}Es una inmobiliaria (no contestar)</button>`}
+    ${prob ? '' : `<button class="btn2 probbtn" id="probOn">${ICON.stop}Lead problemático (no seguir)</button>`}
     <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
       <p class="lbl" style="margin:0">¿Quién lo sigue?</p>
       <div class="opts c4">${['uriel', 'papa', 'ambos', ''].map((k) => `<button class="opt ${resp === k ? 'on ' + WHO[k].cls : ''}" data-presp="${k}" style="font-size:14px;padding-left:4px;padding-right:4px">${WHO[k].label}</button>`).join('')}</div>
@@ -1361,6 +1377,8 @@ function openPerson(id, keep = false) {
   $('#sheet').dataset.person = p.id;
   const again = () => openPerson(p.id, true);
   const wa = $('#pWa'); if (wa) wa.onclick = () => openWaSheet(p);
+  const qOn = $('#probOn'); if (qOn) qOn.onclick = async () => { if (await setProb(p, true)) again(); };
+  const qOff = $('#probOff'); if (qOff) qOff.onclick = async () => { if (await setProb(p, false)) again(); };
   const iOn = $('#inmoOn'); if (iOn) iOn.onclick = async () => { if (await setInmo(p, true)) again(); };
   const iOff = $('#inmoOff'); if (iOff) iOff.onclick = async () => { if (await setInmo(p, false)) again(); };
   const call = $('#pCall'); if (call) call.addEventListener('click', () => { addNote(p, `${WHO[viewer()].label} lo llamó por teléfono.`, 'llamada', 'registro').then(reloadSoon).catch(() => {}); });
