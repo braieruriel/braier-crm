@@ -303,26 +303,17 @@ function vInicio() {
   const nm = S.matches.filter((m) => m.estado === 'nuevo' && S.people.some((p) => p.id === m.person_id)).length;
   $('#main').innerHTML = `<div class="view">
     <label class="search g">${ICON.search}<input id="gq" placeholder="Buscar propiedad o persona" enterkeyhint="search" aria-label="Buscar"></label>
+    <div class="grid2 hbtns"><button class="btn btnk" data-act="newLead">${ICON.plus}Nuevo lead</button><button class="btn btnk prop" data-act="newProp">${ICON.plus}Nueva propiedad</button></div>
     <a href="#propiedades" class="stats g">
-      <div><p class="big">${S.offers.length}</p><p class="sm">En cartera</p></div>
+      <div><p class="big">${S.offers.length}</p><p class="sm">Propiedades</p></div>
       <div><p class="mid">${n('Alquiler')}</p><p class="sm">Alquiler</p></div>
       <div><p class="mid">${n('Venta')}</p><p class="sm">Venta</p></div>
       <div><p class="mid">${n('Temporal')}</p><p class="sm">Temporal</p></div>
     </a>
-    <button class="tile gl" data-act="matches" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-      <span><span class="sm" style="display:block;margin:0">Matches para revisar</span><span class="v" style="display:block">${nm}</span></span>
-      <span class="mu" style="font-size:12px;text-align:right;max-width:55%">${nm ? 'Leads que coinciden con propiedades. Tocá para revisar' : S.matches.length ? 'Sin matches nuevos' : 'Se activan al cargar qué busca cada lead'}</span></button>
+    ${leadStats()}
     ${pregInicio()}
     ${healthAlert()}
-    <button class="btn btnk" data-act="newLead">${ICON.plus}Nuevo lead</button>
-    ${hoy.length ? `<div class="row"><h2>Para hoy (${hoy.length})</h2><a href="#personas" class="mu" style="font-size:13px">Ver todo</a></div>
-    <div class="g" style="padding:2px 16px">${hoy.slice(0, 15).map((p) => {
-      const late = new Date(p.proxima_fecha) < today0();
-      const ofs = offersOf(p);
-      return `<button class="task" data-act="person" data-id="${esc(p.id)}"><span class="time ${late ? 'late' : ''}">${late ? 'Vencido' : esc(new Date(p.proxima_fecha).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }))}</span>
-        <span style="min-width:0;display:block"><span style="display:block;font-size:15px;font-weight:550">${esc(p.proxima_accion || 'Seguimiento')}: ${esc(p.nombre)}</span>
-        <span class="mu" style="display:block;font-size:13px;margin-top:2px">${esc(ofs[0]?.name || searchSummary(p) || p.origen)}</span></span></button>`;
-    }).join('')}</div>` : ''}
+    ${bandeja()}
     <h2 style="margin-top:10px">Números</h2>
     ${chartIntent()}
     ${chartWeeks()}
@@ -330,6 +321,32 @@ function vInicio() {
     ${chartProps()}
   </div>`;
   $('#gq').addEventListener('keydown', (e) => { if (e.key === 'Enter') globalSearch(e.target.value); });
+}
+// Totales de leads (solo clientes activos, sin inmobiliarias).
+function leadStats() {
+  const cl = clientes().filter((p) => p.activo !== false), t0 = today0(), wk = new Date(Date.now() - 7 * 864e5);
+  const hoy = cl.filter((p) => new Date(p.created_at) >= t0).length, sem = cl.filter((p) => new Date(p.created_at) >= wk).length;
+  const sinc = cl.filter((p) => p.estado === 'nuevo' && !isProb(p)).length;
+  return `<a href="#personas" class="stats g lstats">
+      <div><p class="big">${cl.length}</p><p class="sm">Leads</p></div>
+      <div><p class="mid">${hoy}</p><p class="sm">Hoy</p></div>
+      <div><p class="mid">${sem}</p><p class="sm">7 días</p></div>
+      <div><p class="mid ${sinc ? 'warn' : ''}">${sinc}</p><p class="sm">Sin contestar</p></div>
+    </a>`;
+}
+// Bandeja de leads: lo que entró hoy / ayer / lo que sigue sin contestar, agrupado por propiedad. Un toque al WhatsApp y queda como contactado.
+function bandeja() {
+  const cl = clientes().filter((p) => p.activo !== false && !isProb(p)), t0 = today0(), t1 = new Date(t0.getTime() - 864e5);
+  const tabs = { hoy: cl.filter((p) => new Date(p.created_at) >= t0), ayer: cl.filter((p) => { const d = new Date(p.created_at); return d >= t1 && d < t0; }), sin: cl.filter((p) => p.estado === 'nuevo') };
+  const tab = S.bTab || (tabs.hoy.length ? 'hoy' : 'sin'), list = tabs[tab].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const groups = new Map();
+  for (const p of list) { const o = offersOf(p)[0], k = o ? o.key : ''; if (!groups.has(k)) groups.set(k, { o, ps: [] }); groups.get(k).ps.push(p); }
+  const gs = [...groups.values()].sort((a, b) => b.ps.length - a.ps.length);
+  const row = (p) => { const wa = waNumber(p.telefono).length >= 10; return `<div class="brow"><button class="bmain" data-act="person" data-id="${esc(p.id)}"><span class="bn">${esc(p.nombre)}</span><span class="bl2"><span class="porig o-${origenKey(p.origen)}">${esc(origenLabel(p))}</span>${p.estado !== 'nuevo' ? `<span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span>` : ''}<span class="bt">${esc(fmtAgo(p.created_at))}</span></span></button>${wa ? `<button class="bwa ${p.estado === 'nuevo' ? '' : 'done'}" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}">${ICON.waLogo}</button>` : `<span class="bnowa">${p.email ? 'Mail' : 'Sin tel.'}</span>`}</div>`; };
+  const tb = (k, l) => `<button class="chip ${tab === k ? 'on' : ''}" data-act="bTab" data-v="${k}">${l} <b>${tabs[k].length}</b></button>`;
+  return `<div class="g bandeja"><div class="row"><h2 style="margin:0">Bandeja de leads</h2><a href="#personas" class="mu" style="font-size:13px">Ver todos</a></div>
+    <div class="chips">${tb('hoy', 'Hoy')}${tb('ayer', 'Ayer')}${tb('sin', 'Sin contestar')}</div>
+    ${gs.length ? gs.slice(0, 8).map((g) => `<div class="bgrp"><button class="bgh" ${g.o ? `data-act="cardLeads" data-k="${esc(g.o.key)}"` : 'disabled'}><span>${esc(g.o ? g.o.name : 'Sin propiedad asociada')}</span><b>${g.ps.length}</b></button>${g.ps.slice(0, 3).map(row).join('')}${g.ps.length > 3 ? `<button class="bmore" ${g.o ? `data-act="cardLeads" data-k="${esc(g.o.key)}"` : ''}>+${g.ps.length - 3} más</button>` : ''}</div>`).join('') : `<p class="mu" style="margin:4px 0 0;font-size:14px">${tab === 'sin' ? '🟢 No queda nadie sin contestar.' : 'No entraron leads.'}</p>`}</div>`;
 }
 function pregInicio() {
   const v = viewer(), list = S.preg.filter((q) => q.estado === 'pendiente' && (!v || q.para === v) && S.byKey.has(q.property_id + '|' + q.operation));
@@ -1903,6 +1920,8 @@ document.addEventListener('click', async (e) => {
     case 'laVoz': openLaVoz(); break;
     case 'newLead': openNewLead(view === 'ficha' ? arg : (S.personOffer || '')); break;
     case 'person': openPerson(b.dataset.id); break;
+    case 'bTab': S.bTab = b.dataset.v; render(); break;
+    case 'newProp': toast('Vista previa: acá se va a cargar una propiedad nueva.'); break;
     case 'homePropsAll': S.homePropsAll = !S.homePropsAll; render(); break;
     case 'cardLeads': case 'cardPubs': case 'cardOwner': case 'cardDrive': {
       e.preventDefault(); e.stopPropagation();
