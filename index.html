@@ -372,6 +372,96 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
 .note{display:flex;gap:10px}
 .note .auto{font-style:italic;color:var(--mu)}
 details>summary{list-style:none}details>summary::-webkit-details-marker{display:none}details>summary::after{content:" ▾";color:var(--mu)}details[open]>summary::after{content:" ▴"}
+/* ===== Vidrio líquido oscuro (1.43.0): fondo con luces de la marca, burbujas transparentes y desenfocadas ===== */
+.fpanel{display:flex;flex-direction:column;gap:14px}
+.srow{display:flex;gap:8px;align-items:stretch}.srow .search{flex:1;min-width:0}
+.ownb{flex-shrink:0;max-width:104px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:0 12px;border-radius:16px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.04);text-align:left}
+.ownb small{font-size:10.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--mu)}.ownb b{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ownb.on{background:linear-gradient(180deg,rgba(56,189,248,.38),rgba(14,116,144,.5));border-color:#7DD3FC}
+.famb,.fhero{display:none}
+.floc svg{vertical-align:-2px;margin-right:4px;color:var(--pe2)}
+.dark .bgfx{background:
+  radial-gradient(ellipse 70% 32% at 0% 0%,rgba(42,169,188,.56),transparent 70%),
+  radial-gradient(ellipse 60% 26% at 100% 22%,rgba(27,107,119,.64),transparent 72%),
+  radial-gradient(ellipse 70% 30% at 0% 52%,rgba(30,96,140,.44),transparent 72%),
+  radial-gradient(ellipse 60% 28% at 100% 76%,rgba(20,128,120,.46),transparent 72%),
+  radial-gradient(ellipse 90% 30% at 30% 104%,rgba(42,169,188,.38),transparent 72%),
+  linear-gradient(170deg,#0A2228 0%,#061317 48%,#040B0D 100%)}
+/* burbujas: más transparentes, con brillo arriba y borde de luz */
+.dark .g,.dark .card{background:linear-gradient(155deg,rgba(255,255,255,.09),rgba(255,255,255,.025) 40%,rgba(255,255,255,0) 62%),rgba(10,26,31,.40);border-color:rgba(255,255,255,.13);
+  -webkit-backdrop-filter:blur(30px) saturate(190%);backdrop-filter:blur(30px) saturate(190%);box-shadow:inset 0 1px 0 rgba(255,255,255,.20),inset 0 -1px 0 rgba(255,255,255,.05),0 10px 30px rgba(0,0,0,.30)}
+.dark .gl{background:linear-gradient(155deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 45%,rgba(255,255,255,.01)),rgba(18,38,44,.42);border-color:rgba(255,255,255,.15);
+  -webkit-backdrop-filter:blur(30px) saturate(190%);backdrop-filter:blur(30px) saturate(190%);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 24px rgba(0,0,0,.26)}
+.dark .top{background:linear-gradient(180deg,rgba(6,20,24,.80),rgba(6,20,24,.62));-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);border-bottom:1px solid rgba(255,255,255,.09);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.dark .top .back{background:rgba(255,255,255,.10);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.10)}
+.dark .avatar{background:linear-gradient(180deg,#2A97A8,#1B6B77);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 14px rgba(0,0,0,.3)}
+.dark nav.tabs{background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.02) 50%),rgba(8,22,26,.58);-webkit-backdrop-filter:blur(30px) saturate(200%);backdrop-filter:blur(30px) saturate(200%);border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 14px 36px rgba(0,0,0,.42)}
+.dark nav.tabs a.on{background:linear-gradient(180deg,rgba(64,184,201,.40),rgba(27,107,119,.34));box-shadow:inset 0 1px 0 rgba(255,255,255,.36),inset 0 0 0 1px rgba(159,221,230,.22)}
+.dark .sheet{background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,0) 40%),rgba(8,22,26,.70);-webkit-backdrop-filter:blur(40px) saturate(200%);backdrop-filter:blur(40px) saturate(200%);border-color:rgba(255,255,255,.16)}
+.dark .ov{background:rgba(0,8,10,.42);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.dark .btn{background-image:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 60%);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 8px 22px rgba(0,0,0,.28)}
+.dark .sharebar .btn{background-color:rgba(27,107,119,.74);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border-color:rgba(159,221,230,.35)}
+.dark .btn2{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.05));border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.20)}
+.dark .chip{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
+.dark .chip.on{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.12));border-color:rgba(255,255,255,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 4px 14px rgba(0,0,0,.25)}
+.dark .chip.fon,.dark .fsel.on,.dark .ownb.on{background:linear-gradient(180deg,rgba(64,184,201,.50),rgba(27,107,119,.55))!important;border-color:rgba(159,221,230,.65)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.40),0 4px 16px rgba(27,107,119,.35)!important}
+.dark .fsel{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
+/* panel flotante de vidrio (filtros de Propiedades y datos de la Ficha) */
+.dark .fpanel{position:relative;isolation:isolate;overflow:hidden;gap:10px;padding:10px;border-radius:26px;
+  background:linear-gradient(155deg,rgba(44,132,146,.42) 0%,rgba(14,54,62,.52) 50%,rgba(7,26,31,.62) 100%);
+  -webkit-backdrop-filter:blur(30px) saturate(190%);backdrop-filter:blur(30px) saturate(190%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),inset 0 0 0 1px rgba(255,255,255,.12),inset 0 -1px 0 rgba(255,255,255,.06),0 18px 44px rgba(0,0,0,.40)}
+.dark .fpanel::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:radial-gradient(120% 60% at 0% 0%,rgba(255,255,255,.16),transparent 52%),radial-gradient(80% 50% at 100% 100%,rgba(120,210,225,.12),transparent 60%)}
+.dark .fpanel .g,.dark .fpanel .gl{-webkit-backdrop-filter:none;backdrop-filter:none}
+/* secciones: dos bandejas con la elegida iluminada */
+.dark .fpanel .segp{flex-direction:column;align-items:stretch;gap:6px}
+.dark .fpanel .segdiv{display:none}
+.dark .fpanel .sg{display:flex;gap:3px;flex-wrap:nowrap;padding:3px;border-radius:999px;background:rgba(0,0,0,.24);box-shadow:inset 0 1px 3px rgba(0,0,0,.40),inset 0 0 0 1px rgba(255,255,255,.06)}
+.dark .fpanel .sg+.segdiv+.sg{padding-top:3px;border-top:0}
+.dark .fpanel .sg .chip{flex:1 1 0;min-width:0;height:36px;padding:0 6px;border:0;background:transparent;box-shadow:none;font-size:13.5px;color:rgba(237,244,246,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dark .fpanel .sg .chip.on{background:linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,.12));color:#fff;font-weight:650;box-shadow:inset 0 1px 0 rgba(255,255,255,.50),inset 0 0 0 1px rgba(255,255,255,.14),0 3px 12px rgba(0,0,0,.35)}
+@media (min-width:601px){.dark .fpanel .segp{flex-direction:row}.dark .fpanel .sg{flex:1}}
+/* buscador: hundido dentro del panel */
+.dark .fpanel .search,.dark .fpanel .ownb{height:46px;background:rgba(0,0,0,.26);border:1px solid rgba(255,255,255,.10);box-shadow:inset 0 1px 3px rgba(0,0,0,.40)}
+.dark .fpanel .search svg{color:var(--pe2)}
+.dark .fpanel .fgrid{gap:6px}.dark .fpanel .fsel:not(.on){background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
+/* Venta / Alquiler / Temporal con su color */
+.dark .fpanel .opfit{gap:4px}.dark .fpanel .opfit .chip{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 6px;font-size:12.5px;min-width:0}.dark .fpanel .opfit .cnt{margin-left:3px;font-size:11.5px}
+.dark .fpanel .opc .chip[data-v=Venta]::before,.dark .fpanel .opc .chip[data-v=Alquiler]::before,.dark .fpanel .opc .chip[data-v=Temporal]::before{content:"";width:6px;height:6px;border-radius:50%;margin-right:4px;flex-shrink:0;background:#93C5FD}
+.dark .fpanel .opc .chip[data-v=Alquiler]::before{background:#FCD34D}.dark .fpanel .opc .chip[data-v=Temporal]::before{background:#C4B5FD}
+.dark .fpanel .opc .chip.fon[data-v=Venta]{background:linear-gradient(180deg,rgba(96,165,250,.55),rgba(37,99,235,.42))!important;border-color:rgba(147,197,253,.7)!important}
+.dark .fpanel .opc .chip.fon[data-v=Alquiler]{background:linear-gradient(180deg,rgba(245,180,40,.52),rgba(180,110,10,.42))!important;border-color:rgba(252,211,77,.7)!important}
+.dark .fpanel .opc .chip.fon[data-v=Temporal]{background:linear-gradient(180deg,rgba(167,139,250,.55),rgba(109,40,217,.40))!important;border-color:rgba(196,181,253,.7)!important}
+/* tarjetas de propiedades: franjas y burbuja de interesados con vidrio */
+.dark .prb{background:linear-gradient(90deg,rgba(120,130,140,.55),rgba(120,130,140,.06))}
+.dark .sb-Disponible{background:linear-gradient(90deg,rgba(22,163,74,.62),rgba(22,163,74,.06))}.dark .sb-Reservada{background:linear-gradient(90deg,rgba(234,120,20,.62),rgba(234,120,20,.06))}
+.dark .sb-Alquilada,.dark .sb-Vendida{background:linear-gradient(90deg,rgba(220,38,38,.60),rgba(220,38,38,.06))}.dark .sb-A{background:linear-gradient(90deg,rgba(202,138,4,.62),rgba(202,138,4,.06))}
+.dark .prop{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.30);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.dark .prpb{border-color:rgba(255,255,255,.30);background:rgba(255,255,255,.05);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 18px rgba(0,0,0,.3)}
+.dark .prpi{background:linear-gradient(180deg,rgba(78,176,192,.78),rgba(27,107,119,.70) 55%,rgba(18,80,90,.74));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 1px rgba(159,221,230,.18)}
+.dark .prpi.zero{background:rgba(255,255,255,.06)}
+.dark .prc2{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.dark .pband{background:linear-gradient(90deg,rgba(27,107,119,.75),rgba(27,107,119,.06))}
+/* Ficha: la foto arriba, su color difuminado de fondo y el panel de vidrio montado encima */
+.dark .famb{display:block;position:absolute;left:0;right:0;top:0;height:1000px;z-index:-1;pointer-events:none;overflow:hidden;
+  -webkit-mask-image:linear-gradient(180deg,#000 0,#000 40%,transparent 100%);mask-image:linear-gradient(180deg,#000 0,#000 40%,transparent 100%)}
+.dark .famb::before{content:"";position:absolute;inset:-90px;background:var(--amb) center/cover no-repeat;filter:blur(60px) saturate(1.7) brightness(.5);transform:translateZ(0)}
+.dark .fhero{display:block;margin:-16px -16px 0;height:230px;background:#0A1A1E center/cover no-repeat;
+  -webkit-mask-image:linear-gradient(180deg,#000 0,#000 52%,transparent 100%);mask-image:linear-gradient(180deg,#000 0,#000 52%,transparent 100%)}
+.dark .fpanel.over{margin-top:-112px}
+.dark .fdata{padding:11px 10px}.dark .fdata .rowtop{column-gap:6px}.dark .fdata .rowtop>span{gap:5px!important}.dark .fdata .rowtop .opk{gap:5px;padding:4px 7px;font-size:10.5px;letter-spacing:.04em}.dark .fdata .rowtop .opk::before{width:6px;height:6px}.dark .fdata .rowtop .stbtn{height:30px;padding:0 8px;font-size:12px}.dark .fdata .rowtop .dchip{height:30px;padding:0 9px 0 7px;gap:5px;font-size:12.5px}.dark .fdata .rowtop .cnt-btn{height:30px;padding:0 9px;gap:4px;font-size:13px}
+.dark .fdata .rowtop .badge,.dark .fdata .opk{box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.dark .fdata .gl{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.dark .fdata .fname{background:none;border:0;box-shadow:none;padding:2px 4px!important}
+.dark .fdata .fnm{font-size:21px!important;font-weight:700!important;line-height:1.2!important}
+.dark .fdata .floc{font-size:13.5px!important;color:#C9DEE3}
+.dark .fdata .pr{background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.10);border-radius:18px;box-shadow:inset 0 1px 3px rgba(0,0,0,.40)}
+.dark .fdata .pr>button{padding:10px 14px}.dark .fdata .pr>button+button{border-left-color:rgba(255,255,255,.10)}
+@media (min-width:760px){.dark .fhero{margin:0;border-radius:26px}.dark .fpanel.over{margin:-112px 16px 0}}
+/* modo liviano y sin desenfoque: fondos firmes */
+.dark.lite .fpanel{background:rgb(12,38,44);-webkit-backdrop-filter:none;backdrop-filter:none}.dark.lite .famb{display:none}.dark.lite .ov{-webkit-backdrop-filter:none;backdrop-filter:none}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.dark .fpanel{background:rgb(12,38,44)}.dark .g,.dark .card{background:rgba(10,22,26,.95)}.dark .gl{background:rgba(18,32,36,.96)}}
+@media (prefers-reduced-transparency:reduce){.dark .g,.dark .card{background:rgb(12,22,26)}.dark .gl{background:rgb(20,32,36)}.dark .fpanel{background:rgb(12,38,44)}.dark .top{background:#0E1C20}.dark nav.tabs{background:rgb(8,16,18)}.dark .famb{display:none}}
 @media (prefers-reduced-motion:reduce){.sheet,.ov,.toast,.chip,.sw::after{transition:none}}
 @media (min-width:700px){.stats{padding:18px 10px}}
 </style>

@@ -60,6 +60,7 @@ const BANOS_MIN = [['', 'Cualquiera'], ['1', '1 o más'], ['2', '2 o más'], ['3
 const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
 const stCls = (s) => 'st-' + String(s || '').split(' ')[0];
 const ICON = {
+  pin: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
   gdrive: '<svg viewBox="0 0 87.3 78" aria-hidden="true"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5z" fill="#00ac47"/><path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/><path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></svg>',
   pen: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
   stop: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>',
@@ -213,11 +214,11 @@ async function loadAll() {
 /* Publicaciones: dónde está publicada cada oferta (Zona Prop, La Voz, etc.). Si falla no rompe el resto. */
 async function loadPubs() {
   try {
-    const [pb, im, pc] = await Promise.all([sb.from('crm_publications').select('*'), sb.from('braier_property_images').select('property_id'), sb.from('crm_changes').select('property_id,operation,fecha_registro').or('categoria.eq.Precio,concepto.ilike.*precio*').order('fecha_registro', { ascending: false }).limit(2000)]);
+    const [pb, im, pc] = await Promise.all([sb.from('crm_publications').select('*'), sb.from('braier_property_images').select('property_id,url,sort_order'), sb.from('crm_changes').select('property_id,operation,fecha_registro').or('categoria.eq.Precio,concepto.ilike.*precio*').order('fecha_registro', { ascending: false }).limit(2000)]);
     S.priceAt = new Map(); if (pc && !pc.error) for (const r of pc.data) { const k = r.property_id + '|' + r.operation; if (!S.priceAt.has(k)) S.priceAt.set(k, r.fecha_registro); }
     if (pb.error) throw pb.error;
     S.pubs = new Map(pb.data.map((r) => [r.property_id + '|' + r.operation + '|' + r.lugar, r])); S.pubOk = true;
-    S.imgs = new Map(); if (!im.error) for (const r of im.data) S.imgs.set(r.property_id, (S.imgs.get(r.property_id) || 0) + 1);
+    S.imgs = new Map(); S.foto = new Map(); if (!im.error) for (const r of im.data) { S.imgs.set(r.property_id, (S.imgs.get(r.property_id) || 0) + 1); const f = S.foto.get(r.property_id); if (r.url && (!f || (r.sort_order ?? 0) < (f.sort_order ?? 0))) S.foto.set(r.property_id, r); }
   } catch (e) { console.warn('pubs', e); S.pubOk = false; }
   try {
     const dr = await sb.from('crm_drive_fotos').select('*');
@@ -360,10 +361,10 @@ function globalSearch(q) {
 function vProps() {
   top('Propiedades', `${S.offers.length} ofertas en ${new Set(S.details.map((d) => d.bp_physical_id)).size} propiedades`);
   $('#main').innerHTML = `<div class="view">
-    ${segProps('propiedades')}
-    <label class="search g">${ICON.search}<input id="pq" placeholder="Buscar por nombre o barrio" value="${esc(S.q)}" aria-label="Buscar propiedad"></label>
-    <div class="chips opc opfit">${OPS.map((o) => `<button class="chip ${S.op === o ? 'on' : ''} ${S.op === o && o !== 'Todas' ? 'fon' : ''}" data-act="op" data-v="${o}">${o}<span class="cnt" data-c="${o}"></span></button>`).join('')}</div>
-    ${S.owners.length ? `<div class="chips"><button class="chip ${S.ownF !== 'todos' ? 'on fon' : ''}" data-act="ownf">Propietario: ${esc(ownFLabel())}</button></div>` : ''}
+    <div class="fpanel">${segProps('propiedades')}
+    <div class="srow"><label class="search g">${ICON.search}<input id="pq" placeholder="${S.owners.length ? 'Nombre o barrio' : 'Buscar por nombre o barrio'}" value="${esc(S.q)}" aria-label="Buscar propiedad"></label>
+    ${S.owners.length ? `<button class="ownb ${S.ownF !== 'todos' ? 'on' : ''}" data-act="ownf" aria-label="Propietario: ${esc(ownFLabel())}"><small>Propietario</small><b>${esc(ownFLabel())}</b></button>` : ''}</div>
+    <div class="chips opc opfit">${OPS.map((o) => `<button class="chip ${S.op === o ? 'on' : ''} ${S.op === o && o !== 'Todas' ? 'fon' : ''}" data-act="op" data-v="${o}">${o}<span class="cnt" data-c="${o}"></span></button>`).join('')}</div></div>
     <div class="list" id="plist"></div></div>`;
   const inp = $('#pq');
   inp.addEventListener('input', debounce(() => { S.q = inp.value; listProps(); }, 150));
@@ -424,14 +425,14 @@ async function assignOwner(o, ownerId) {
 }
 function vOwners() {
   top('Propiedades', 'Propietarios (solo interno)');
-  if (!S.ownOk) { $('#main').innerHTML = `<div class="view">${segProps('propietarios')}<p class="empty">Los propietarios todavía no están disponibles.</p></div>`; return; }
+  if (!S.ownOk) { $('#main').innerHTML = `<div class="view"><div class="fpanel">${segProps('propietarios')}</div><p class="empty">Los propietarios todavía no están disponibles.</p></div>`; return; }
   const sin = S.offers.filter((o) => !o.d.owner_id);
   const card = (own) => {
     const list = S.offers.filter((o) => o.d.owner_id === own.id);
     const names = [...new Set(list.map((o) => o.name))].slice(0, 3).join(' · ');
     return `<button class="item card" data-act="own" data-id="${esc(own.id)}" style="text-align:left;width:100%"><div class="row"><p class="t" style="margin:0">${esc(own.nombre)}</p><span class="mu" style="font-size:13px">${physCount(list)} ${physCount(list) === 1 ? 'propiedad' : 'propiedades'}</span></div>${names ? `<p class="s" style="margin:6px 0 0">${esc(names)}${list.length > 3 ? '…' : ''}</p>` : ''}</button>`;
   };
-  $('#main').innerHTML = `<div class="view">${segProps('propietarios')}
+  $('#main').innerHTML = `<div class="view"><div class="fpanel">${segProps('propietarios')}</div>
     <button class="btn2" data-act="ownNew">+ Nuevo propietario</button>
     <div class="list">${S.owners.map(card).join('') || '<p class="empty">Todavía no cargaste propietarios.</p>'}
     ${sin.length ? `<button class="item card" data-act="ownf2" style="text-align:left;width:100%"><div class="row"><p class="t" style="margin:0">A confirmar</p><span class="mu" style="font-size:13px">${physCount(sin)} ${physCount(sin) === 1 ? 'propiedad' : 'propiedades'}</span></div><p class="s" style="margin:6px 0 0">Sin propietario cargado. Se asigna desde la ficha de cada una.</p></button>` : ''}</div></div>`;
@@ -506,7 +507,7 @@ function pubGet(o, k) {
 const daysAgo = (iso) => iso ? Math.floor((Date.now() - new Date(iso)) / 864e5) : 0;
 function vPubs() {
   top('Publicaciones', 'Dónde está publicada cada propiedad');
-  if (!S.pubOk) { $('#main').innerHTML = `<div class="view">${segProps('publicaciones')}<p class="empty">No se pudieron cargar las publicaciones. Probá de nuevo en un rato.</p></div>`; return; }
+  if (!S.pubOk) { $('#main').innerHTML = `<div class="view"><div class="fpanel">${segProps('publicaciones')}</div><p class="empty">No se pudieron cargar las publicaciones. Probá de nuevo en un rato.</p></div>`; return; }
   const F = S.pubF, all = pubOffers();
   const zonas = ['Todas', ...[...new Set(all.map((o) => o.d.zona || 'Sin barrio'))].sort((a, b) => a.localeCompare(b, 'es'))];
   const sum = PUB_L.map((l) => {
@@ -515,7 +516,7 @@ function vPubs() {
     return `<div class="pubs-s g"><b>${l.n}</b><span class="n ${m ? 'bad' : 'ok'}">${m} <small>${m === 1 ? 'falta' : 'faltan'}</small></span><small class="mu">${d} ${d === 1 ? 'desactualizada' : 'desactualizadas'}</small></div>`;
   }).join('');
   $('#main').innerHTML = `<div class="view">
-    ${segProps('publicaciones')}
+    <div class="fpanel">${segProps('publicaciones')}</div>
     <div class="pubs-sum">${sum}</div>
     <div class="chips" style="flex-wrap:wrap">
       <button class="chip ${F.miss ? 'on pubf-miss' : ''}" data-act="pubf" data-v="miss">Me falta publicar</button>
@@ -613,7 +614,7 @@ function vFalt() {
   }).join('');
   const listas = all.filter((o) => !falMiss(o)).length;
   $('#main').innerHTML = `<div class="view">
-    ${segProps('faltantes')}
+    <div class="fpanel">${segProps('faltantes')}</div>
     <div class="pubs-sum">${sum}<div class="pubs-s g"><b>Completas</b><span class="n ok">${listas} <small>de ${all.length}</small></span><small class="mu">Tienen todo listo</small></div></div>
     <div class="chips" style="flex-wrap:wrap">
       <button class="chip ${F.miss ? 'on pubf-miss' : ''}" data-act="falf" data-v="miss">Me falta algo</button>
@@ -809,17 +810,21 @@ function vFicha(key) {
     : `<button class="dchip gl add" data-act="editD" data-k="drive_url" data-l="${DETAIL_LABEL.drive_url}" aria-label="Agregar el enlace a las fotos en Drive">${ICON.drive}+ Fotos</button>`;
   const lastCh = S.changes.find((c) => c.property_id === o.pid && c.operation === o.op);
   const dl = datosLine(d), nCom = (d.comodidades || []).length, pending = infoPend(o).length;
-  $('#main').innerHTML = `<div class="view">
+  const fAmb = fotoUrl(o.pid, 240), fBig = fotoUrl(o.pid, 900);
+  $('#main').innerHTML = `<div class="view ficha">
+    ${fBig ? `<div class="famb" style="--amb:url(${esc(fAmb)})" aria-hidden="true"></div><div class="fhero" style="background-image:url(${esc(fBig)})" aria-hidden="true"></div>` : ''}
+    <div class="fpanel fdata ${fBig ? 'over' : ''}">
     <div class="row rowtop">
       <span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><button class="badge stbtn ${stCls(o.status)}" data-act="statusPick" aria-label="Cambiar el estado">${esc(o.status)} ▾</button></span>
       <span style="display:flex;align-items:center;gap:8px;flex-shrink:0">${dchip}<button class="gl cnt-btn" data-act="leadsOf" aria-label="${nCli} ${nCli === 1 ? 'interesado' : 'interesados'}">${ICON.users}${nCli}</button></span>
     </div>
-    <button class="g" style="padding:12px 16px;text-align:left;display:flex;justify-content:space-between;gap:10px" data-act="editName">
-      <span style="min-width:0"><span style="display:block;font-size:19px;font-weight:650;line-height:1.3">${esc(o.name)}</span><span class="mu" style="display:block;font-size:13px;margin-top:2px">${esc(o.loc || 'Agregar ubicación')}</span></span>${ICON.pen}</button>
-    ${pregBox(o)}
-    ${infoBox(o)}
+    <button class="g fname" style="padding:12px 16px;text-align:left;display:flex;justify-content:space-between;gap:10px" data-act="editName">
+      <span style="min-width:0"><span class="fnm" style="display:block;font-size:19px;font-weight:650;line-height:1.3">${esc(o.name)}</span><span class="mu floc" style="display:block;font-size:13px;margin-top:2px">${ICON.pin}${esc(o.loc || 'Agregar ubicación')}</span></span>${ICON.pen}</button>
     <div class="pr gl"><button data-act="editPrice"><p class="sm" style="margin:0">${o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler mensual'}</p><p class="pv ${o.price ? '' : 'ph'}">${esc(o.price || 'Completar')}</p></button>
       <button data-act="editD" data-k="expensas" data-l="Expensas"><p class="sm" style="margin:0">Expensas</p><p class="pv ${d.expensas ? '' : 'ph'}">${esc(d.expensas || 'Completar')}</p></button></div>
+    </div>
+    ${pregBox(o)}
+    ${infoBox(o)}
     ${(() => { const w = numCheck(o); return w.length ? `<div class="warnbox"><p class="t">Revisá los números</p>${w.map((x) => `<p class="d">• ${esc(x.t)}</p>`).join('')}<div class="wbtns"><button class="link" data-act="goCond">Ir a Condiciones y requisitos</button><button class="wsend" data-act="avisar" ${avisoReciente(o, w) ? 'disabled' : ''}>${avisoReciente(o, w) ? 'Aviso enviado a ' + otroNombre() : 'Avisarle a ' + otroNombre()}</button></div></div>` : ''; })()}
     <details class="g dp" data-d="${esc(key + '|dp')}" ${fOpen(key, 'dp') ? 'open' : ''}><summary><span class="dl ${dl ? '' : 'ph'}">${esc(dl || 'Completar datos principales')}</span><span class="link">Editar</span></summary>
       <div class="grid2" style="padding:0 14px 14px">${TILES.map(([k, l]) => tile(k, l)).join('')}</div></details>
@@ -842,6 +847,8 @@ function vFicha(key) {
     <p class="mu" style="margin:0;font-size:12px;text-align:center">${lastCh ? 'Último cambio: ' + esc(fmtDay(lastCh.fecha_registro)) + ' · ' + esc(lastCh.concepto) : 'Sin cambios registrados'}</p>
     <div style="height:84px"></div>
   </div>`;
+  // Si la foto no carga, la ficha queda como siempre (sin foto arriba).
+  if (fBig) { const im = new Image(); im.onerror = () => { document.querySelectorAll('.fhero,.famb').forEach((x) => x.remove()); $('.fdata')?.classList.remove('over'); }; im.src = fBig; }
   $('#shareBar').innerHTML = `<div class="sharebar"><button class="btn" data-act="share" style="height:52px;border-radius:18px;box-shadow:0 10px 30px rgba(2,14,18,.40)">${ICON.share}Compartir ficha</button></div>`;
 }
 
@@ -865,6 +872,11 @@ const opText = (op) => op === 'Venta' ? 'en venta' : op === 'Temporal' ? 'en alq
 // Precio o expensas con signo $: si el dato viene solo con números ("1.100.000") se le agrega; "USD 48.000" o "Consultar" quedan igual.
 const money = (v) => { v = String(v ?? '').trim(); return /^\d[\d.,]*(\s|$)/.test(v) ? '$' + v : v; };
 // Link a la ficha en la web. Si la propiedad tiene venta y alquiler, la web tiene una ficha por operación (id~venta / id~alquiler).
+// Foto de portada achicada por la web (Netlify): se usa de fondo difuminado y arriba de la Ficha.
+function fotoUrl(pid, w) {
+  const u = S.foto?.get(pid)?.url; if (!u) return '';
+  return `${WEB}/.netlify/images?url=${encodeURIComponent(u)}&w=${w}&q=${w < 400 ? 45 : 70}`;
+}
 function webLink(o) {
   const ops = Object.keys((o.p && o.p.commercial_offers) || {});
   const suf = ops.length > 1 ? '~' + o.op.toLowerCase() : '';
@@ -1013,7 +1025,7 @@ function vPersonas() {
   const base = S.people;
   const ofResp = (p, k) => k === 'todos' || (p.responsable || '') === k || ((k === 'uriel' || k === 'papa') && p.responsable === 'ambos');
   const nResp = (k) => base.filter((p) => ofResp(p, k)).length;
-  $('#main').innerHTML = `<div class="view">
+  $('#main').innerHTML = `<div class="view"><div class="fpanel">
     <label class="search g">${ICON.search}<input id="peq" placeholder="Buscar por nombre o teléfono" value="${esc(S.pq)}" aria-label="Buscar persona"></label>
     ${(() => {
       const ofOrig = (p, k) => !k || (p.origen || '__sin') === k;
@@ -1046,7 +1058,7 @@ function vPersonas() {
         const cur = opts.find(([k]) => k === val) || opts[0];
         return `<label class="fsel ${on ? 'on' : ''} ${id === 'prop' || (i === cells.length - 1 && cells.length % 2 === 0) ? 'wide' : ''}"><span class="fk">${lb}</span><span class="fv">${esc(cur[1])}</span><span class="fch" aria-hidden="true"></span>
           <select data-fsel="${id}" aria-label="${lb}">${optHtml(opts, val)}</select></label>`;
-      }).join('')}</div>`; })()}
+      }).join('')}</div>`; })()}</div>
     <p class="mu" id="pcount" style="margin:0;font-size:13px"></p>
     <div class="list" id="perlist"></div>
     <button class="btn2" data-act="laVoz">Importar consultas de La Voz (CSV)</button>
@@ -1485,9 +1497,9 @@ function vExternas() {
   top('Propiedades', `Captaciones externas · ${act} ${act === 1 ? 'activa' : 'activas'}`);
   const f = ['Todas', 'Venta', 'Alquiler', 'Temporal', 'Archivadas'];
   $('#main').innerHTML = `<div class="view">
-    ${segProps('externas')}
+    <div class="fpanel">${segProps('externas')}
     <label class="search g">${ICON.search}<input id="eq" placeholder="Buscar por barrio o contacto" value="${esc(S.eq)}" aria-label="Buscar captación"></label>
-    <div class="chips opc">${f.map((o) => `<button class="chip ${S.eop === o ? 'on' : ''}" data-act="eop" data-v="${o}">${o}<span class="cnt" data-c="${o}"></span></button>`).join('')}</div>
+    <div class="chips opc">${f.map((o) => `<button class="chip ${S.eop === o ? 'on' : ''}" data-act="eop" data-v="${o}">${o}<span class="cnt" data-c="${o}"></span></button>`).join('')}</div></div>
     <div class="list" id="elist"></div><div style="height:60px"></div></div>`;
   const inp = $('#eq');
   inp.addEventListener('input', debounce(() => { S.eq = inp.value; listExternas(); }, 150));
