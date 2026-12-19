@@ -357,6 +357,20 @@ function globalSearch(q) {
   if (hasPerson) { S.pq = q; location.hash = 'personas'; } else { S.q = q; S.op = 'Todas'; location.hash = 'propiedades'; }
 }
 
+// Vidrio líquido en la Ficha: al deslizar, la foto y su color de fondo se mueven más lento que los paneles y se van apagando.
+let pxRaf = 0;
+window.addEventListener('scroll', () => {
+  if (pxRaf) return;
+  pxRaf = requestAnimationFrame(() => {
+    pxRaf = 0;
+    const h = document.querySelector('.fhero'), a = document.querySelector('.famb'); if (!h && !a) return;
+    const root = document.documentElement; if (!root.classList.contains('dark') || root.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const y = Math.max(0, Math.min(window.scrollY, 1200));
+    if (h) { h.style.transform = `translate3d(0,${(y * 0.5).toFixed(1)}px,0)`; h.style.opacity = String(Math.max(0, 1 - y / 650).toFixed(3)); }
+    if (a) { a.style.transform = `translate3d(0,${(-y * 0.35).toFixed(1)}px,0)`; a.style.opacity = String(Math.max(0.15, 1 - y / 1100).toFixed(3)); }
+  });
+}, { passive: true });
+
 /* ---------- Propiedades ---------- */
 function vProps() {
   top('Propiedades', `${S.offers.length} ofertas en ${new Set(S.details.map((d) => d.bp_physical_id)).size} propiedades`);

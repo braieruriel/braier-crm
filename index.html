@@ -459,6 +459,33 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
 .dark .fdata .pr{background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.10);border-radius:18px;box-shadow:inset 0 1px 3px rgba(0,0,0,.40)}
 .dark .fdata .pr>button{padding:10px 14px}.dark .fdata .pr>button+button{border-left-color:rgba(255,255,255,.10)}
 @media (min-width:760px){.dark .fhero{margin:0;border-radius:26px}.dark .fpanel.over{margin:-112px 16px 0}}
+/* ===== Vidrio que se nota (v2): luces quietas en el fondo y burbujas claras que las dejan ver al deslizar ===== */
+.dark .bgfx::after{content:"";position:absolute;inset:0;filter:blur(20px);background:
+  radial-gradient(circle 120px at 86% 15%,rgba(130,200,216,.55),rgba(130,200,216,.18) 55%,transparent 100%),
+  radial-gradient(circle 100px at 9% 32%,rgba(226,233,236,.40),rgba(226,233,236,.13) 55%,transparent 100%),
+  radial-gradient(circle 150px at 80% 52%,rgba(50,140,154,.55),rgba(50,140,154,.18) 55%,transparent 100%),
+  radial-gradient(circle 115px at 16% 72%,rgba(196,206,211,.38),rgba(196,206,211,.12) 55%,transparent 100%),
+  radial-gradient(circle 130px at 94% 92%,rgba(120,180,196,.42),rgba(120,180,196,.14) 55%,transparent 100%)}
+.dark .g,.dark .card{background:linear-gradient(160deg,rgba(255,255,255,.15) 0%,rgba(255,255,255,.06) 34%,rgba(255,255,255,.025) 66%,rgba(255,255,255,.06) 100%);border:1px solid rgba(255,255,255,.20);
+  -webkit-backdrop-filter:blur(16px) saturate(135%);backdrop-filter:blur(16px) saturate(135%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 1px 0 0 rgba(255,255,255,.10),inset 0 -1px 0 rgba(255,255,255,.10),inset 0 0 22px rgba(255,255,255,.035),0 14px 34px rgba(0,0,0,.34)}
+.dark .gl{background:linear-gradient(160deg,rgba(255,255,255,.18) 0%,rgba(255,255,255,.08) 40%,rgba(255,255,255,.05) 100%);border:1px solid rgba(255,255,255,.22);
+  -webkit-backdrop-filter:blur(16px) saturate(135%);backdrop-filter:blur(16px) saturate(135%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.44),inset 0 -1px 0 rgba(255,255,255,.10),0 10px 26px rgba(0,0,0,.30)}
+.dark .top{background:linear-gradient(180deg,rgba(26,40,46,.66),rgba(26,40,46,.44));-webkit-backdrop-filter:blur(20px) saturate(135%);backdrop-filter:blur(20px) saturate(135%);border-bottom:1px solid rgba(255,255,255,.16);box-shadow:inset 0 -1px 0 rgba(255,255,255,.06),0 10px 30px rgba(0,0,0,.22)}
+.dark nav.tabs{background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 50%,rgba(255,255,255,.08));-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border-color:rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.44),inset 0 -1px 0 rgba(255,255,255,.10),0 14px 36px rgba(0,0,0,.40)}
+.dark .fpanel{background:linear-gradient(155deg,rgba(110,200,218,.32) 0%,rgba(44,132,148,.20) 48%,rgba(24,86,98,.30) 100%);
+  -webkit-backdrop-filter:blur(16px) saturate(135%);backdrop-filter:blur(16px) saturate(135%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.50),inset 0 0 0 1px rgba(255,255,255,.18),inset 0 -1px 0 rgba(255,255,255,.12),inset 0 0 30px rgba(160,230,240,.06),0 18px 44px rgba(0,0,0,.38)}
+.dark .fpanel::before{background:radial-gradient(120% 60% at 0% 0%,rgba(255,255,255,.22),transparent 50%),radial-gradient(80% 50% at 100% 100%,rgba(160,230,240,.14),transparent 60%)}
+.dark .fpanel .search,.dark .fpanel .ownb{background:rgba(0,0,0,.22)}
+.dark .chip{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.20);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.dark .btn2{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06));border-color:rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.36);-webkit-backdrop-filter:blur(16px) saturate(135%);backdrop-filter:blur(16px) saturate(135%)}
+/* Ficha: la foto y su color se mueven más lento que los paneles (se ve pasar por el vidrio) */
+.dark .fhero{position:relative;z-index:-1;will-change:transform,opacity}
+.dark .famb{position:fixed;height:100vh;will-change:transform,opacity}
+.dark.lite .bgfx::after{filter:none}
+@media (prefers-reduced-transparency:reduce){.dark .bgfx::after{display:none}}
 /* modo liviano y sin desenfoque: fondos firmes */
 .dark.lite .bgfx::before{filter:none;opacity:.8}.dark.lite .fpanel{background:rgb(12,38,44);-webkit-backdrop-filter:none;backdrop-filter:none}.dark.lite .famb{display:none}.dark.lite .ov{-webkit-backdrop-filter:none;backdrop-filter:none}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.dark .fpanel{background:rgb(12,38,44)}.dark .g,.dark .card{background:rgba(10,22,26,.95)}.dark .gl{background:rgba(18,32,36,.96)}}
