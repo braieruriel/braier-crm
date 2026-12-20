@@ -486,6 +486,54 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
 .dark .famb{position:fixed;height:100vh;will-change:transform,opacity}
 .dark.lite .bgfx::after{filter:none}
 @media (prefers-reduced-transparency:reduce){.dark .bgfx::after{display:none}}
+/* ===== Vidrio ahumado (v3): burbujas grises, más oscuras que el fondo; más oscuras cuanto más importantes ===== */
+/* paneles grandes: los más transparentes */
+.dark .fpanel{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 45%,rgba(255,255,255,0)),rgba(14,16,18,.40);
+  -webkit-backdrop-filter:blur(22px) saturate(115%);backdrop-filter:blur(22px) saturate(115%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.09),0 18px 44px rgba(0,0,0,.32)}
+.dark .fpanel::before{background:radial-gradient(120% 60% at 0% 0%,rgba(255,255,255,.08),transparent 50%)}
+.dark .fdata{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 45%,rgba(255,255,255,0)),rgba(14,16,18,.50)}
+/* tarjetas y cajas */
+.dark .g,.dark .card{background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.012) 40%,rgba(255,255,255,0)),rgba(16,18,20,.54);border:1px solid rgba(255,255,255,.10);
+  -webkit-backdrop-filter:blur(20px) saturate(115%);backdrop-filter:blur(20px) saturate(115%);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 12px 30px rgba(0,0,0,.30)}
+.dark .gl{background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.01) 45%),rgba(14,16,18,.60);border:1px solid rgba(255,255,255,.12);
+  -webkit-backdrop-filter:blur(20px) saturate(115%);backdrop-filter:blur(20px) saturate(115%);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 8px 22px rgba(0,0,0,.28)}
+/* botones y burbujas chicas: los más oscuros */
+.dark .chip,.dark .fsel{background:rgba(10,12,14,.58);border-color:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.dark .chip.on{background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.13));border-color:rgba(255,255,255,.34);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.40),0 4px 14px rgba(0,0,0,.30)}
+.dark .chip.fon,.dark .fsel.on,.dark .ownb.on{background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.13))!important;border-color:rgba(255,255,255,.40)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.40),0 4px 14px rgba(0,0,0,.30)!important}
+.dark .btn2{background:rgba(10,12,14,.60);border-color:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 6px 18px rgba(0,0,0,.25);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.dark .btn:not(.wa):not(.btnk){background-color:#17525B;border-color:rgba(255,255,255,.16);background-image:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0) 60%)}
+.dark .sharebar .btn{background-color:rgba(20,72,80,.86)!important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-color:rgba(255,255,255,.18)}
+/* dentro de los paneles: buscador y bandejas hundidas, elegida en vidrio claro */
+.dark .fpanel .search,.dark .fpanel .ownb,.dark .fpanel .sg{background:rgba(0,0,0,.34);border-color:rgba(255,255,255,.08)}
+.dark .fpanel .fsel:not(.on){background:rgba(0,0,0,.30);border-color:rgba(255,255,255,.08)}
+.dark .fpanel .sg .chip:not(.on){background:transparent}
+.dark .fpanel .sg .chip.on{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.14))}
+.dark .fpanel .search svg{color:rgba(237,244,246,.75)}
+/* encabezado: franja de vidrio ahumado con una línea de luz abajo */
+.dark .top{background:linear-gradient(180deg,rgba(8,10,12,.66),rgba(8,10,12,.46));-webkit-backdrop-filter:blur(24px) saturate(120%);backdrop-filter:blur(24px) saturate(120%);border-bottom:1px solid rgba(255,255,255,.08);box-shadow:0 10px 30px rgba(0,0,0,.30)}
+.dark .top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;pointer-events:none;background:linear-gradient(90deg,rgba(140,205,218,0),rgba(140,205,218,.55) 28%,rgba(255,255,255,.55) 50%,rgba(140,205,218,.55) 72%,rgba(140,205,218,0))}
+.dark .top h1{text-shadow:0 1px 10px rgba(0,0,0,.35)}
+.dark .top .back{background:rgba(255,255,255,.10);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.10)}
+/* menú de abajo: vidrio oscuro con buen contraste */
+.dark nav.tabs{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 60%),rgba(10,12,14,.74);-webkit-backdrop-filter:blur(24px) saturate(120%);backdrop-filter:blur(24px) saturate(120%);border-color:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 36px rgba(0,0,0,.45)}
+.dark nav.tabs a{color:rgba(237,244,246,.80)}
+.dark nav.tabs a.on{background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.11));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 0 0 1px rgba(255,255,255,.12)}
+/* Ficha: burbujas de arriba (operación, estado, Fotos, interesados) oscuras para que se lean sobre la foto */
+.dark .fdata .rowtop .opk,.dark .fdata .rowtop .badge,.dark .fdata .rowtop .gl{background-color:rgba(8,10,12,.74)!important;background-image:var(--tint,none)!important;border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 8px rgba(0,0,0,.25)}
+.dark .opk-Venta{--tint:linear-gradient(rgba(96,165,250,.22),rgba(96,165,250,.22))}.dark .opk-Alquiler{--tint:linear-gradient(rgba(245,180,40,.20),rgba(245,180,40,.20))}.dark .opk-Temporal{--tint:linear-gradient(rgba(167,139,250,.22),rgba(167,139,250,.22))}
+.dark .fdata .opk-Venta{border-color:rgba(147,197,253,.55)}.dark .fdata .opk-Alquiler{border-color:rgba(252,211,77,.55)}.dark .fdata .opk-Temporal{border-color:rgba(196,181,253,.55)}
+.dark .st-Disponible{--tint:linear-gradient(rgba(110,231,183,.18),rgba(110,231,183,.18))}.dark .st-Reservada{--tint:linear-gradient(rgba(244,114,182,.20),rgba(244,114,182,.20))}.dark .st-Suspendida,.dark .st-Baja{--tint:linear-gradient(rgba(252,165,165,.18),rgba(252,165,165,.18))}
+.dark .fdata .pr{background:rgba(0,0,0,.32);border-color:rgba(255,255,255,.08)}
+/* tarjetas de propiedades: burbuja de interesados en petróleo oscuro, datos en burbujas oscuras */
+.dark .prpb{background:rgba(10,12,14,.40);border-color:rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 18px rgba(0,0,0,.30)}
+.dark .prpi{background:linear-gradient(180deg,#22707C,#175560 55%,#124650);box-shadow:inset 0 1px 0 rgba(255,255,255,.30),inset 0 0 0 1px rgba(255,255,255,.08)}
+.dark .prpi.zero{background:rgba(255,255,255,.06)}
+.dark .prc2,.dark .scp{background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.10)}
+.dark .prop{background:rgba(0,0,0,.34);border-color:rgba(255,255,255,.28)}
+.dark .sheet{background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,0) 40%),rgba(14,16,18,.80);-webkit-backdrop-filter:blur(36px) saturate(120%);backdrop-filter:blur(36px) saturate(120%)}
+.dark .avatar{background:#1B5F69}
 /* modo liviano y sin desenfoque: fondos firmes */
 .dark.lite .bgfx::before{filter:none;opacity:.8}.dark.lite .fpanel{background:rgb(12,38,44);-webkit-backdrop-filter:none;backdrop-filter:none}.dark.lite .famb{display:none}.dark.lite .ov{-webkit-backdrop-filter:none;backdrop-filter:none}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.dark .fpanel{background:rgb(12,38,44)}.dark .g,.dark .card{background:rgba(10,22,26,.95)}.dark .gl{background:rgba(18,32,36,.96)}}
