@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.47.0';
+const VERSION = '1.48.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -329,6 +329,8 @@ function vInicio() {
     ${healthAlert()}
     <h2 style="margin-top:10px">Números</h2>
     ${chartIntent()}
+    ${chartOrigen()}
+    ${chartDemanda()}
     ${chartWeeks()}
     ${chartFunnel()}
     ${chartProps()}
@@ -1764,6 +1766,49 @@ function chartIntent() {
     <div class="leg">${cnt.map(([l, v, c]) => `<div class="lg"><i style="background:${c}"></i><span>${esc(l)}</span><span class="n">${v}</span><span class="pc">${pct(v)}</span></div>`).join('')}</div>
     ${clientes().some((p) => !p.interes) ? `<p class="mu" style="margin:12px 0 0;font-size:12px">${clientes().filter((p) => !p.interes).length} sin interés definido. Se completa en la ficha de cada persona.</p>` : ''}</div>`;
 }
+
+// De dónde llegan los leads: cuántos por origen y cuántos de ellos ya llegaron a visita o cierre. Tocar una fila abre Personas filtrado.
+const ORIG_COLS = ['#2AA9BC', '#E0A43A', '#7E8CF0', '#58C28A', '#E07F7F', '#B58BE0', '#8FC6CF', '#D4BB91', '#8896A0'];
+function chartOrigen() {
+  const cl = clientes(), tot = cl.length;
+  if (!tot) return '';
+  const m = new Map();
+  for (const p of cl) { const k = p.origen || '__sin'; const r = m.get(k) || { k, n: 0, av: 0 }; r.n++; if (p.estado === 'visita' || p.estado === 'cerrado') r.av++; m.set(k, r); }
+  const rows = [...m.values()].sort((a, b) => b.n - a.n), max = rows[0].n;
+  return `<div class="g chart"><h3>De dónde llegan los leads</h3><p class="cs">Cuántos por origen y cuántos ya tuvieron visita o cierre · tocá uno para verlos</p>
+    <div class="obars">${rows.map((r, i) => `<button class="obar" data-act="goOrig" data-o="${esc(r.k)}" aria-label="${esc(origenName(r.k === '__sin' ? '' : r.k))}: ${r.n} leads">
+      <span class="ol"><i style="background:${ORIG_COLS[Math.min(i, ORIG_COLS.length - 1)]}"></i>${esc(origenName(r.k === '__sin' ? '' : r.k))}</span>
+      <span class="ot"><span style="width:${Math.max(3, r.n / max * 100)}%;background:${ORIG_COLS[Math.min(i, ORIG_COLS.length - 1)]}"></span></span>
+      <span class="on"><b>${r.n}</b><small>${Math.round(r.n / tot * 100)}%</small></span>
+      <span class="os">${r.av ? `${r.av} con visita o cierre` : 'ninguno con visita todavía'}</span></button>`).join('')}</div></div>`;
+}
+// Oferta vs. demanda: personas que consultaron por propiedades de N dormitorios, frente a las propiedades disponibles de esos dormitorios.
+const DEM_B = [['1', '1 dorm.'], ['2', '2 dorm.'], ['3', '3 dorm.'], ['4+', '4+ dorm.'], ['?', 'Sin dato']];
+const dormB = (v) => { const n = parseInt(String(v || '').replace(/\D/g, ''), 10); return Number.isFinite(n) && n >= 1 ? (n >= 4 ? '4+' : String(n)) : '?'; };
+function chartDemanda() {
+  const op = S.demOp === 'Venta' ? 'Venta' : 'Alquiler';
+  const seg = `<div class="segtog" role="group" aria-label="Operación">${['Alquiler', 'Venta'].map((x) => `<button class="${x === op ? 'on' : ''}" data-act="demOp" data-v="${x}">${x}</button>`).join('')}</div>`;
+  const act = clientes().filter((p) => ['nuevo', 'contactado', 'visita'].includes(p.estado));
+  const dem = Object.fromEntries(DEM_B.map(([k]) => [k, new Set()])), sup = Object.fromEntries(DEM_B.map(([k]) => [k, 0]));
+  for (const l of S.links) {
+    if (l.operation !== op) continue;
+    const o = S.byKey.get(l.property_id + '|' + op), p = act.find((x) => x.id === l.person_id);
+    if (o && p) dem[dormB(o.d.dormitorios)].add(p.id);
+  }
+  for (const o of S.offers) if (o.op === op && o.status === 'Disponible') sup[dormB(o.d.dormitorios)]++;
+  const rows = DEM_B.map(([k, l]) => [k, l, dem[k].size, sup[k]]).filter(([, , d, s]) => d || s);
+  const head = `<div class="row" style="align-items:flex-start"><div><h3>Oferta vs. demanda</h3><p class="cs" style="margin-bottom:0">Personas que consultaron vs. propiedades disponibles, por dormitorios</p></div>${seg}</div>`;
+  if (!rows.length) return `<div class="g chart">${head}<p class="empty" style="padding:8px 0">Todavía no hay datos de ${op.toLowerCase()}.</p></div>`;
+  const max = Math.max(1, ...rows.flatMap(([, , d, s]) => [d, s]));
+  const lect = rows.filter(([k, , d, s]) => k !== '?' && d >= 3 && d >= s * 2).sort((a, b) => b[2] / Math.max(1, b[3]) - a[2] / Math.max(1, a[3]))[0];
+  const sob = rows.filter(([k, , d, s]) => k !== '?' && s >= 2 && s > d * 2)[0];
+  const note = lect ? `Hay mucha gente consultando por <b>${esc(lect[1])}</b> (${lect[2]}) y pocas propiedades (${lect[3]}): conviene captar de ese tipo.` : (sob ? `Hay muchas de <b>${esc(sob[1])}</b> (${sob[3]}) para pocas consultas (${sob[2]}).` : 'Oferta y demanda van parejas.');
+  return `<div class="g chart">${head}
+    <div class="dbars">${rows.map(([k, l, d, s]) => `<div class="drow"><div class="dh"><b>${esc(l)}</b><span>${d} ${d === 1 ? 'persona' : 'personas'} · ${s} ${s === 1 ? 'propiedad' : 'propiedades'}</span></div>
+      <span class="dt"><span class="dd" style="width:${d ? Math.max(3, d / max * 100) : 0}%"></span></span><span class="dt"><span class="ds" style="width:${s ? Math.max(3, s / max * 100) : 0}%"></span></span></div>`).join('')}</div>
+    <div class="key"><span><i style="background:#2AA9BC"></i>Consultaron</span><span><i style="background:#E0A43A"></i>Disponibles</span></div>
+    <p class="mu" style="margin:12px 0 0;font-size:13px">${note}</p></div>`;
+}
 function chartWeeks() {
   const mon = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
   const cur = mon(new Date()), W = 8;
@@ -2008,6 +2053,8 @@ document.addEventListener('click', async (e) => {
       if (v === 'sin') S.pf = 'nuevo'; else if (WHEN_L[v]) S.fWhen = v;
       location.hash = 'personas'; break;
     }
+    case 'goOrig': Object.assign(S, { pf: 'Todos', fResp: 'todos', fInt: 'Todas', fTipo: null, fTag: null, fOrig: b.dataset.o, fInmo: 'cli', fWhen: '', pq: '', personOffer: null, fProp: null }); location.hash = 'personas'; break;
+    case 'demOp': S.demOp = b.dataset.v; render(); break;
     case 'homePropsAll': S.homePropsAll = !S.homePropsAll; render(); break;
     case 'cardLeads': case 'cardPubs': case 'cardOwner': case 'cardDrive': {
       e.preventDefault(); e.stopPropagation();
