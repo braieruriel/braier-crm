@@ -1940,7 +1940,6 @@ function openSettings() {
   openSheet(`<div class="grab"></div><h3>Ajustes</h3>
     <p class="mu" style="margin:-6px 0 0;font-size:13px">${esc(S.user?.email || '')}</p>
     <div class="g" style="padding:2px 16px"><button class="lrow" id="lite"><span>Modo liviano<span class="mu" style="display:block;font-size:12px">Sin desenfoque, más fluidez</span></span><span class="sw ${lite ? 'on' : ''}"></span></button>
-    <button class="lrow" id="dark"><span>Modo oscuro<span class="mu" style="display:block;font-size:12px">Fondo gris con celeste petróleo</span></span><span class="sw ${darkPref() ? 'on' : ''}"></span></button>
     <button class="lrow" id="push"><span>Avisos de cambios<span class="mu" id="pushSub" style="display:block;font-size:12px;padding-right:10px">Revisando…</span></span><span class="sw"></span></button>
     <button class="lrow" id="pw"><span>Cambiar contraseña</span><span class="mu">Cambiar</span></button>
     <a class="lrow" href="${WEB}/admin/" target="_blank" rel="noopener"><span>Panel de la web</span><span class="mu">Abrir</span></a></div>
@@ -1948,7 +1947,6 @@ function openSettings() {
     <button class="btn2" id="out">Cerrar sesión</button>
     <p class="mu" style="margin:0;font-size:12px;text-align:center">CRM Braier · versión ${VERSION}</p>`);
   $('#lite').onclick = () => { const on = !litePref(); store.set('crm-lite', on ? '1' : '0'); applyTheme(); $('#lite .sw').classList.toggle('on', on); };
-  $('#dark').onclick = () => { const on = !darkPref(); store.set('crm-dark', on ? '1' : '0'); applyTheme(); $('#dark .sw').classList.toggle('on', on); };
   $('#out').onclick = async () => { await sb.auth.signOut(); location.hash = ''; location.reload(); };
   $('#pw').onclick = () => openPassword();
   $('#push').onclick = togglePush;
@@ -2100,13 +2098,12 @@ $('#loginForm').addEventListener('submit', async (e) => {
   start(data.session);
 });
 
-// Modos: oscuro = vidrio sobre gris con celeste petróleo; normal = el mismo vidrio sobre gris; liviano = el de siempre, sin desenfoque.
-const darkPref = () => store.get('crm-dark') === '1';
+// Un solo diseño: el oscuro (vidrio sobre gris con celeste petróleo). Liviano = el mismo, sin desenfoque.
 const litePref = () => store.get('crm-lite') === '1' || (!!navigator.deviceMemory && navigator.deviceMemory <= 2 && store.get('crm-lite') !== '0');
 function applyTheme() {
-  const d = darkPref(), l = litePref(), c = document.documentElement.classList;
-  c.toggle('lite', l); c.toggle('dark', d || !l); c.toggle('gris', !d && !l);
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#04090A' : l ? '#0F4552' : '#2B3033';
+  const c = document.documentElement.classList;
+  c.add('dark'); c.toggle('lite', litePref());
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = '#04090A';
 }
 applyTheme();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {}));
