@@ -366,7 +366,7 @@ window.addEventListener('scroll', () => {
     const h = document.querySelector('.fhero'), a = document.querySelector('.famb'); if (!h && !a) return;
     const root = document.documentElement; if (!root.classList.contains('dark') || root.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const y = Math.max(0, Math.min(window.scrollY, 1200));
-    if (h) { h.style.transform = `translate3d(0,${(y * 0.5).toFixed(1)}px,0)`; h.style.opacity = String(Math.max(0, 1 - y / 650).toFixed(3)); }
+    if (h) { h.style.transform = `translate3d(0,${(y * 0.5).toFixed(1)}px,0)`; h.style.opacity = String(Math.max(0, 1 - y / 900).toFixed(3)); }
     if (a) { a.style.transform = `translate3d(0,${(-y * 0.35).toFixed(1)}px,0)`; a.style.opacity = String(Math.max(0.15, 1 - y / 1100).toFixed(3)); }
   });
 }, { passive: true });
@@ -824,7 +824,7 @@ function vFicha(key) {
     : `<button class="dchip gl add" data-act="editD" data-k="drive_url" data-l="${DETAIL_LABEL.drive_url}" aria-label="Agregar el enlace a las fotos en Drive">${ICON.drive}+ Fotos</button>`;
   const lastCh = S.changes.find((c) => c.property_id === o.pid && c.operation === o.op);
   const dl = datosLine(d), nCom = (d.comodidades || []).length, pending = infoPend(o).length;
-  const fAmb = fotoUrl(o.pid, 240), fBig = fotoUrl(o.pid, 900);
+  const fAmb = fotoUrl(o.pid, 240), fBig = fotoUrl(o.pid, ...heroSize());
   $('#main').innerHTML = `<div class="view ficha">
     ${fBig ? `<div class="famb" style="--amb:url(${esc(fAmb)})" aria-hidden="true"></div><div class="fhero" style="background-image:url(${esc(fBig)})" aria-hidden="true"></div>` : ''}
     <div class="fpanel fdata ${fBig ? 'over' : ''}">
@@ -887,9 +887,14 @@ const opText = (op) => op === 'Venta' ? 'en venta' : op === 'Temporal' ? 'en alq
 const money = (v) => { v = String(v ?? '').trim(); return /^\d[\d.,]*(\s|$)/.test(v) ? '$' + v : v; };
 // Link a la ficha en la web. Si la propiedad tiene venta y alquiler, la web tiene una ficha por operación (id~venta / id~alquiler).
 // Foto de portada achicada por la web (Netlify): se usa de fondo difuminado y arriba de la Ficha.
-function fotoUrl(pid, w) {
+function fotoUrl(pid, w, h) {
   const u = S.foto?.get(pid)?.url; if (!u) return '';
-  return `${WEB}/.netlify/images?url=${encodeURIComponent(u)}&w=${w}&q=${w < 400 ? 45 : 70}`;
+  return `${WEB}/.netlify/images?url=${encodeURIComponent(u)}&w=${w}${h ? `&h=${h}&fit=cover` : ''}&q=${w < 400 && !h ? 45 : 70}`;
+}
+// Foto grande de la Ficha: más o menos media pantalla, pedida justa para que se vea nítida.
+function heroSize() {
+  const d = Math.min(window.devicePixelRatio || 1, 2), h = Math.round(Math.min(Math.max(window.innerHeight * 0.5, 260), 560));
+  return [Math.round(Math.min(window.innerWidth, 900) * d), Math.round(h * d)];
 }
 function webLink(o) {
   const ops = Object.keys((o.p && o.p.commercial_offers) || {});
@@ -1921,19 +1926,19 @@ async function togglePush() {
   const now = await pushState(); $('#push .sw')?.classList.toggle('on', now === 'on'); const sub = $('#pushSub'); if (sub) sub.textContent = pushSubtitle(now);
 }
 function openSettings() {
-  const lite = document.documentElement.classList.contains('lite');
+  const lite = litePref();
   openSheet(`<div class="grab"></div><h3>Ajustes</h3>
     <p class="mu" style="margin:-6px 0 0;font-size:13px">${esc(S.user?.email || '')}</p>
     <div class="g" style="padding:2px 16px"><button class="lrow" id="lite"><span>Modo liviano<span class="mu" style="display:block;font-size:12px">Sin desenfoque, más fluidez</span></span><span class="sw ${lite ? 'on' : ''}"></span></button>
-    <button class="lrow" id="dark"><span>Modo oscuro<span class="mu" style="display:block;font-size:12px">Fondo y tarjetas mucho más oscuros</span></span><span class="sw ${document.documentElement.classList.contains('dark') ? 'on' : ''}"></span></button>
+    <button class="lrow" id="dark"><span>Modo oscuro<span class="mu" style="display:block;font-size:12px">Fondo gris con celeste petróleo</span></span><span class="sw ${darkPref() ? 'on' : ''}"></span></button>
     <button class="lrow" id="push"><span>Avisos de cambios<span class="mu" id="pushSub" style="display:block;font-size:12px;padding-right:10px">Revisando…</span></span><span class="sw"></span></button>
     <button class="lrow" id="pw"><span>Cambiar contraseña</span><span class="mu">Cambiar</span></button>
     <a class="lrow" href="${WEB}/admin/" target="_blank" rel="noopener"><span>Panel de la web</span><span class="mu">Abrir</span></a></div>
     ${syncSummary()}
     <button class="btn2" id="out">Cerrar sesión</button>
     <p class="mu" style="margin:0;font-size:12px;text-align:center">CRM Braier · versión ${VERSION}</p>`);
-  $('#lite').onclick = () => { const on = !document.documentElement.classList.contains('lite'); document.documentElement.classList.toggle('lite', on); store.set('crm-lite', on ? '1' : '0'); $('#lite .sw').classList.toggle('on', on); };
-  $('#dark').onclick = () => { const on = !document.documentElement.classList.contains('dark'); setDark(on); store.set('crm-dark', on ? '1' : '0'); $('#dark .sw').classList.toggle('on', on); };
+  $('#lite').onclick = () => { const on = !litePref(); store.set('crm-lite', on ? '1' : '0'); applyTheme(); $('#lite .sw').classList.toggle('on', on); };
+  $('#dark').onclick = () => { const on = !darkPref(); store.set('crm-dark', on ? '1' : '0'); applyTheme(); $('#dark .sw').classList.toggle('on', on); };
   $('#out').onclick = async () => { await sb.auth.signOut(); location.hash = ''; location.reload(); };
   $('#pw').onclick = () => openPassword();
   $('#push').onclick = togglePush;
@@ -2086,11 +2091,14 @@ $('#loginForm').addEventListener('submit', async (e) => {
   start(data.session);
 });
 
-function setDark(on) {
-  document.documentElement.classList.toggle('dark', on);
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = on ? '#04090A' : '#0F4552';
+// Modos: oscuro = vidrio sobre gris con celeste petróleo; normal = el mismo vidrio sobre gris; liviano = el de siempre, sin desenfoque.
+const darkPref = () => store.get('crm-dark') === '1';
+const litePref = () => store.get('crm-lite') === '1' || (!!navigator.deviceMemory && navigator.deviceMemory <= 2 && store.get('crm-lite') !== '0');
+function applyTheme() {
+  const d = darkPref(), l = litePref(), c = document.documentElement.classList;
+  c.toggle('lite', l); c.toggle('dark', d || !l); c.toggle('gris', !d && !l);
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#04090A' : l ? '#0F4552' : '#2B3033';
 }
-if (store.get('crm-dark') === '1') setDark(true);
-if (store.get('crm-lite') === '1' || (navigator.deviceMemory && navigator.deviceMemory <= 2 && store.get('crm-lite') !== '0')) document.documentElement.classList.add('lite');
+applyTheme();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {}));
 sb.auth.getSession().then(({ data }) => start(data.session));
