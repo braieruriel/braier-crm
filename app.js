@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.46.1';
+const VERSION = '1.47.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -2117,5 +2117,16 @@ function applyTheme() {
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = '#04090A';
 }
 applyTheme();
+// Vidrio líquido con distorsión: solo en Chromium (Android, Chrome de compu). En iPhone/iPad queda el vidrio de siempre.
+(() => {
+  const ua = navigator.userAgent || '';
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const chromium = !!navigator.userAgentData?.brands?.some((b) => /Chromium/.test(b.brand)) || /Chrome\/|Chromium\//.test(ua);
+  if (ios || !chromium || matchMedia('(prefers-reduced-motion: reduce)').matches || matchMedia('(prefers-reduced-transparency: reduce)').matches) return;
+  const d = document.createElement('div');
+  d.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lgd" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.008 0.014" numOctaves="2" seed="7" result="n"/><feGaussianBlur in="n" stdDeviation="1.5" result="nb"/><feDisplacementMap in="SourceGraphic" in2="nb" scale="46" xChannelSelector="R" yChannelSelector="G"/></filter></svg>';
+  document.body.appendChild(d.firstChild);
+  document.documentElement.classList.add('lg-distort');
+})();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {}));
 sb.auth.getSession().then(({ data }) => start(data.session));

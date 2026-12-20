@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v64`, versión 1.46.1).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v65`, versión 1.47.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -66,3 +66,5 @@ Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones we
 **Un solo diseño y foto grande (1.45.0, 20/12/2026):** decisión de Uriel: el CRM tiene **un solo diseño, el oscuro**, para todos; se sacó el interruptor "Modo oscuro" y el modo normal gris (1.44.0). `applyTheme()` en `app.js` pone siempre `dark` y suma `lite` si está el Modo liviano (`crm-lite`), que es el mismo diseño sin desenfoque. La foto de la Ficha ocupa más o menos media pantalla (`clamp(260px,50vh,560px)`) y se pide a medida (`fotoUrl(pid, w, h)` con `fit=cover`, según `heroSize()`) para que se vea nítida. **Personas (1.44.1):** la tarjeta del cliente ya no tiene el botón del edificio para marcar inmobiliaria (se marcaba sin querer; se marca desde adentro del cliente) y muestra el teléfono abajo del nombre (`telLegible`: 351 123-4567, 11 1234-5678; si no se reconoce, como está cargado).
 
 **Vidrio translúcido y fondo que se mueve (1.46.0, 20/12/2026):** pedido de Uriel: las burbujas no pueden verse negras, tienen que dejar ver el fondo desenfocado (vidrio oscuro). Paneles, tarjetas, encabezado y menú usan poco relleno (`rgba` 0.24–0.56) y `backdrop-filter: blur() saturate() brightness(0.56–0.68)`, que oscurece y desenfoca lo de atrás (1.46.1: Uriel los pidió más oscuros, como vidrio ahumado, pero transparentes). Las luces del fondo (`.bgfx::after`, mosaico de 1000px) suben más lento que la pantalla al deslizar (variable `--bgy` que pone `app.js`); no se mueven en Modo liviano ni con movimiento reducido. Con Modo liviano prendido o "Reducir transparencia" del iPhone, las burbujas se ven firmes (oscuras), a propósito.
+
+**Distorsión del vidrio (CRM 1.47.0 y web, 20/12/2026):** elegida por Uriel (opción 1). En navegadores Chromium (Android, Chrome/Edge de compu) los paneles usan `backdrop-filter: url(#lgd) …`, un filtro SVG (`feTurbulence` + `feDisplacementMap`) que ondula lo de atrás al deslizar; lo activa la clase `lg-distort` (en el CRM, `app.js` junto a `applyTheme`; en la web, `js/liquid.js`). En iPhone/iPad no existe (todo navegador usa el motor de Safari, también la app instalada): queda el vidrio de siempre. No corre en Modo liviano, con movimiento reducido ni con transparencia reducida.
