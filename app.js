@@ -116,6 +116,15 @@ function fmtDay(iso) {
 }
 const toLocalInput = (iso) => { if (!iso) return ''; const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+// Teléfono para leer en la lista: 351 123-4567 (Córdoba), 11 1234-5678 (Buenos Aires); si no se reconoce, como está cargado.
+function telLegible(tel) {
+  const w = waNumber(tel), raw = String(tel || '').trim();
+  if (!/^549\d{10}$/.test(w)) return raw;
+  const d = w.slice(3);
+  if (d.startsWith('351')) return `351 ${d.slice(3, 6)}-${d.slice(6)}`;
+  if (d.startsWith('11')) return `11 ${d.slice(2, 6)}-${d.slice(6)}`;
+  return d;
+}
 function waNumber(tel) {
   let d = String(tel || '').replace(/\D/g, '');
   if (!d) return '';
@@ -1125,10 +1134,11 @@ function listPeople() {
     const owner = p.responsable === 'ambos' ? 'Uriel y Bernardo' : r.label;
     const band = p.responsable ? 'Cliente de ' + owner : 'Sin responsable';
     return `<div class="card pcard ${inmo ? 'inmo' : ''} ${prob ? 'prob' : ''}">
-      <div class="pband ${({ papa: 'b', uriel: 'u', ambos: 'a' })[p.responsable] || 'n'}"><span>${prob ? '⛔ No seguir la conversación' : esc(band)}</span><button class="pinmo ${inmo ? 'on' : ''}" data-act="inmo" data-id="${esc(p.id)}" aria-pressed="${inmo}" aria-label="${inmo ? 'Es inmobiliaria: tocá para sacar la marca' : 'Marcar como inmobiliaria'}">${ICON.inmo}</button></div>
+      <div class="pband ${({ papa: 'b', uriel: 'u', ambos: 'a' })[p.responsable] || 'n'}"><span>${prob ? '⛔ No seguir la conversación' : esc(band)}</span></div>
       <div class="prow">
       <button class="pmain" data-act="person" data-id="${esc(p.id)}">
         <span class="ph"><span class="pn">${esc(p.nombre)}</span><span class="pt">${esc(fmtAgo(lm.at))}</span></span>
+        ${p.telefono?.trim() ? `<span class="ptel">${esc(telLegible(p.telefono))}</span>` : ''}
         ${inmo ? '<span class="inmob">Inmobiliaria · no contestar</span>' : ''}${prob ? `<span class="probb">Problemático${probWhy(p) ? ': ' + esc(probWhy(p)) : ''}</span>` : ''}
         <span class="pchips"><span class="porig o-${origenKey(p.origen)}">${esc(origenLabel(p))}</span><span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
         <span class="pcons ${cp ? '' : 'none'}"><span class="plb">Consultó por</span><span class="pct">${esc(cp || 'sin propiedad asociada')}</span></span>
@@ -1978,7 +1988,6 @@ document.addEventListener('click', async (e) => {
     case 'pf': S.pf = b.dataset.v; S.personOffer = null; S.fProp = null; break;
     case 'fclear': S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fProp = null; S.fInmo = ''; S.fWhen = ''; S.personOffer = null; vPersonas(); break;
     case 'pwa': { const p = S.people.find((x) => x.id === b.dataset.id); if (!p) break; if (!viewer()) askViewer(() => openWaSheet(p, true)); else openWaSheet(p, true); break; }
-    case 'inmo': { const p = S.people.find((x) => x.id === b.dataset.id); if (!p) break; const go = () => setInmo(p, !isInmo(p)); if (!viewer()) askViewer(go); else go(); break; }
     case 'viewer': setViewer(b.dataset.v); render(); toast('Usando como ' + WHO[b.dataset.v].label); break;
     case 'laVoz': openLaVoz(); break;
     case 'newLead': openNewLead(view === 'ficha' ? arg : (S.personOffer || '')); break;
