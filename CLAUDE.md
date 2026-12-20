@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v59`, versión 1.43.0).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v60`, versión 1.44.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -62,3 +62,5 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones web (el aviso de permiso de DDL se cancela solo): probar primero con un cambio chico.
 
 **Vidrio líquido oscuro del CRM (1.43.0, 20/12/2026):** en modo oscuro, fondo gris con celeste petróleo difuminado (`.bgfx::before`) y luces suaves quietas (`.bgfx::after`) para que el vidrio cambie al deslizar. Burbujas de vidrio **gris ahumado, más oscuras que el fondo**, según importancia: paneles grandes (`.fpanel`) los más transparentes, tarjetas y cajas (`.g`/`.card`) intermedias, botones y filtros los más oscuros; lo elegido va en vidrio claro; botones principales e interesados en petróleo oscuro. Decisión de Uriel: las burbujas nunca del mismo color que el fondo y nunca celestes. Encabezado: franja de vidrio oscuro con línea de luz abajo; menú de abajo oscuro con buen contraste. Propiedades, Captaciones, Publicaciones, Faltantes, Propietarios y Personas tienen secciones, buscador y filtros dentro de un panel flotante (`.fpanel`); en Propiedades, "Propietario" va al lado del buscador. Ficha: foto de portada arriba (`fotoUrl`, achicada por el servicio de imágenes de Netlify de la web) con el panel de datos montado encima (operación, estado, Fotos, interesados, nombre, ubicación, precio y expensas), fondo con los colores de la foto difuminados (`.famb`) y, al deslizar, la foto y su color se mueven más lento que los paneles (parallax en `app.js`; no corre en modo liviano ni con movimiento reducido). Si la foto no carga, la ficha queda sin foto. El modo claro no cambia de colores.
+
+**Modo normal gris y foto grande (1.44.0, 20/12/2026):** el modo normal (oscuro apagado, liviano apagado) usa el mismo vidrio que el oscuro, pero con fondo **gris** difuminado sin celeste: la app le pone las clases `dark gris` (`applyTheme()` en `app.js`, que arma las clases desde `crm-dark`/`crm-lite`). El modo liviano no cambia: con oscuro apagado queda el de siempre (solo `lite`); con oscuro prendido, `dark lite`. La foto de la Ficha ocupa más o menos media pantalla (`clamp(260px,50vh,560px)`) y se pide a medida (`fotoUrl(pid, w, h)` con `fit=cover`, según `heroSize()`) para que se vea nítida.
