@@ -540,6 +540,26 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
   -webkit-mask-image:linear-gradient(180deg,#000 0,#000 64%,transparent 100%);mask-image:linear-gradient(180deg,#000 0,#000 64%,transparent 100%)}
 .dark .fpanel.over{margin-top:-120px}
 @media (min-width:760px){.dark .fpanel.over{margin:-120px 16px 0}}
+/* ===== Vidrio oscuro translúcido (1.46.0): luces del fondo que se mueven al deslizar y burbujas que las dejan ver desenfocadas ===== */
+.dark .bgfx::after{inset:auto;left:0;right:0;top:0;height:calc(100vh + 1000px);filter:none;background-repeat:repeat-y;background-size:100% 1000px;
+  transform:translate3d(0,var(--bgy,0px),0);will-change:transform;background-image:
+  radial-gradient(circle 150px at 84% 120px,rgba(140,208,222,.80),rgba(140,208,222,.26) 55%,transparent 100%),
+  radial-gradient(circle 120px at 10% 300px,rgba(232,238,240,.62),rgba(232,238,240,.20) 55%,transparent 100%),
+  radial-gradient(circle 170px at 78% 520px,rgba(46,150,166,.80),rgba(46,150,166,.26) 55%,transparent 100%),
+  radial-gradient(circle 130px at 18% 720px,rgba(200,210,215,.58),rgba(200,210,215,.18) 55%,transparent 100%),
+  radial-gradient(circle 140px at 92% 900px,rgba(116,184,200,.66),rgba(116,184,200,.22) 55%,transparent 100%)}
+/* burbujas: vidrio oscuro que deja ver el fondo (oscurece y desenfoca lo de atrás) */
+.dark .fpanel{background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.015) 45%,rgba(255,255,255,0)),rgba(10,12,14,.14);
+  -webkit-backdrop-filter:blur(14px) saturate(160%) brightness(.84);backdrop-filter:blur(14px) saturate(160%) brightness(.84)}
+.dark .fdata{background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.015) 45%,rgba(255,255,255,0)),rgba(10,12,14,.26)}
+.dark .g,.dark .card{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.012) 40%,rgba(255,255,255,0)),rgba(12,14,16,.16);border:1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(12px) saturate(165%) brightness(.80);backdrop-filter:blur(12px) saturate(165%) brightness(.80)}
+.dark .gl{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.01) 45%),rgba(10,12,14,.24);
+  -webkit-backdrop-filter:blur(12px) saturate(165%) brightness(.76);backdrop-filter:blur(12px) saturate(165%) brightness(.76)}
+.dark .chip,.dark .fsel{background:rgba(8,10,12,.42)}
+.dark .top{background:linear-gradient(180deg,rgba(8,10,12,.50),rgba(8,10,12,.30));-webkit-backdrop-filter:blur(20px) saturate(150%) brightness(.80);backdrop-filter:blur(20px) saturate(150%) brightness(.80)}
+.dark nav.tabs{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 60%),rgba(8,10,12,.46);-webkit-backdrop-filter:blur(20px) saturate(150%) brightness(.70);backdrop-filter:blur(20px) saturate(150%) brightness(.70)}
+.dark.lite .bgfx::after{transform:none}
 /* modo liviano y sin desenfoque: fondos firmes */
 .dark.lite .bgfx::before{filter:none;opacity:.8}.dark.lite .fpanel{background:rgb(12,38,44);-webkit-backdrop-filter:none;backdrop-filter:none}.dark.lite .famb{display:none}.dark.lite .ov{-webkit-backdrop-filter:none;backdrop-filter:none}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.dark .fpanel{background:rgb(12,38,44)}.dark .g,.dark .card{background:rgba(10,22,26,.95)}.dark .gl{background:rgba(18,32,36,.96)}}

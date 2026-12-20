@@ -380,6 +380,17 @@ window.addEventListener('scroll', () => {
   });
 }, { passive: true });
 
+// Las luces del fondo suben más lento que la pantalla: al deslizar se ven pasar detrás del vidrio.
+let bgRaf = 0;
+window.addEventListener('scroll', () => {
+  if (bgRaf) return;
+  bgRaf = requestAnimationFrame(() => {
+    bgRaf = 0;
+    const bg = document.querySelector('.bgfx'), root = document.documentElement; if (!bg) return;
+    if (root.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches) { bg.style.removeProperty('--bgy'); return; }
+    bg.style.setProperty('--bgy', `${(-(window.scrollY * 0.4) % 1000).toFixed(1)}px`);
+  });
+}, { passive: true });
 /* ---------- Propiedades ---------- */
 function vProps() {
   top('Propiedades', `${S.offers.length} ofertas en ${new Set(S.details.map((d) => d.bp_physical_id)).size} propiedades`);
