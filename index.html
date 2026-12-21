@@ -621,7 +621,7 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
 .pchips .tag{font-size:12px;padding:3px 10px}
 .pnext{font-size:12.5px;font-weight:650;padding:3px 10px;border-radius:999px;background:rgba(159,221,230,.14);border:1px solid rgba(159,221,230,.40);color:var(--pe2);white-space:nowrap}
 .pcons{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:14.5px;line-height:1.3}.pcons .plb,.pcons .pct{display:inline;margin:0}.pcons .plb{font-size:10.5px;margin-right:6px;white-space:nowrap}.pcons .pct{-webkit-line-clamp:unset;overflow:visible}
-.pcard .pnote{-webkit-line-clamp:1;font-size:13.5px;padding-top:4px}
+.pcard .pnote{font-size:13.5px;padding-top:4px}
 /* Ficha: operación, estado, Fotos e interesados con el mismo tamaño y formato */
 .dark .fdata .rowtop{flex-wrap:nowrap;gap:5px;justify-content:space-between}
 .dark .fdata .rowtop>span{gap:5px!important;flex-wrap:nowrap}
@@ -637,6 +637,13 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
 .pest{flex-wrap:nowrap;gap:5px}.pest .chip{flex:1 1 auto;height:36px;padding:0 4px;font-size:12px;letter-spacing:-.1px;display:inline-flex;align-items:center;justify-content:center}
 #sheet[data-person] details.g{padding:10px 14px!important}#sheet[data-person] details.g summary{font-size:15px}
 #sheet[data-person] #deact{height:42px}
+
+/* 1.53.1: ubicación con pin rojo, interesados más alto, YouTube */
+.prs{display:flex;align-items:center;gap:5px}.prs svg{color:#F87171;flex-shrink:0}
+.prr{align-items:stretch}.prside{justify-content:flex-start}.prpb{flex:1 1 auto;min-height:62px}.prpi{height:auto;flex:1;min-height:62px}
+.prtools .prport{grid-template-columns:repeat(3,24px)}
+.prport i.pp-youtube{background:#FF0000}.prport i.pp-youtube svg{width:16px;height:16px}
+.pcard .pnote{-webkit-line-clamp:3}
 </style>
 </head>
 <body>

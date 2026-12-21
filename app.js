@@ -60,6 +60,7 @@ const BANOS_MIN = [['', 'Cualquiera'], ['1', '1 o más'], ['2', '2 o más'], ['3
 const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
 const stCls = (s) => 'st-' + String(s || '').split(' ')[0];
 const ICON = {
+  pYt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M9.6 8.2v7.6l6.6-3.8z"/></svg>',
   gear: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15z"/></svg>',
   pin: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
   gdrive: '<svg viewBox="0 0 87.3 78" aria-hidden="true"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5z" fill="#00ac47"/><path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/><path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></svg>',
@@ -459,15 +460,15 @@ function listProps() {
     const ing = d.disponible_desde || '';
     const pAt = S.priceAt?.get(o.key) || o.p.created_at, pd = daysAgo(pAt);
     const falta = act ? [!S.imgs?.get(o.pid) && 'fotos', !d.expensas && o.op !== 'Venta' && 'expensas', !d.owner_id && 'propietario', !d.drive_url && 'Drive'].filter(Boolean) : [];
-    const portal = (k, t) => { const r = k === 'web' ? pubGet(o, 'web') : S.pubs?.get(o.key + '|' + k); const e = r ? r.estado : ''; const nm = (PUB_L.find((x) => x.k === k) || {}).n || k; return `<i class="pp-${k} ${e === 'publicado' ? 'on' : e === 'falta' || e === 'desactualizado' ? 'falta' : ''}" title="${esc(nm)}: ${esc(PUB_TXT[e] || 'No usado')}">${t}</i>`; };
+    const portal = (k, t) => { const r = k === 'web' ? pubGet(o, 'web') : S.pubs?.get(o.key + '|' + k); const e = r ? (k === 'youtube' && r.estado !== 'publicado' ? '' : r.estado) : ''; const nm = (PUB_L.find((x) => x.k === k) || {}).n || k; return `<i class="pp-${k} ${e === 'publicado' ? 'on' : e === 'falta' || e === 'desactualizado' ? 'falta' : ''}" title="${esc(nm)}: ${esc(PUB_TXT[e] || 'No usado')}">${t}</i>`; };
     const chips = (pregPend(o).length ? '<span class="pregchip">❓</span>' : '') + (infoPend(o).length ? '<span class="infochip">✏️</span>' : '') + (numCheck(o).length ? '<span class="warnchip">⚠</span>' : '');
     return `<a class="item card prc" href="#ficha/${encodeURIComponent(o.key)}">
       <div class="prb sb-${esc(String(o.status || '').split(' ')[0])}"><span>${esc(o.status)}</span><span class="prbr">${chips}<span class="prop">${esc(o.op)}</span></span></div>
-      <div class="prr"><div class="prm"><p class="prt">${esc(o.name)}</p>${sub ? `<p class="prs">${esc(sub)}</p>` : ''}
+      <div class="prr"><div class="prm"><p class="prt">${esc(o.name)}</p>${sub ? `<p class="prs">${ICON.pin}<span>${esc(sub)}</span></p>` : ''}
         <div class="prd"><span class="prp">${esc(o.price || 'Precio a confirmar')}</span>${exp || o.op !== 'Venta' ? `<span class="prc2"><b>EXP.</b>${esc(exp || 'Consultar')}</span>` : ''}${ing ? `<span class="prc2 ${/inmediat/i.test(ing) ? 'ok' : 'wt'}"><b>${o.op === 'Venta' ? 'ENTREGA' : 'INGRESO'}</b>${esc(ing)}</span>` : ''}</div>
         ${act ? `<p class="prmeta"><span class="${pd >= 45 ? 'old' : ''}">Precio igual hace ${pd} ${pd === 1 ? 'día' : 'días'}</span>${falta.length ? ` · <span class="miss">Falta: ${esc(falta.join(', '))}</span>` : ''}</p>` : ''}</div>
       <div class="prside"><span class="prpb" role="button" data-act="cardLeads" data-k="${esc(o.key)}" aria-label="Ver ${n} ${n === 1 ? 'interesado' : 'interesados'}"><span class="prpi ${n ? '' : 'zero'}">${ICON.people}<b>${n}</b>${nuevos ? `<span class="prnw">+${nuevos} semana</span>` : ''}</span></span>
-        ${act ? `<span class="prtools">${driveTile(o)}<span class="prport" role="button" data-act="cardPubs" data-k="${esc(o.key)}" aria-label="Ver en Publicaciones">${portal('zonaprop', 'ZP')}${portal('lavoz', 'LV')}${portal('instagram', ICON.pIg)}${portal('whatsapp', ICON.pWab)}${portal('marketplace', ICON.pMkt)}</span></span>` : ''}</div></div>
+        ${act ? `<span class="prtools">${driveTile(o)}<span class="prport" role="button" data-act="cardPubs" data-k="${esc(o.key)}" aria-label="Ver en Publicaciones">${portal('zonaprop', 'ZP')}${portal('lavoz', 'LV')}${portal('instagram', ICON.pIg)}${portal('whatsapp', ICON.pWab)}${portal('marketplace', ICON.pMkt)}${portal('youtube', ICON.pYt)}</span></span>` : ''}</div></div>
       ${S.ownOk ? (own ? `<span class="prow" role="button" data-act="cardOwner" data-k="${esc(o.key)}">${ICON.key}<span>Propietario: <b>${esc(own.nombre)}</b></span><i>›</i></span>` : `<span class="prow none" role="button" data-act="cardOwner" data-k="${esc(o.key)}">${ICON.key}<span>Propietario sin cargar · tocá para elegir</span><i>›</i></span>`) : ''}</a>`;
   }).join('') : '<p class="empty">No hay propiedades con ese filtro.</p>';
 }
@@ -554,8 +555,8 @@ function openOwnerFilter() {
 }
 
 /* ---------- Publicaciones ---------- */
-const PUB_L = [{ k: 'zonaprop', n: 'Zona Prop' }, { k: 'lavoz', n: 'La Voz' }, { k: 'marketplace', n: 'Marketplace' }, { k: 'instagram', n: 'Instagram' }, { k: 'web', n: 'Web', auto: true }, { k: 'whatsapp', n: 'Catálogo WhatsApp' }];
-const PUB_MAN = PUB_L.filter((l) => !l.auto).map((l) => l.k);
+const PUB_L = [{ k: 'zonaprop', n: 'Zona Prop' }, { k: 'lavoz', n: 'La Voz' }, { k: 'marketplace', n: 'Marketplace' }, { k: 'instagram', n: 'Instagram' }, { k: 'web', n: 'Web', auto: true }, { k: 'whatsapp', n: 'Catálogo WhatsApp' }, { k: 'youtube', n: 'YouTube', opt: true }];
+const PUB_MAN = PUB_L.filter((l) => !l.auto && !l.opt).map((l) => l.k);
 const PUB_NEXT = { falta: 'publicado', publicado: 'desactualizado', desactualizado: 'falta' };
 const PUB_TXT = { publicado: 'Publicado', desactualizado: 'Desact.', falta: 'Falta' };
 const PUB_OK = ['Disponible', 'Reservada']; // la reserva se puede caer: sigue en seguimiento
@@ -573,6 +574,7 @@ function vPubs() {
   const zonas = ['Todas', ...[...new Set(all.map((o) => o.d.zona || 'Sin barrio'))].sort((a, b) => a.localeCompare(b, 'es'))];
   const sum = PUB_L.map((l) => {
     if (l.auto) { const m = all.filter((o) => !o.p.published).length; return `<div class="pubs-s g"><b>${l.n}</b><span class="n ${m ? 'bad' : 'ok'}">${m} <small>${m === 1 ? 'falta' : 'faltan'}</small></span><small class="mu">Se completa sola</small></div>`; }
+    if (l.opt) { const c = all.filter((o) => pubGet(o, l.k).estado === 'publicado').length; return `<div class="pubs-s g"><b>${l.n}</b><span class="n ok">${c} <small>${c === 1 ? 'con video' : 'con video'}</small></span><small class="mu">Opcional</small></div>`; }
     const m = all.filter((o) => pubGet(o, l.k).estado === 'falta').length, d = all.filter((o) => pubGet(o, l.k).estado === 'desactualizado').length;
     return `<div class="pubs-s g"><b>${l.n}</b><span class="n ${m ? 'bad' : 'ok'}">${m} <small>${m === 1 ? 'falta' : 'faltan'}</small></span><small class="mu">${d} ${d === 1 ? 'desactualizada' : 'desactualizadas'}</small></div>`;
   }).join('');
@@ -617,11 +619,11 @@ function pubTable() {
       ${al.map((a) => `<span class="pa">⚠ ${esc(a)}</span>`).join('')}</th>
       ${PUB_L.map((l) => {
         const r = pubGet(o, l.k);
-        let sub = l.auto ? 'Automático' : r.estado === 'falta' ? 'Sin publicar' : 'Rev. ' + fmtShort(r.revisado_at);
+        let sub = l.auto ? 'Automático' : r.estado === 'falta' ? (l.opt ? 'Sin video' : 'Sin publicar') : 'Rev. ' + fmtShort(r.revisado_at);
         if (l.k === 'zonaprop' && r.estado !== 'falta' && r.cuenta) sub = 'Cuenta ' + esc(r.cuenta) + (r.revisado_at ? ' · ' + fmtShort(r.revisado_at) : '');
-        return `<td><button class="pc pc-${r.estado}${l.auto ? ' auto' : ''}" ${l.auto ? 'disabled' : `data-act="pubTap" data-key="${esc(o.key)}" data-l="${l.k}"`} aria-label="${esc(l.n)}: ${PUB_TXT[r.estado]}${l.auto ? ', automático' : ', tocá para cambiar'}"><b><i></i>${PUB_TXT[r.estado]}</b><small>${sub}</small></button></td>`;
+        return `<td><button class="pc pc-${r.estado}${l.auto ? ' auto' : ''}" ${l.auto ? 'disabled' : `data-act="pubTap" data-key="${esc(o.key)}" data-l="${l.k}"`} aria-label="${esc(l.n)}: ${PUB_TXT[r.estado]}${l.auto ? ', automático' : ', tocá para cambiar'}"><b><i></i>${l.opt && r.estado === 'falta' ? 'Sin video' : PUB_TXT[r.estado]}</b><small>${sub}</small></button></td>`;
       }).join('')}</tr>`;
-  }).join('') : `<tr><td colspan="7"><p class="empty">No hay propiedades con ese filtro.</p></td></tr>`}
+  }).join('') : `<tr><td colspan="${PUB_L.length + 1}"><p class="empty">No hay propiedades con ese filtro.</p></td></tr>`}
   </tbody></table></div>`;
   if (S.pubFocus) { const f = S.pubFocus; S.pubFocus = null; setTimeout(() => pubFocusRow(f), 80); }
 }
@@ -637,7 +639,7 @@ const fmtShort = (iso) => { if (!iso) return ''; const d = new Date(iso); return
 async function pubTap(key, lugar) {
   const o = S.byKey.get(key); if (!o) return;
   const mk = key + '|' + lugar, prev = S.pubs.get(mk);
-  const estado = PUB_NEXT[(prev || { estado: 'falta' }).estado];
+  const estado = lugar === 'youtube' ? ((prev || {}).estado === 'publicado' ? 'falta' : 'publicado') : PUB_NEXT[(prev || { estado: 'falta' }).estado];
   const cuenta = lugar === 'zonaprop' ? (prev?.cuenta || (S.viewer === 'papa' ? 'Bernardo' : 'Uriel')) : null;
   const row = { property_id: o.pid, operation: o.op, lugar, estado, cuenta, revisado_at: estado === 'falta' ? null : new Date().toISOString(), updated_by: S.user?.email || '', updated_at: new Date().toISOString() };
   S.pubs.set(mk, row); pubRefresh();
@@ -1167,7 +1169,7 @@ function listPeople() {
     const r = who(p.responsable || ''), tags = shownTags(p);
     const late = p.proxima_fecha && new Date(p.proxima_fecha) < today0() && !['cerrado', 'descartado'].includes(p.estado) && !isProb(p);
     const wa = waNumber(p.telefono).length >= 10, inmo = isInmo(p), prob = isProb(p);
-    const cp = consultoPor(p), msg = lm.who === 'registro' ? mensajeDe(p) : '';
+    const cp = consultoPor(p), hum = notesOf(p).find((n) => n.autor !== 'registro'), msg = !hum ? mensajeDe(p) : '';
     const owner = p.responsable === 'ambos' ? 'Uriel y Bernardo' : r.label;
     const band = p.responsable ? 'Cliente de ' + owner : 'Sin responsable';
     return `<div class="card pcard ${inmo ? 'inmo' : ''} ${prob ? 'prob' : ''}">
@@ -1178,7 +1180,7 @@ function listPeople() {
         ${inmo ? '<span class="inmob">Inmobiliaria · no contestar</span>' : ''}${prob ? `<span class="probb">Problemático${probWhy(p) ? ': ' + esc(probWhy(p)) : ''}</span>` : ''}
         <span class="pchips"><span class="porig o-${origenKey(p.origen)}">${esc(origenLabel(p))}</span><span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span>${late ? `<span class="pnext">${esc(p.proxima_accion || 'Seguimiento')}</span>` : ''}${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>
         <span class="pcons ${cp ? '' : 'none'}"><span class="plb">Consultó por</span><span class="pct">${esc(cp || 'sin propiedad asociada')}</span></span>
-        ${lm.who !== 'registro' ? `<span class="pnote"><b>${esc(lm.label)}:</b> ${esc(lm.text)}</span>` : msg ? `<span class="pnote"><b>Mensaje:</b> ${esc(msg)}</span>` : ''}
+        ${hum ? `<span class="pnote"><b>${esc(who(hum.autor).label)}:</b> ${esc(noteText(hum.texto))}</span>` : msg ? `<span class="pnote"><b>Mensaje:</b> ${esc(msg)}</span>` : ''}
       </button>
       ${wa ? `<button class="pwab ${inmo ? 'off' : ''}" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}${inmo ? ' (es inmobiliaria)' : ''}"><span class="pwi">${ICON.waLogo}</span></button>` : '<span class="pnowa">Sin WhatsApp</span>'}
       </div></div>`;
