@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.53.1';
+const VERSION = '1.53.2';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -1031,6 +1031,14 @@ const WHO = {
 // Notas viejas guardadas con "Papá" se muestran como "Bernardo" (no se toca la base).
 const noteText = (t) => String(t || '').replace(/^Papá (le escribió|lo llamó)/, 'Bernardo $1').replace(/^(\S+) le escribió por WhatsApp\.$/, '$1 abrió el WhatsApp.');
 const who = (k) => WHO[k] || { label: k || 'Alguien', ini: initials(k), cls: 'w-reg' };
+// Quién tocó WhatsApp o llamó: las notas automáticas se guardan como "registro", pero el nombre está en el texto.
+const noteWho = (n) => {
+  if (n.autor === 'registro' && (n.tipo === 'whatsapp' || n.tipo === 'llamada')) {
+    const m = /^(Uriel|Bernardo|Papá)\b/.exec(String(n.texto || ''));
+    if (m) return { ...who(m[1] === 'Uriel' ? 'uriel' : 'papa'), ev: n.tipo };
+  }
+  return { ...who(n.autor), ev: '' };
+};
 const LEVELS = ['', 'Tibio', 'Interesado', 'Muy interesado'];
 const QUICK = ['Lo llamé, no atendió', 'Coordinamos visita', 'Le mandé fotos y precio', 'Vino a ver la propiedad'];
 const viewer = () => S.viewer || '';
@@ -1497,7 +1505,7 @@ function openPerson(id, keep = false) {
     <div class="g pnotes" style="padding:10px 14px;display:flex;flex-direction:column;gap:8px">
       <p class="lbl" style="margin:0">Notas</p>
       <div class="pnin"><textarea class="f" id="pNote" rows="2" placeholder="Ej: lo llamé, viene el sábado a ver el dúplex" aria-label="Nueva nota"></textarea><button class="btn" id="pNoteGo" aria-label="Guardar nota">Guardar</button></div>
-      <div class="notes">${notes.map((n) => { const w = who(n.autor); return `<div class="note"><span class="wav sm ${w.cls}">${esc(w.ini)}</span><div style="flex:1;min-width:0"><p class="mu" style="margin:0;font-size:12px"><b style="color:var(--tx)">${esc(w.label)}</b> · ${esc(fmtAgo(n.created_at))}</p><p class="${n.autor === 'registro' ? 'auto' : ''}" style="margin:2px 0 0;font-size:14px;line-height:1.45;white-space:pre-line;word-break:break-word">${esc(noteText(n.texto))}</p></div></div>`; }).join('')}
+      <div class="notes">${notes.map((n) => { const w = noteWho(n); return `<div class="note ${w.ev ? 'nev nev-' + w.ev : ''}"><span class="wav sm ${w.cls}">${esc(w.ini)}</span><div style="flex:1;min-width:0"><p class="mu" style="margin:0;font-size:12px"><b style="color:var(--tx)">${esc(w.label)}</b> · ${esc(fmtAgo(n.created_at))}</p><p class="${n.autor === 'registro' && !w.ev ? 'auto' : ''}" style="margin:2px 0 0;font-size:14px;line-height:1.45;white-space:pre-line;word-break:break-word">${esc(noteText(n.texto))}</p></div></div>`; }).join('')}
       ${p.notas ? `<div class="note"><span class="wav sm w-reg">•</span><div style="flex:1;min-width:0"><p class="mu" style="margin:0;font-size:12px"><b style="color:var(--tx)">Primera consulta</b> · ${esc(fmtAgo(p.created_at))}</p><p style="margin:2px 0 0;font-size:14px;line-height:1.45;white-space:pre-line;word-break:break-word">${esc(p.notas)}</p></div></div>` : ''}
       ${!notes.length && !p.notas ? '<p class="mu" style="margin:0;font-size:13px">Todavía no hay notas.</p>' : ''}</div>
     </div>

@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v72`, versión 1.53.1).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v73`, versión 1.53.2).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -82,3 +82,5 @@ Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones we
 **Compactado y ajustes (CRM 1.53.0–1.53.1, 21/12/2026):** Personas: el filtro "Etiqueta" pasó a llamarse "Interés"; "Propiedad" va destacado (`.fsel.kf`, borde y fondo petróleo suaves); el botón "Importar La Voz" (`openLaVoz`) ahora está arriba, junto al conteo de personas (antes estaba al final de la lista). Tarjeta de persona: el "hace X" va arriba a la derecha de la franja, nombre y teléfono en la misma línea, burbujas (origen, interés, estado, etiquetas) en una fila, "Consultó por" en una línea, WhatsApp más chico; se sacó el "vencido" (si hay acción pendiente se ve solo la acción, p. ej. "Escribirle"). Ficha de persona: Visitas en una fila (sin texto vacío), Estado en una fila sin caja. Tarjeta de propiedad: subtítulo de 3-4 palabras (`subShort`/`locParts`: lo que el título todavía no dice, calle o barrio, sin repetir ni "Córdoba"), título a todo el ancho y leads, Drive y portales en una sola fila. Ficha de propiedad: las 4 burbujas (operación, estado, Fotos, interesados) tienen igual alto (40px) y formato; la ubicación se muestra sin repetidos. Inicio: "Sin contestar" tiene "Ver las N propiedades" (`scAll`) para desplegar todas.
 
 **Ajustes de tarjetas, YouTube y expensas (CRM 1.53.0–1.53.1, 21/12/2026):** en la tarjeta de propiedad la ubicación lleva un pin rojo (`ICON.pin`), la columna derecha tiene el botón de interesados más alto y Drive + portales abajo (3×2); sexto portal **YouTube** (opcional: `PUB_L` con `opt:true`, no cuenta como faltante; el ícono se enciende solo si `crm_publications` tiene `lugar='youtube'` y estado `publicado`; se marca en Publicaciones → columna YouTube). En la tarjeta de persona siempre se ve el último comentario humano (no el de registro), hasta 3 líneas. **Expensas (1.53.1):** el chip "EXP." se muestra siempre en la tarjeta de propiedad (también en Venta); si no hay dato dice "Consultar" en naranja y suma "expensas" a "Falta:".
+
+**Historial de contacto visible (CRM 1.53.2, 21/12/2026, sin publicar hasta OK):** en las Notas de la ficha de la persona, "Uriel/Bernardo abrió el WhatsApp" y "lo llamó por teléfono" se ven con el avatar de quien lo hizo (`noteWho`), en cajita con punto verde (WhatsApp) o azul (llamada). Se guardan igual que siempre al tocar el botón de WhatsApp o Llamar desde la app (nota tipo `whatsapp`/`llamada`, autor `registro`).

@@ -644,6 +644,11 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
 .prtools .prport{grid-template-columns:repeat(3,24px)}
 .prport i.pp-youtube{background:#FF0000}.prport i.pp-youtube svg{width:16px;height:16px}
 .pcard .pnote{-webkit-line-clamp:3}
+/* 1.53.2 historial de contacto: quién abrió WhatsApp o llamó, bien visible */
+.note.nev{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:8px 10px;align-items:center}
+.note.nev p:last-child{font-weight:600;font-size:14px}
+.note.nev-whatsapp p:last-child::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#25D366;margin-right:7px;box-shadow:0 0 8px #25D366}
+.note.nev-llamada p:last-child::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#60A5FA;margin-right:7px;box-shadow:0 0 8px #60A5FA}
 </style>
 </head>
 <body>
