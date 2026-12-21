@@ -302,7 +302,7 @@ function render() {
   if (view === 'externas') { vExternas(); return bandify(); }
   if (view === 'matches') return vMatches();
   if (view === 'personas') return vPersonas();
-  if (view === 'cambios') return vCambios();
+  if (view === 'cambios') { vCambios(); return bandify(); }
   return vInicio();
 }
 function top(title, sub = '', opts = {}) {
@@ -1714,7 +1714,7 @@ function vCambios() {
   const since = S.chSince ?? (S.chSince = store.get('crm-ch-seen') || '');
   const groups = new Map(), f = S.chWho || 'todos', cnt = (k) => k === 'todos' ? S.changes.length : S.changes.filter((c) => chWho(c) === k).length;
   for (const c of S.changes.filter((c) => f === 'todos' || chWho(c) === f)) { const k = new Date(c.fecha_registro).toDateString(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
-  const fbar = `<div class="chips opc opfit chfil">${CH_F.map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="chWho" data-v="${k}">${l}<span class="cnt">${cnt(k)}</span></button>`).join('')}</div>`;
+  const fbar = `<div class="fpanel"><div class="chips opc opfit chfil">${CH_F.map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="chWho" data-v="${k}">${l}<span class="cnt">${cnt(k)}</span></button>`).join('')}</div></div>`;
   $('#main').innerHTML = `<div class="view">${fbar}${groups.size ? [...groups.values()].map((list) => `<p class="lbl">${esc(fmtDay(list[0].fecha_registro))}</p>
     <div class="list">${list.map((c) => `<a class="item card" ${c.property_id ? `href="#ficha/${encodeURIComponent(c.property_id + '|' + c.operation)}"` : ''}>
       <div class="row" style="align-items:flex-start"><p class="t">${esc(c.property_id ? offerName(c.property_id, c.operation) : 'General')}</p><span class="badge" style="font-size:11px">${esc(c.categoria)}</span></div>
