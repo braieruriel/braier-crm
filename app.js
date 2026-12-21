@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.50.0';
+const VERSION = '1.51.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -287,7 +287,7 @@ function render() {
   const { view, arg } = route();
   const tabOf = { ficha: 'propiedades', externas: 'propiedades', publicaciones: 'propiedades', faltantes: 'propiedades', propietarios: 'propiedades', matches: 'inicio' };
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (tabOf[view] || view)));
-  if (view !== 'cambios') S.chSince = undefined;
+  if (view !== 'cambios') { S.chSince = undefined; S.chWho = 'todos'; }
   if (!store.get('crm-ch-seen') && S.changes[0]) store.set('crm-ch-seen', S.changes[0].fecha_registro);
   const nNew = view === 'cambios' ? 0 : unseenChanges(), tabC = document.querySelector('#tabs a[data-tab=cambios]');
   if (tabC) { tabC.classList.toggle('has-new', nNew > 0); tabC.dataset.n = nNew > 9 ? '9+' : String(nNew); }
@@ -1704,19 +1704,23 @@ function prepMatch(id, to) {
 /* ---------- Cambios ---------- */
 const byLabel = (c) => c.viewer && WHO[c.viewer] ? WHO[c.viewer].label : (c.created_by && !['importado', 'carga inicial'].includes(c.created_by) && c.created_by.includes('@') ? c.created_by.split('@')[0] : '');
 // Cambios hechos por una persona desde la app y que el otro todavía no vio
+// Quién hizo el cambio: Uriel, Bernardo o Claude y lo automático (importaciones, sincronización, web).
+const chWho = (c) => c.viewer === 'uriel' ? 'uriel' : c.viewer === 'papa' ? 'papa' : /claude/i.test(c.created_by || '') ? 'auto' : c.created_by === 'braieruriel@gmail.com' ? 'uriel' : 'auto';
+const CH_F = [['todos', 'Todos'], ['uriel', 'Uriel'], ['papa', 'Bernardo'], ['auto', 'Claude y automático']];
 const isNewChange = (c, since) => !!since && c.fecha_registro > since && String(c.created_by || '').includes('@') && c.viewer !== viewer();
 const unseenChanges = () => { const since = store.get('crm-ch-seen') || ''; return S.changes.filter((c) => isNewChange(c, since)).length; };
 function vCambios() {
   top('Cambios', 'Qué cambió en cada propiedad y cuándo');
   const since = S.chSince ?? (S.chSince = store.get('crm-ch-seen') || '');
-  const groups = new Map();
-  for (const c of S.changes) { const k = new Date(c.fecha_registro).toDateString(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
-  $('#main').innerHTML = `<div class="view">${groups.size ? [...groups.values()].map((list) => `<p class="lbl">${esc(fmtDay(list[0].fecha_registro))}</p>
+  const groups = new Map(), f = S.chWho || 'todos', cnt = (k) => k === 'todos' ? S.changes.length : S.changes.filter((c) => chWho(c) === k).length;
+  for (const c of S.changes.filter((c) => f === 'todos' || chWho(c) === f)) { const k = new Date(c.fecha_registro).toDateString(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
+  const fbar = `<div class="chips opc opfit chfil">${CH_F.map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="chWho" data-v="${k}">${l}<span class="cnt">${cnt(k)}</span></button>`).join('')}</div>`;
+  $('#main').innerHTML = `<div class="view">${fbar}${groups.size ? [...groups.values()].map((list) => `<p class="lbl">${esc(fmtDay(list[0].fecha_registro))}</p>
     <div class="list">${list.map((c) => `<a class="item card" ${c.property_id ? `href="#ficha/${encodeURIComponent(c.property_id + '|' + c.operation)}"` : ''}>
       <div class="row" style="align-items:flex-start"><p class="t">${esc(c.property_id ? offerName(c.property_id, c.operation) : 'General')}</p><span class="badge" style="font-size:11px">${esc(c.categoria)}</span></div>
       <p class="s">${isNewChange(c, since) ? '<span class="new">Nuevo</span> ' : ''}${esc(c.concepto)}${byLabel(c) ? ' · ' + esc(byLabel(c)) : ''}</p>
       ${c.valor_nuevo ? `<p style="margin:8px 0 0;font-size:14px;line-height:1.45;word-break:break-word">${c.valor_anterior ? `<span style="color:rgba(237,244,246,.6);text-decoration:line-through">${esc(c.valor_anterior.slice(0, 140))}</span>  →  ` : ''}<span style="font-weight:650;color:var(--pe2)">${esc(c.valor_nuevo.slice(0, 220))}</span></p>` : ''}
-    </a>`).join('')}</div>`).join('') : '<p class="empty">Sin cambios registrados.</p>'}<div style="height:40px"></div></div>`;
+    </a>`).join('')}</div>`).join('') : `<p class="empty">${f === 'todos' ? 'Sin cambios registrados.' : 'No hay cambios de esta persona en los últimos registros.'}</p>`}<div style="height:40px"></div></div>`;
   if (S.changes[0]) store.set('crm-ch-seen', S.changes[0].fecha_registro);
 }
 
@@ -2167,6 +2171,7 @@ document.addEventListener('click', async (e) => {
     case 'visConf': { const v = S.visitas.find((x) => x.id === b.dataset.id); if (v) visSet(v.id, { confirmada: !v.confirmada }, v.confirmada ? 'Quedó sin confirmar' : 'Confirmada'); break; }
     case 'visPedir': { const v = S.visitas.find((x) => x.id === b.dataset.id), p = v && S.people.find((x) => x.id === v.person_id); if (p?.telefono) openWa(waLink(p.telefono, visitaMsg(p, v, true))); break; }
     case 'visRes': { const v = S.visitas.find((x) => x.id === b.dataset.id); if (v) visResultado(v, b.dataset.r); break; }
+    case 'chWho': S.chWho = b.dataset.v; render(); break;
     case 'demOp': S.demOp = b.dataset.v; render(); break;
     case 'homePropsAll': S.homePropsAll = !S.homePropsAll; render(); break;
     case 'cardLeads': case 'cardPubs': case 'cardOwner': case 'cardDrive': {
