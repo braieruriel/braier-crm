@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.53.0';
+const VERSION = '1.53.1';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -459,13 +459,13 @@ function listProps() {
     const exp = d.expensas ? (/^\d+$/.test(String(d.expensas).trim()) ? '$' + Number(d.expensas).toLocaleString('es-AR') : money(d.expensas)) : '';
     const ing = d.disponible_desde || '';
     const pAt = S.priceAt?.get(o.key) || o.p.created_at, pd = daysAgo(pAt);
-    const falta = act ? [!S.imgs?.get(o.pid) && 'fotos', !d.expensas && o.op !== 'Venta' && 'expensas', !d.owner_id && 'propietario', !d.drive_url && 'Drive'].filter(Boolean) : [];
+    const falta = act ? [!S.imgs?.get(o.pid) && 'fotos', !d.expensas && 'expensas', !d.owner_id && 'propietario', !d.drive_url && 'Drive'].filter(Boolean) : [];
     const portal = (k, t) => { const r = k === 'web' ? pubGet(o, 'web') : S.pubs?.get(o.key + '|' + k); const e = r ? (k === 'youtube' && r.estado !== 'publicado' ? '' : r.estado) : ''; const nm = (PUB_L.find((x) => x.k === k) || {}).n || k; return `<i class="pp-${k} ${e === 'publicado' ? 'on' : e === 'falta' || e === 'desactualizado' ? 'falta' : ''}" title="${esc(nm)}: ${esc(PUB_TXT[e] || 'No usado')}">${t}</i>`; };
     const chips = (pregPend(o).length ? '<span class="pregchip">❓</span>' : '') + (infoPend(o).length ? '<span class="infochip">✏️</span>' : '') + (numCheck(o).length ? '<span class="warnchip">⚠</span>' : '');
     return `<a class="item card prc" href="#ficha/${encodeURIComponent(o.key)}">
       <div class="prb sb-${esc(String(o.status || '').split(' ')[0])}"><span>${esc(o.status)}</span><span class="prbr">${chips}<span class="prop">${esc(o.op)}</span></span></div>
       <div class="prr"><div class="prm"><p class="prt">${esc(o.name)}</p>${sub ? `<p class="prs">${ICON.pin}<span>${esc(sub)}</span></p>` : ''}
-        <div class="prd"><span class="prp">${esc(o.price || 'Precio a confirmar')}</span>${exp || o.op !== 'Venta' ? `<span class="prc2"><b>EXP.</b>${esc(exp || 'Consultar')}</span>` : ''}${ing ? `<span class="prc2 ${/inmediat/i.test(ing) ? 'ok' : 'wt'}"><b>${o.op === 'Venta' ? 'ENTREGA' : 'INGRESO'}</b>${esc(ing)}</span>` : ''}</div>
+        <div class="prd"><span class="prp">${esc(o.price || 'Precio a confirmar')}</span><span class="prc2 ${exp ? '' : 'wt'}"><b>EXP.</b>${esc(exp || 'Consultar')}</span>${ing ? `<span class="prc2 ${/inmediat/i.test(ing) ? 'ok' : 'wt'}"><b>${o.op === 'Venta' ? 'ENTREGA' : 'INGRESO'}</b>${esc(ing)}</span>` : ''}</div>
         ${act ? `<p class="prmeta"><span class="${pd >= 45 ? 'old' : ''}">Precio igual hace ${pd} ${pd === 1 ? 'día' : 'días'}</span>${falta.length ? ` · <span class="miss">Falta: ${esc(falta.join(', '))}</span>` : ''}</p>` : ''}</div>
       <div class="prside"><span class="prpb" role="button" data-act="cardLeads" data-k="${esc(o.key)}" aria-label="Ver ${n} ${n === 1 ? 'interesado' : 'interesados'}"><span class="prpi ${n ? '' : 'zero'}">${ICON.people}<b>${n}</b>${nuevos ? `<span class="prnw">+${nuevos} semana</span>` : ''}</span></span>
         ${act ? `<span class="prtools">${driveTile(o)}<span class="prport" role="button" data-act="cardPubs" data-k="${esc(o.key)}" aria-label="Ver en Publicaciones">${portal('zonaprop', 'ZP')}${portal('lavoz', 'LV')}${portal('instagram', ICON.pIg)}${portal('whatsapp', ICON.pWab)}${portal('marketplace', ICON.pMkt)}${portal('youtube', ICON.pYt)}</span></span>` : ''}</div></div>
