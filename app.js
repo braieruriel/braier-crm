@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.49.0';
+const VERSION = '1.50.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -60,6 +60,7 @@ const BANOS_MIN = [['', 'Cualquiera'], ['1', '1 o más'], ['2', '2 o más'], ['3
 const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
 const stCls = (s) => 'st-' + String(s || '').split(' ')[0];
 const ICON = {
+  gear: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15z"/></svg>',
   pin: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
   gdrive: '<svg viewBox="0 0 87.3 78" aria-hidden="true"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5z" fill="#00ac47"/><path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/><path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></svg>',
   pen: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
@@ -293,28 +294,36 @@ function render() {
   $('#shareBar').innerHTML = '';
   $('#tabs').classList.remove('hide');
   $('#main').classList.toggle('wide', view === 'publicaciones' || view === 'faltantes');
-  if (view === 'propiedades') return vProps();
-  if (view === 'publicaciones') return vPubs();
-  if (view === 'faltantes') return vFalt();
-  if (view === 'propietarios') return vOwners();
+  if (view === 'propiedades') { vProps(); return bandify(); }
+  if (view === 'publicaciones') { vPubs(); return bandify(); }
+  if (view === 'faltantes') { vFalt(); return bandify(); }
+  if (view === 'propietarios') { vOwners(); return bandify(); }
   if (view === 'ficha') { const [fk, sec] = arg.split('/'); vFicha(fk); if (sec) setTimeout(() => goSec(sec), 60); return; }
-  if (view === 'externas') return vExternas();
+  if (view === 'externas') { vExternas(); return bandify(); }
   if (view === 'matches') return vMatches();
   if (view === 'personas') return vPersonas();
   if (view === 'cambios') return vCambios();
   return vInicio();
 }
 function top(title, sub = '', opts = {}) {
+  $('#top').classList.remove('topx');
+  const gear = `<button class="gear" data-act="settings" aria-label="Ajustes">${ICON.gear}</button>`;
+  if (opts.brand) { $('#top').innerHTML = `<div class="brand"><img src="https://braierpropiedades.com/media/ui/logo.png" alt=""><h1>Braier Propiedades</h1></div>${gear}`; return; }
   $('#top').innerHTML = `${opts.back ? `<button class="back" data-act="back">${ICON.back}${esc(opts.back)}</button>` : ''}
     <div style="flex:1;min-width:0"><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>
-    ${opts.avatar ? `<button class="avatar" data-act="settings" aria-label="Ajustes">${S.user?.email === 'braieruriel@gmail.com' ? 'BP' : esc(initials(S.user?.email?.split('@')[0] || 'U'))}</button>` : ''}
+    ${opts.avatar ? gear : ''}
     ${opts.right || ''}`;
+}
+// Propiedades y sus secciones: el panel de filtros pasa a ser parte de la franja de arriba (no una burbuja aparte).
+function bandify() {
+  const t = $('#top'), fp = $('#main .view > .fpanel');
+  if (!fp) return;
+  fp.classList.add('topf'); t.classList.add('topx'); t.appendChild(fp);
 }
 
 /* ---------- Inicio ---------- */
 function vInicio() {
-  const d = new Date();
-  top('Hola', cap(d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })), { avatar: true });
+  top('', '', { brand: true });
   const n = (op) => S.offers.filter((o) => o.op === op).length;
   $('#main').innerHTML = `<div class="view">
     <label class="search g">${ICON.search}<input id="gq" placeholder="Buscar propiedad o persona" enterkeyhint="search" aria-label="Buscar"></label>
@@ -331,12 +340,12 @@ function vInicio() {
     ${pregInicio()}
     ${healthAlert()}
     <h2 style="margin-top:10px">Números</h2>
-    ${chartIntent()}
-    ${chartOrigen()}
-    ${chartDemanda()}
+    ${chartProps()}
     ${chartWeeks()}
     ${chartFunnel()}
-    ${chartProps()}
+    ${chartOrigen()}
+    ${chartDemanda()}
+    ${chartIntent()}
   </div>`;
   $('#gq').addEventListener('keydown', (e) => { if (e.key === 'Enter') globalSearch(e.target.value); });
 }
