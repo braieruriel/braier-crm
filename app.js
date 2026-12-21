@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.52.0';
+const VERSION = '1.53.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -361,10 +361,11 @@ function sinContestar() {
   if (!ps.length) return `<div class="g scbox ok"><span>🟢 No queda nadie sin contestar</span></div>`;
   const cnt = new Map(); let sinProp = 0;
   for (const p of ps) { const o = offersOf(p)[0]; if (o) cnt.set(o.key, (cnt.get(o.key) || 0) + 1); else sinProp++; }
-  const top3 = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const allP = [...cnt.entries()].sort((a, b) => b[1] - a[1]), top3 = S.scAll ? allP : allP.slice(0, 5);
   const old = ps.filter((p) => new Date(p.created_at) < new Date(Date.now() - 3 * 864e5)).length;
   return `<div class="g scbox"><button class="schead" data-act="goLeads" data-v="sin"><span><b>${ps.length}</b> sin contestar</span><span class="mu">${old ? `${old} hace más de 3 días` : ''}</span></button>
     <div class="scprops">${top3.map(([k, n]) => `<button class="scp" data-act="goLeads" data-v="sin" data-k="${esc(k)}"><span>${esc(S.byKey.get(k)?.name || '')}</span><b>${n}</b></button>`).join('')}${sinProp ? `<button class="scp" data-act="goLeads" data-v="sin" data-k="__sin"><span>Sin propiedad asociada</span><b>${sinProp}</b></button>` : ''}</div>
+    ${allP.length > 5 ? `<button class="link" data-act="scAll" style="text-align:left;font-size:13px">${S.scAll ? 'Ver menos' : `Ver las ${allP.length} propiedades`}</button>` : ''}
     <button class="scall" data-act="goLeads" data-v="sin">Ver los ${ps.length} sin contestar ›</button></div>`;
 }
 function pregInicio() {
@@ -432,6 +433,18 @@ function driveTile(o) {
   if (!url) return `<span class="prdrv none" role="button" data-act="cardDrive" data-k="${esc(o.key)}" aria-label="Sin carpeta de Drive: tocá para cargarla">${ICON.gdrive}<em>Sin carpeta</em></span>`;
   return `<span class="prdrv ${sinFotos ? 'nofo' : ''}" role="button" data-act="cardDrive" data-k="${esc(o.key)}" aria-label="Abrir la carpeta de Drive${sinFotos ? ' (no tiene fotos)' : ''}">${ICON.gdrive}${sinFotos ? '<em>Sin fotos</em>' : r && r.fotos ? `<em class="n">${r.fotos} fotos</em>` : ''}</span>`;
 }
+// Subtítulo corto (3-4 palabras) que solo confirma cuál es la propiedad: lo que el título todavía no dice (calle o barrio).
+const normTxt = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function locParts(o) {
+  const title = normTxt(o.name), seen = new Set(), out = [];
+  for (const raw of [o.loc, o.d.zona]) for (let s of String(raw || '').split(/\s+[–—-]\s+|\s*[·,]\s*|\s+\/\s+/)) {
+    s = s.trim(); const n = normTxt(s);
+    if (!s || n === 'otra' || n === 'cordoba' || n === 'argentina' || seen.has(n)) continue;
+    seen.add(n); if (title.includes(n) || n.includes(title)) continue; out.push(s);
+  }
+  return out;
+}
+const subShort = (o) => (locParts(o)[0] || '').split(/\s+/).slice(0, 4).join(' ');
 function listProps() {
   const q = S.q.trim().toLowerCase();
   const hit = S.offers.filter((o) => (!q || (o.name + ' ' + o.loc + ' ' + o.d.tipo).toLowerCase().includes(q)) && ownMatch(o));
@@ -441,7 +454,7 @@ function listProps() {
     const cl = clientsOf(o), n = cl.length, wk = Date.now() - 7 * 864e5;
     const nuevos = S.links.filter((l) => l.property_id === o.pid && l.operation === o.op && new Date(l.created_at) > wk).map((l) => cl.find((p) => p.id === l.person_id)).filter(Boolean).length;
     const act = PUB_OK.includes(o.status), d = o.d, own = ownerOf(o);
-    const sub = [d.tipo, d.zona, o.loc].filter(Boolean).join(' · ');
+    const sub = subShort(o);
     const exp = d.expensas ? (/^\d+$/.test(String(d.expensas).trim()) ? '$' + Number(d.expensas).toLocaleString('es-AR') : money(d.expensas)) : '';
     const ing = d.disponible_desde || '';
     const pAt = S.priceAt?.get(o.key) || o.p.created_at, pd = daysAgo(pAt);
@@ -453,7 +466,7 @@ function listProps() {
       <div class="prr"><div class="prm"><p class="prt">${esc(o.name)}</p>${sub ? `<p class="prs">${esc(sub)}</p>` : ''}
         <div class="prd"><span class="prp">${esc(o.price || 'Precio a confirmar')}</span>${exp || o.op !== 'Venta' ? `<span class="prc2"><b>EXP.</b>${esc(exp || 'Consultar')}</span>` : ''}${ing ? `<span class="prc2 ${/inmediat/i.test(ing) ? 'ok' : 'wt'}"><b>${o.op === 'Venta' ? 'ENTREGA' : 'INGRESO'}</b>${esc(ing)}</span>` : ''}</div>
         ${act ? `<p class="prmeta"><span class="${pd >= 45 ? 'old' : ''}">Precio igual hace ${pd} ${pd === 1 ? 'día' : 'días'}</span>${falta.length ? ` · <span class="miss">Falta: ${esc(falta.join(', '))}</span>` : ''}</p>` : ''}</div>
-      <div class="prside"><span class="prpb" role="button" data-act="cardLeads" data-k="${esc(o.key)}" aria-label="Ver ${n} ${n === 1 ? 'interesado' : 'interesados'}"><span class="prpi ${n ? '' : 'zero'}">${ICON.people}<b>${n}</b>${nuevos ? `<span class="prnw">+${nuevos} semana</span>` : ''}</span></span>
+      <div class="prside"><span class="prpb" role="button" data-act="cardLeads" data-k="${esc(o.key)}" aria-label="Ver ${n} ${n === 1 ? 'interesado' : 'interesados'}"><span class="prpi ${n ? '' : 'zero'}">${ICON.people}<b>${n}</b>${nuevos ? `<span class="prnw">+${nuevos} sem.</span>` : ''}</span></span>
         ${act ? `<span class="prtools">${driveTile(o)}<span class="prport" role="button" data-act="cardPubs" data-k="${esc(o.key)}" aria-label="Ver en Publicaciones">${portal('zonaprop', 'ZP')}${portal('lavoz', 'LV')}${portal('instagram', ICON.pIg)}${portal('whatsapp', ICON.pWab)}${portal('marketplace', ICON.pMkt)}</span></span>` : ''}</div></div>
       ${S.ownOk ? (own ? `<span class="prow" role="button" data-act="cardOwner" data-k="${esc(o.key)}">${ICON.key}<span>Propietario: <b>${esc(own.nombre)}</b></span><i>›</i></span>` : `<span class="prow none" role="button" data-act="cardOwner" data-k="${esc(o.key)}">${ICON.key}<span>Propietario sin cargar · tocá para elegir</span><i>›</i></span>`) : ''}</a>`;
   }).join('') : '<p class="empty">No hay propiedades con ese filtro.</p>';
@@ -867,7 +880,7 @@ function vFicha(key) {
       <span style="display:flex;align-items:center;gap:8px;flex-shrink:0">${dchip}<button class="gl cnt-btn" data-act="leadsOf" aria-label="${nCli} ${nCli === 1 ? 'interesado' : 'interesados'}">${ICON.users}${nCli}</button></span>
     </div>
     <button class="g fname" style="padding:12px 16px;text-align:left;display:flex;justify-content:space-between;gap:10px" data-act="editName">
-      <span style="min-width:0"><span class="fnm" style="display:block;font-size:19px;font-weight:650;line-height:1.3">${esc(o.name)}</span><span class="mu floc" style="display:block;font-size:13px;margin-top:2px">${ICON.pin}${esc(o.loc || 'Agregar ubicación')}</span></span>${ICON.pen}</button>
+      <span style="min-width:0"><span class="fnm" style="display:block;font-size:19px;font-weight:650;line-height:1.3">${esc(o.name)}</span><span class="mu floc" style="display:block;font-size:13px;margin-top:2px">${ICON.pin}${esc(o.loc ? (locParts(o).slice(0, 3).join(' · ') || o.loc.split(/\s*[·,–]\s*/)[0]) : 'Agregar ubicación')}</span></span>${ICON.pen}</button>
     <div class="pr gl"><button data-act="editPrice"><p class="sm" style="margin:0">${o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler mensual'}</p><p class="pv ${o.price ? '' : 'ph'}">${esc(o.price || 'Completar')}</p></button>
       <button data-act="editD" data-k="expensas" data-l="Expensas"><p class="sm" style="margin:0">Expensas</p><p class="pv ${d.expensas ? '' : 'ph'}">${esc(d.expensas || 'Completar')}</p></button></div>
     </div>
@@ -1095,7 +1108,7 @@ function vPersonas() {
         ['cuando', 'Entró', S.fWhen, [['', 'Siempre', base.length], ...Object.entries(WHEN_L).map(([k, l]) => [k, l, base.filter((p) => ofWhen(p, k)).length])], !!S.fWhen],
         ['resp', 'De quién', S.fResp, [['todos', 'Todos', base.length], ['uriel', 'Uriel', nResp('uriel')], ['papa', 'Bernardo', nResp('papa')], ['ambos', 'Ambos', nResp('ambos')], ['', 'Sin asignar', nResp('')]], S.fResp !== 'todos'],
         ['int', 'Busca', S.fInt, INT_F.map(([k, l]) => [k, l, base.filter((p) => ofInt(p, k)).length]), S.fInt !== 'Todas'],
-        ['tag', 'Etiqueta', S.fTag || '', [['', 'Todas', null], ...TAGS.map((t) => [t.id, t.label, base.filter((p) => (p.etiquetas || []).includes(t.id)).length])], !!S.fTag],
+        ['tag', 'Interés', S.fTag || '', [['', 'Todas', null], ...TAGS.map((t) => [t.id, t.label, base.filter((p) => (p.etiquetas || []).includes(t.id)).length])], !!S.fTag],
         ['est', 'Estado', S.pf, ['Todos', ...ESTADOS].map((e) => [e, e === 'Todos' ? 'Todos' : cap(e), e === 'Todos' ? base.length : base.filter((p) => p.estado === e).length]), S.pf !== 'Todos'],
         ['orig', 'Origen', S.fOrig || '', [['', 'Todos', base.length], ...origs.map((o) => [o, origenName(o === '__sin' ? '' : o), base.filter((p) => ofOrig(p, o)).length])], !!S.fOrig],
       ];
@@ -1109,12 +1122,11 @@ function vPersonas() {
         return h + (g ? '</optgroup>' : ''); };
       return `<div class="fgrid">${cells.map(([id, lb, val, opts, on], i) => {
         const cur = opts.find(([k]) => k === val) || opts[0];
-        return `<label class="fsel ${on ? 'on' : ''} ${id === 'prop' || (i === cells.length - 1 && cells.length % 2 === 0) ? 'wide' : ''}"><span class="fk">${lb}</span><span class="fv">${esc(cur[1])}</span><span class="fch" aria-hidden="true"></span>
+        return `<label class="fsel ${on ? 'on' : ''} ${id === 'prop' ? 'kf' : ''} ${id === 'prop' || (i === cells.length - 1 && cells.length % 2 === 0) ? 'wide' : ''}"><span class="fk">${lb}</span><span class="fv">${esc(cur[1])}</span><span class="fch" aria-hidden="true"></span>
           <select data-fsel="${id}" aria-label="${lb}">${optHtml(opts, val)}</select></label>`;
       }).join('')}</div>`; })()}</div>
-    <p class="mu" id="pcount" style="margin:0;font-size:13px"></p>
+    <div class="row" style="margin:0"><p class="mu" id="pcount" style="margin:0;font-size:13px"></p><button class="lvb" data-act="laVoz">⬆ Importar La Voz</button></div>
     <div class="list" id="perlist"></div>
-    <button class="btn2" data-act="laVoz">Importar consultas de La Voz (CSV)</button>
     <div style="height:60px"></div></div>`;
   const inp = $('#peq');
   inp.addEventListener('input', debounce(() => { S.pq = inp.value; listPeople(); }, 150));
@@ -1159,17 +1171,14 @@ function listPeople() {
     const owner = p.responsable === 'ambos' ? 'Uriel y Bernardo' : r.label;
     const band = p.responsable ? 'Cliente de ' + owner : 'Sin responsable';
     return `<div class="card pcard ${inmo ? 'inmo' : ''} ${prob ? 'prob' : ''}">
-      <div class="pband ${({ papa: 'b', uriel: 'u', ambos: 'a' })[p.responsable] || 'n'}"><span>${prob ? '⛔ No seguir la conversación' : esc(band)}</span></div>
+      <div class="pband ${({ papa: 'b', uriel: 'u', ambos: 'a' })[p.responsable] || 'n'}"><span>${prob ? '⛔ No seguir la conversación' : esc(band)}</span><span class="pagot">${esc(fmtAgo(lm.at))}</span></div>
       <div class="prow">
       <button class="pmain" data-act="person" data-id="${esc(p.id)}">
-        <span class="ph"><span class="pn">${esc(p.nombre)}</span><span class="pt">${esc(fmtAgo(lm.at))}</span></span>
-        ${p.telefono?.trim() ? `<span class="ptel">${esc(telLegible(p.telefono))}</span>` : ''}
+        <span class="ph"><span class="pn">${esc(p.nombre)}</span>${p.telefono?.trim() ? `<span class="ptel">${esc(telLegible(p.telefono))}</span>` : ''}</span>
         ${inmo ? '<span class="inmob">Inmobiliaria · no contestar</span>' : ''}${prob ? `<span class="probb">Problemático${probWhy(p) ? ': ' + esc(probWhy(p)) : ''}</span>` : ''}
-        <span class="pchips"><span class="porig o-${origenKey(p.origen)}">${esc(origenLabel(p))}</span><span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span></span>
+        <span class="pchips"><span class="porig o-${origenKey(p.origen)}">${esc(origenLabel(p))}</span><span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span>${late ? `<span class="pnext">${esc(p.proxima_accion || 'Seguimiento')}</span>` : ''}${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>
         <span class="pcons ${cp ? '' : 'none'}"><span class="plb">Consultó por</span><span class="pct">${esc(cp || 'sin propiedad asociada')}</span></span>
-        ${tags.length ? `<span class="ptags">${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>` : ''}
         ${lm.who !== 'registro' ? `<span class="pnote"><b>${esc(lm.label)}:</b> ${esc(lm.text)}</span>` : msg ? `<span class="pnote"><b>Mensaje:</b> ${esc(msg)}</span>` : ''}
-        ${late ? `<span class="pnext late">${esc(p.proxima_accion || 'Seguimiento')} · vencido ${esc(fmtWhen(p.proxima_fecha).toLowerCase())}</span>` : ''}
       </button>
       ${wa ? `<button class="pwab ${inmo ? 'off' : ''}" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}${inmo ? ' (es inmobiliaria)' : ''}"><span class="pwi">${ICON.waLogo}</span></button>` : '<span class="pnowa">Sin WhatsApp</span>'}
       </div></div>`;
@@ -1479,14 +1488,11 @@ function openPerson(id, keep = false) {
       ${summary ? `<p class="mu" style="margin:2px 0 0;font-size:13px">Busca: ${esc(summary)}</p>` : ''}</div>
     ${p.telefono ? `<div class="grid2"><button class="btn wa ${inmo ? 'dim' : ''}" id="pWa">WhatsApp</button><a class="btn2 ${inmo ? 'dim' : ''}" id="pCall" href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">Llamar</a></div>`
       : '<p class="mu" style="margin:0;font-size:13px">Sin teléfono cargado. Agregalo en "Editar datos" para poder escribirle.</p>'}
-    ${S.visOk ? `<div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px"><p class="lbl" style="margin:0">Visitas</p>
-      ${visPend().filter((v) => v.person_id === p.id).map((v) => `<div class="vrow p"><span class="vtx"><b>${esc(visLabel(v))}</b>${visProp(v) ? ' · ' + esc(visProp(v)) : ''}<small>Va ${esc(WHO[v.quien]?.label || '')}</small></span><span class="vact"><button class="vtag ${v.confirmada ? 'ok' : ''}" data-vconf="${esc(v.id)}">${v.confirmada ? 'Confirmó ✓' : 'Sin confirmar'}</button><button class="link" data-vcancel="${esc(v.id)}">Cancelar</button></span></div>`).join('') || '<p class="mu" style="margin:0;font-size:13px">Todavía no hay visitas agendadas.</p>'}
-      <button class="btn2" id="vAgendar">📅 Agendar visita</button></div>` : ''}
-    <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
-      <p class="lbl" style="margin:0">Estado</p>
-      <div class="chips" style="flex-wrap:wrap">${ESTADOS.map((e) => `<button class="chip ${p.estado === e ? 'on' : ''}" data-pest="${e}">${cap(e)}</button>`).join('')}</div>
-    </div>
-    <div class="g pnotes" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+    ${S.visOk ? `<div class="g pvis" style="padding:10px 14px;display:flex;flex-direction:column;gap:8px"><div class="row"><p class="lbl" style="margin:0">Visitas</p>${visPend().some((v) => v.person_id === p.id) ? '' : '<button class="vbtn" id="vAgendar">📅 Agendar visita</button>'}</div>
+      ${visPend().filter((v) => v.person_id === p.id).map((v) => `<div class="vrow p"><span class="vtx"><b>${esc(visLabel(v))}</b>${visProp(v) ? ' · ' + esc(visProp(v)) : ''}<small>Va ${esc(WHO[v.quien]?.label || '')}</small></span><span class="vact"><button class="vtag ${v.confirmada ? 'ok' : ''}" data-vconf="${esc(v.id)}">${v.confirmada ? 'Confirmó ✓' : 'Sin confirmar'}</button><button class="link" data-vcancel="${esc(v.id)}">Cancelar</button></span></div>`).join('')}
+      ${visPend().some((v) => v.person_id === p.id) ? '<button class="btn2" id="vAgendar">📅 Agendar visita</button>' : ''}</div>` : ''}
+    <div class="chips pest" role="group" aria-label="Estado">${ESTADOS.map((e) => `<button class="chip ${p.estado === e ? 'on' : ''}" data-pest="${e}">${cap(e)}</button>`).join('')}</div>
+    <div class="g pnotes" style="padding:10px 14px;display:flex;flex-direction:column;gap:8px">
       <p class="lbl" style="margin:0">Notas</p>
       <div class="pnin"><textarea class="f" id="pNote" rows="2" placeholder="Ej: lo llamé, viene el sábado a ver el dúplex" aria-label="Nueva nota"></textarea><button class="btn" id="pNoteGo" aria-label="Guardar nota">Guardar</button></div>
       <div class="notes">${notes.map((n) => { const w = who(n.autor); return `<div class="note"><span class="wav sm ${w.cls}">${esc(w.ini)}</span><div style="flex:1;min-width:0"><p class="mu" style="margin:0;font-size:12px"><b style="color:var(--tx)">${esc(w.label)}</b> · ${esc(fmtAgo(n.created_at))}</p><p class="${n.autor === 'registro' ? 'auto' : ''}" style="margin:2px 0 0;font-size:14px;line-height:1.45;white-space:pre-line;word-break:break-word">${esc(noteText(n.texto))}</p></div></div>`; }).join('')}
@@ -2195,6 +2201,7 @@ document.addEventListener('click', async (e) => {
     case 'visConf': { const v = S.visitas.find((x) => x.id === b.dataset.id); if (v) visSet(v.id, { confirmada: !v.confirmada }, v.confirmada ? 'Quedó sin confirmar' : 'Confirmada'); break; }
     case 'visPedir': { const v = S.visitas.find((x) => x.id === b.dataset.id), p = v && S.people.find((x) => x.id === v.person_id); if (p?.telefono) openWa(waLink(p.telefono, visitaMsg(p, v, true))); break; }
     case 'visRes': { const v = S.visitas.find((x) => x.id === b.dataset.id); if (v) visResultado(v, b.dataset.r); break; }
+    case 'scAll': S.scAll = !S.scAll; render(); break;
     case 'chWho': S.chWho = b.dataset.v; render(); break;
     case 'demOp': S.demOp = b.dataset.v; render(); break;
     case 'homePropsAll': S.homePropsAll = !S.homePropsAll; render(); break;
