@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.48.0';
+const VERSION = '1.49.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -216,6 +216,8 @@ async function loadAll() {
   S.byKey = new Map(S.offers.map((o) => [o.key, o]));
   try { const ow = await sb.from('crm_owners').select('*').order('nombre'); if (ow.error) throw ow.error; S.owners = ow.data; S.ownOk = true; }
   catch (e) { console.warn('owners', e); S.owners = []; S.ownOk = false; }
+  try { const vi = await sb.from('crm_visitas').select('*').order('fecha_hora'); if (vi.error) throw vi.error; S.visitas = vi.data; S.visOk = true; }
+  catch (e) { console.warn('visitas', e); S.visitas = []; S.visOk = false; }
   await loadPubs();
   await loadSync();
   S.ready = true;
@@ -324,6 +326,7 @@ function vInicio() {
       <div><p class="mid">${n('Temporal')}</p><p class="sm">Temporal</p></div>
     </a>
     ${leadStats()}
+    ${visitasInicio()}
     ${sinContestar()}
     ${pregInicio()}
     ${healthAlert()}
@@ -1443,6 +1446,9 @@ function openPerson(id, keep = false) {
       ${summary ? `<p class="mu" style="margin:2px 0 0;font-size:13px">Busca: ${esc(summary)}</p>` : ''}</div>
     ${p.telefono ? `<div class="grid2"><button class="btn wa ${inmo ? 'dim' : ''}" id="pWa">WhatsApp</button><a class="btn2 ${inmo ? 'dim' : ''}" id="pCall" href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">Llamar</a></div>`
       : '<p class="mu" style="margin:0;font-size:13px">Sin teléfono cargado. Agregalo en "Editar datos" para poder escribirle.</p>'}
+    ${S.visOk ? `<div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px"><p class="lbl" style="margin:0">Visitas</p>
+      ${visPend().filter((v) => v.person_id === p.id).map((v) => `<div class="vrow p"><span class="vtx"><b>${esc(visLabel(v))}</b>${visProp(v) ? ' · ' + esc(visProp(v)) : ''}<small>Va ${esc(WHO[v.quien]?.label || '')}</small></span><span class="vact"><button class="vtag ${v.confirmada ? 'ok' : ''}" data-vconf="${esc(v.id)}">${v.confirmada ? 'Confirmó ✓' : 'Sin confirmar'}</button><button class="link" data-vcancel="${esc(v.id)}">Cancelar</button></span></div>`).join('') || '<p class="mu" style="margin:0;font-size:13px">Todavía no hay visitas agendadas.</p>'}
+      <button class="btn2" id="vAgendar">📅 Agendar visita</button></div>` : ''}
     <div class="g" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
       <p class="lbl" style="margin:0">Estado</p>
       <div class="chips" style="flex-wrap:wrap">${ESTADOS.map((e) => `<button class="chip ${p.estado === e ? 'on' : ''}" data-pest="${e}">${cap(e)}</button>`).join('')}</div>
@@ -1487,6 +1493,9 @@ function openPerson(id, keep = false) {
     const k = b.dataset.presp; if (k === resp) return;
     if (await run(() => patchPerson(p, { responsable: k }), k ? 'Ahora lo sigue ' + WHO[k].label : 'Quedó sin asignar')) again();
   });
+  const vag = $('#vAgendar'); if (vag) vag.onclick = () => openAgendar(p);
+  document.querySelectorAll('[data-vconf]').forEach((b) => b.onclick = async () => { const v = S.visitas.find((x) => x.id === b.dataset.vconf); if (v && await visSet(v.id, { confirmada: !v.confirmada }, v.confirmada ? 'Quedó sin confirmar' : 'Confirmada')) again(); });
+  document.querySelectorAll('[data-vcancel]').forEach((b) => b.onclick = async () => { if (confirm('¿Cancelar esta visita?') && await visSet(b.dataset.vcancel, { estado: 'cancelada' }, 'Visita cancelada')) again(); });
   document.querySelectorAll('[data-pest]').forEach((b) => b.onclick = async () => {
     if (b.dataset.pest === p.estado) return;
     if (await run(() => patchPerson(p, { estado: b.dataset.pest }), 'Estado actualizado')) again();
@@ -1727,6 +1736,97 @@ function openEdit({ title, value = '', multi = false, hint = '', placeholder = '
   $('#efc').onclick = () => closeSheet();
   f.onsubmit = async (e) => { e.preventDefault(); const v = inp.value.trim(); if (v === String(value).trim()) { closeSheet(); return; } f.querySelector('button[type=submit]').disabled = true; if (await onSave(v)) closeSheet(); else f.querySelector('button[type=submit]').disabled = false; };
 }
+
+/* ---------- Agenda de visitas (1.49.0) ---------- */
+const VIS_RES = { gusto: 'Le gustó', piensa: 'Lo piensa', no_interesa: 'No le interesó', no_fue: 'No fue' };
+const visDia = (d) => { const t = today0(), x = new Date(d); x.setHours(0, 0, 0, 0); const n = Math.round((x - t) / 864e5);
+  return n === 0 ? 'hoy' : n === 1 ? 'mañana' : n === -1 ? 'ayer' : cap(x.toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'numeric' }).replace('.', '').replace(/-/g, '/')); };
+const visHora = (d) => new Date(d).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+const visLabel = (v) => `${visDia(v.fecha_hora)} ${visHora(v.fecha_hora)}`;
+const visProp = (v) => (v.property_id && v.operation ? offerName(v.property_id, v.operation) : '');
+const visPend = () => (S.visitas || []).filter((v) => v.estado === 'agendada');
+function visitaMsg(p, v, pedir) {
+  const pr = visProp(v), d = new Date(v.fecha_hora);
+  const dia = d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return `Hola ${firstName(p.nombre)}, ${pedir ? 'te escribo para confirmar' : 'te confirmo'} la visita${pr ? ' a ' + pr : ''} el ${dia} a las ${visHora(d)}. ¿Me confirmás que podés? ¡Gracias!`;
+}
+function visitasInicio() {
+  if (!S.visOk) return '';
+  const t0 = today0().getTime(), fin = t0 + 2 * 864e5, now = Date.now(), me = viewer();
+  const prox = visPend().filter((v) => { const t = new Date(v.fecha_hora).getTime(); return t >= t0 && t < fin && t > now - 36e5; });
+  const pend = visPend().filter((v) => new Date(v.fecha_hora).getTime() <= now - 36e5 && (!me || v.quien === me)).slice(0, 5);
+  const row = (v) => { const p = S.people.find((x) => x.id === v.person_id); if (!p) return '';
+    const dup = prox.some((w) => w.id !== v.id && w.quien === v.quien && Math.abs(new Date(w.fecha_hora) - new Date(v.fecha_hora)) < 36e5);
+    return `<div class="vrow"><button class="vmain" data-act="visOpen" data-p="${esc(p.id)}"><span class="vh">${visHora(v.fecha_hora)}</span><span class="vtx"><b>${esc(firstName(p.nombre))}</b>${visProp(v) ? ' · ' + esc(visProp(v)) : ''}<small>Va ${esc(WHO[v.quien]?.label || '')} · ${esc(visDia(v.fecha_hora))}${dup ? ' · <i class="vwarn">⚠ misma hora que otra</i>' : ''}</small></span></button>
+      <span class="vact"><button class="vtag ${v.confirmada ? 'ok' : ''}" data-act="visConf" data-id="${esc(v.id)}">${v.confirmada ? 'Confirmó ✓' : 'Sin confirmar'}</button>${!v.confirmada && p.telefono ? `<button class="vwa" data-act="visPedir" data-id="${esc(v.id)}">Pedir confirmación</button>` : ''}</span></div>`; };
+  let h = '';
+  if (prox.length) h += `<div class="g visbox"><p class="lbl">📅 Visitas · hoy y mañana</p>${prox.map(row).join('')}</div>`;
+  if (pend.length) h += `<div class="g visbox"><p class="lbl">¿Cómo le fue? (${pend.length})</p>${pend.map((v) => { const p = S.people.find((x) => x.id === v.person_id); if (!p) return '';
+    return `<div class="vq"><p class="vqn"><b>${esc(p.nombre)}</b>${visProp(v) ? ' · ' + esc(visProp(v)) : ''}<small>Visita ${esc(visLabel(v))}</small></p><div class="vqb">${Object.entries(VIS_RES).map(([k, l]) => `<button class="chip" data-act="visRes" data-id="${esc(v.id)}" data-r="${k}">${l}</button>`).join('')}</div></div>`; }).join('')}</div>`;
+  return h;
+}
+function openAgendar(p) {
+  if (!S.visOk) { toast('La agenda de visitas todavía no está lista en la base.', true); return; }
+  const ofs = offersOf(p), now = new Date();
+  const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i); return d; });
+  const horas = ['09:00', '10:00', '11:00', '12:00', '15:00', '16:00', '17:00', '18:00'];
+  let dia = dias[0], hora = '', quien = viewer() || 'uriel';
+  const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  openSheet(`<div class="grab"></div><h3>Agendar visita</h3><p class="mu" style="margin:-6px 0 0;font-size:13px">${esc(p.nombre)}</p>
+    <p class="lbl" style="margin:0">Día</p><div class="opts c4" id="vDia">${dias.map((d, i) => `<button class="opt ${i === 0 ? 'on' : ''}" data-i="${i}">${esc(i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : cap(d.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', '')) + ' ' + d.getDate())}</button>`).join('')}</div>
+    <label class="fl">Otro día<input class="f" type="date" id="vDiaOtro" min="${ymd(now)}"></label>
+    <p class="lbl" style="margin:0">Hora</p><div class="opts c4" id="vHora">${horas.map((h) => `<button class="opt" data-h="${h}">${h}</button>`).join('')}</div>
+    <label class="fl">Otra hora<input class="f" type="time" id="vHoraOtra"></label>
+    <p class="lbl" style="margin:0">Quién va</p><div class="opts c2" id="vQuien">${['uriel', 'papa'].map((k) => `<button class="opt ${k === quien ? 'on' : ''}" data-q="${k}">${WHO[k].label}</button>`).join('')}</div>
+    <label class="fl">Propiedad<select class="f" id="vProp">${ofs.length ? ofs.map((o, i) => `<option value="${esc(o.key)}" ${i === 0 ? 'selected' : ''}>${esc(o.name)} · ${esc(o.op)}</option>`).join('') : offerOptions()}</select></label>
+    <div class="grid2"><button class="btn2" id="vX">Cancelar</button><button class="btn wa" id="vOk">Guardar</button></div>`);
+  const sh = $('#sheet'), pick = (sel, attr, fn) => sh.querySelectorAll(sel + ' .opt').forEach((b) => { b.onclick = () => { sh.querySelectorAll(sel + ' .opt').forEach((x) => x.classList.toggle('on', x === b)); fn(b.dataset[attr]); }; });
+  pick('#vDia', 'i', (i) => { dia = dias[+i]; $('#vDiaOtro').value = ''; });
+  pick('#vHora', 'h', (h) => { hora = h; $('#vHoraOtra').value = ''; });
+  pick('#vQuien', 'q', (q) => { quien = q; });
+  $('#vDiaOtro').onchange = (e) => { if (!e.target.value) return; const [y, m, d] = e.target.value.split('-').map(Number); dia = new Date(y, m - 1, d); sh.querySelectorAll('#vDia .opt').forEach((x) => x.classList.remove('on')); };
+  $('#vHoraOtra').onchange = (e) => { hora = e.target.value; sh.querySelectorAll('#vHora .opt').forEach((x) => x.classList.remove('on')); };
+  $('#vX').onclick = () => closeSheet();
+  $('#vOk').onclick = async () => {
+    if (!hora) { toast('Elegí la hora.', true); return; }
+    const [hh, mm] = hora.split(':').map(Number), when = new Date(dia); when.setHours(hh, mm, 0, 0);
+    if (when.getTime() < Date.now() - 5 * 60000) { toast('Esa hora ya pasó. Elegí otra.', true); return; }
+    const pr = $('#vProp').value, [pid, op] = pr ? pr.split('|') : [null, null];
+    const choque = visPend().find((v) => v.quien === quien && Math.abs(new Date(v.fecha_hora) - when) < 36e5);
+    if (choque && !confirm(`${WHO[quien].label} ya tiene una visita a las ${visHora(choque.fecha_hora)}. ¿Agendar igual?`)) return;
+    $('#vOk').disabled = true;
+    const v = { person_id: p.id, property_id: pid, operation: op, fecha_hora: when.toISOString(), quien, created_by: S.user?.email || '' };
+    const ok = await run(async () => {
+      const { error } = await sb.from('crm_visitas').insert(v); if (error) throw error;
+      if (p.estado !== 'visita') await patchPerson(p, { estado: 'visita' });
+      await addNote(p, `Visita agendada: ${visLabel(v)} con ${WHO[quien].label}${pid ? ' (' + offerName(pid, op) + ')' : ''}.`, 'registro', 'registro');
+    }, 'Visita agendada');
+    if (!ok) { $('#vOk').disabled = false; return; }
+    if (!p.telefono) { closeSheet(); return; }
+    openSheet(`<div class="grab"></div><h3>Visita agendada ✓</h3><p class="mu" style="margin:-6px 0 0;font-size:14px">${esc(visLabel(v))} · va ${esc(WHO[quien].label)}. Te voy a avisar antes de ir.</p>
+      <button class="btn wa" id="vWa">Mandarle la confirmación por WhatsApp</button><button class="btn2" id="vDone">Listo</button>`);
+    $('#vWa').onclick = () => { openWa(waLink(p.telefono, visitaMsg(p, v, false))); closeSheet(); };
+    $('#vDone').onclick = () => closeSheet();
+  };
+}
+async function visSet(id, patch, okMsg) {
+  return run(async () => { const { error } = await sb.from('crm_visitas').update(patch).eq('id', id); if (error) throw error; }, okMsg);
+}
+async function visResultado(v, res) {
+  const p = S.people.find((x) => x.id === v.person_id); if (!p) return;
+  if (res === 'no_interesa' && !confirm(`¿Descartar a ${p.nombre}? Podés volver a activarlo después.`)) return;
+  const txt = { gusto: 'Le gustó la visita.', piensa: 'Quedó en pensarlo después de la visita.', no_interesa: 'No le interesó después de la visita.', no_fue: 'No fue a la visita.' }[res];
+  const en = (d) => { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(10, 0, 0, 0); return x.toISOString(); };
+  const ok = await run(async () => {
+    const { error } = await sb.from('crm_visitas').update({ estado: res === 'no_fue' ? 'cancelada' : 'hecha', resultado: res }).eq('id', v.id); if (error) throw error;
+    await addNote(p, `${txt} (${visLabel(v)})`, 'registro', 'registro');
+    if (res === 'gusto') await patchPerson(p, { proxima_accion: 'Avanzar: le gustó la visita', proxima_fecha: en(2) });
+    else if (res === 'piensa') await patchPerson(p, { proxima_accion: 'Seguimiento: lo está pensando', proxima_fecha: en(3) });
+    else if (res === 'no_interesa') await patchPerson(p, { estado: 'descartado' });
+  }, 'Anotado');
+  if (ok && res === 'no_fue') openAgendar(p);
+}
+
 /* ---------- gráficos ---------- */
 const ETAPAS = [['nuevo', 'Nuevos'], ['contactado', 'Contactados'], ['visita', 'Con visita'], ['cerrado', 'Cerrados']];
 // Los gráficos cuentan solo clientes: las inmobiliarias no son leads.
@@ -2054,6 +2154,10 @@ document.addEventListener('click', async (e) => {
       location.hash = 'personas'; break;
     }
     case 'goOrig': Object.assign(S, { pf: 'Todos', fResp: 'todos', fInt: 'Todas', fTipo: null, fTag: null, fOrig: b.dataset.o, fInmo: 'cli', fWhen: '', pq: '', personOffer: null, fProp: null }); location.hash = 'personas'; break;
+    case 'visOpen': openPerson(b.dataset.p); break;
+    case 'visConf': { const v = S.visitas.find((x) => x.id === b.dataset.id); if (v) visSet(v.id, { confirmada: !v.confirmada }, v.confirmada ? 'Quedó sin confirmar' : 'Confirmada'); break; }
+    case 'visPedir': { const v = S.visitas.find((x) => x.id === b.dataset.id), p = v && S.people.find((x) => x.id === v.person_id); if (p?.telefono) openWa(waLink(p.telefono, visitaMsg(p, v, true))); break; }
+    case 'visRes': { const v = S.visitas.find((x) => x.id === b.dataset.id); if (v) visResultado(v, b.dataset.r); break; }
     case 'demOp': S.demOp = b.dataset.v; render(); break;
     case 'homePropsAll': S.homePropsAll = !S.homePropsAll; render(); break;
     case 'cardLeads': case 'cardPubs': case 'cardOwner': case 'cardDrive': {

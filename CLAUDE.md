@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v66`, versión 1.48.0).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v67`, versión 1.49.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -34,7 +34,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Modelo de datos (resumen)
 
-`crm_offer_details` (1 fila por propiedad+operación), `crm_people` (leads), `crm_person_offers`, `crm_person_notes`, `crm_external_listings` (captaciones externas), `crm_matches`, `crm_changes`, `crm_publications`, `crm_drive_fotos`, `crm_sync_*` (sincronización planilla/Docs). `crm_push_subs` (celulares con avisos activados). `crm_ad_map` (reglas título/código de aviso → propiedad; un trigger de `crm_people` vincula solo los leads nuevos en `crm_person_offers`: para sumar un aviso o un código de Zona Prop alcanza con agregar una fila, sin tocar la app). Funciones: `crm_update_offer`, `crm_ingest_lead`, `crm_match_run`, `crm_sync_pull/ack`, `is_braier_admin()`.
+`crm_offer_details` (1 fila por propiedad+operación), `crm_people` (leads), `crm_person_offers`, `crm_person_notes`, `crm_external_listings` (captaciones externas), `crm_matches`, `crm_changes`, `crm_publications`, `crm_drive_fotos`, `crm_visitas` (agenda de visitas), `crm_sync_*` (sincronización planilla/Docs). `crm_push_subs` (celulares con avisos activados). `crm_ad_map` (reglas título/código de aviso → propiedad; un trigger de `crm_people` vincula solo los leads nuevos en `crm_person_offers`: para sumar un aviso o un código de Zona Prop alcanza con agregar una fila, sin tocar la app). Funciones: `crm_update_offer`, `crm_ingest_lead`, `crm_match_run`, `crm_sync_pull/ack`, `is_braier_admin()`.
 
 ## Pendientes (por prioridad; detalle en el Doc de Drive)
 
@@ -43,7 +43,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 3. Tasaciones de la web al CRM; responsable por cuenta (SQL pendientes).
 4. Zona Prop: leer "Tu contacto busca", correr cada 15 min.
 5. Backup diario de leads y notas; seguridad (usuario propio para Bernardo, funciones ejecutables por anon).
-6. Ideas CRM: agenda de visitas, respuestas guardadas de WhatsApp, reactivación de leads (los que ya tuvieron 5 contactos y quedan sin fecha), gráficos de origen y oferta vs demanda.
+6. Ideas CRM: respuestas guardadas de WhatsApp (Uriel las pospuso; se retoma con la charla de contestar por WhatsApp), reactivación de leads (los que ya tuvieron 5 contactos y quedan sin fecha), gráficos de origen y oferta vs demanda.
 
 **Seguimiento automático de leads (1.27.0):** la base le pone sola la próxima acción y la fecha a cada lead (`crm_people.proxima_accion` / `proxima_fecha`, con `proxima_auto=true` si la puso el sistema). Reglas en la función `crm_agenda_next`: nuevo → "Escribirle" el mismo día; contactado → "Seguimiento" a los 3, 7 y 14 días según cuántos WhatsApp/llamadas se anotaron; visita → "Preguntarle cómo le fue" al día siguiente; cerrado/descartado/duplicado/no interesado → nada. Se reprograma con triggers (lead nuevo, cambio de estado, nota de tipo whatsapp/llamada); una fecha puesta a mano se respeta. A las 9:00 (pg_cron `crm-agenda-9am`) `crm_agenda_push()` manda a cada celular, por `crm-push` (v6, categoría "Agenda"), los leads vencidos o de hoy de su responsable (los sin responsable van a Uriel). Inicio ("Para hoy") muestra solo lo de quien usa el celular (sus leads y los sin responsable si es Uriel) y hasta 15.
 
@@ -70,3 +70,5 @@ Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones we
 **Distorsión del vidrio (CRM 1.47.0 y web, 20/12/2026):** elegida por Uriel (opción 1). En navegadores Chromium (Android, Chrome/Edge de compu) los paneles usan `backdrop-filter: url(#lgd) …`, un filtro SVG (`feTurbulence` + `feDisplacementMap`) que ondula lo de atrás al deslizar; lo activa la clase `lg-distort` (en el CRM, `app.js` junto a `applyTheme`; en la web, `js/liquid.js`). En iPhone/iPad no existe (todo navegador usa el motor de Safari, también la app instalada): queda el vidrio de siempre. No corre en Modo liviano, con movimiento reducido ni con transparencia reducida.
 
 **Gráficos nuevos en Inicio (CRM 1.48.0, 20/12/2026):** debajo de "Números" se suman "De dónde llegan los leads" (por origen, con cuántos ya llegaron a visita o cierre; tocar una fila abre Personas filtrado por ese origen) y "Oferta vs. demanda" (personas activas que consultaron por propiedades de 1, 2, 3 o 4+ dormitorios frente a las propiedades Disponibles de esos dormitorios, con botón Alquiler/Venta y una lectura corta). Salen solo de datos ya cargados (`crm_people`, `crm_person_offers`, `crm_offer_details.dormitorios`); no escriben nada. La demanda se mide por las propiedades consultadas porque casi nadie tiene cargado "busca N dormitorios" (`busca_dorm_min`).
+
+**Agenda de visitas (CRM 1.49.0, 21/12/2026):** en la ficha de cada lead hay una caja "Visitas" con "Agendar visita" (día, hora, quién va y propiedad; avisa si el que va ya tiene otra a esa hora). Guarda en `crm_visitas` (`estado` agendada/hecha/cancelada, `resultado` gusto/piensa/no_interesa/no_fue, `confirmada`, `quien` uriel/papa, `aviso_vispera`, `aviso_2h`), pasa el lead a "Visita", anota una nota de registro y ofrece mandar la confirmación por WhatsApp (mensaje armado con nombre, propiedad, día y hora; sin direcciones ni datos inventados). Inicio muestra "Visitas · hoy y mañana" (Sin confirmar/Confirmó se toca para cambiar; "Pedir confirmación" abre WhatsApp) y "¿Cómo le fue?" con botones para las que ya pasaron: Le gustó (seguimiento en 2 días), Lo piensa (3 días), No le interesó (pide confirmar y pasa a descartado), No fue (propone reagendar). En la base: `crm_agenda_next` pone "Preguntarle cómo le fue" al día siguiente de la visita agendada; el trigger `crm_visitas_agenda` lo reprograma si ya estaba en "visita"; pg_cron `crm-visitas-2h` (cada 15 min, `crm_visitas_push_2h()`: aviso 2 horas antes a quien va) y `crm-visitas-vispera` (18:00 Córdoba, `crm_visitas_push_vispera()`: aviso la víspera si falta confirmar). Usan `crm-push` con categoría "Agenda" (sin cambios en la función). Si la tabla no existe, la app oculta todo esto sin romper (`S.visOk`).
