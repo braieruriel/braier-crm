@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.54.0';
+const VERSION = '1.55.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -17,7 +17,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 
-const S = { owners: [], ownOk: false, ownF: 'todos', user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
+const S = { pOrd: (() => { try { return localStorage.getItem('crm-pord') === 'nuevas' ? 'nuevas' : 'leads'; } catch { return 'leads'; } })(), owners: [], ownOk: false, ownF: 'todos', user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
   op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
   notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, fInmo: '', fWhen: '', viewer: null, info: [], infoBy: new Map(), preg: [], pregBy: new Map(), infoDraft: {}, infoSent: '', fOpen: {},
@@ -311,7 +311,7 @@ function top(title, sub = '', opts = {}) {
   const gear = `<button class="gear" data-act="settings" aria-label="Ajustes">${ICON.gear}</button>`;
   if (opts.brand) { $('#top').innerHTML = `<div class="brand"><img src="https://braierpropiedades.com/media/ui/logo.png" alt=""><h1>Braier Propiedades</h1></div>${gear}`; return; }
   $('#top').innerHTML = `${opts.back ? `<button class="back" data-act="back">${ICON.back}${esc(opts.back)}</button>` : ''}
-    <div style="flex:1;min-width:0"><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>
+    <div class="tt"><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>
     ${opts.avatar ? gear : ''}
     ${opts.right || ''}`;
 }
@@ -409,11 +409,11 @@ window.addEventListener('scroll', () => {
 }, { passive: true });
 /* ---------- Propiedades ---------- */
 function vProps() {
-  top('Propiedades', `${S.offers.length} ofertas en ${new Set(S.details.map((d) => d.bp_physical_id)).size} propiedades`);
+  top('Propiedades', `${S.offers.length} ofertas · ${new Set(S.details.map((d) => d.bp_physical_id)).size} propiedades`);
   $('#main').innerHTML = `<div class="view">
     <div class="fpanel">${segProps('propiedades')}
-    <div class="srow"><label class="search g">${ICON.search}<input id="pq" placeholder="${S.owners.length ? 'Nombre o barrio' : 'Buscar por nombre o barrio'}" value="${esc(S.q)}" aria-label="Buscar propiedad"></label>
-    ${S.owners.length ? `<button class="ownb ${S.ownF !== 'todos' ? 'on' : ''}" data-act="ownf" aria-label="Propietario: ${esc(ownFLabel())}"><small>Propietario</small><b>${esc(ownFLabel())}</b></button>` : ''}</div>
+    <div class="srow"><label class="search g">${ICON.search}<input id="pq" placeholder="${S.owners.length ? 'Buscar' : 'Buscar por nombre o barrio'}" value="${esc(S.q)}" aria-label="Buscar propiedad"></label>
+    ${S.owners.length ? `<button class="ownb ${S.ownF !== 'todos' ? 'on' : ''}" data-act="ownf" aria-label="Propietario: ${esc(ownFLabel())}"><small>Propietario</small><b>${esc(ownFLabel())}</b></button>` : ''}<button class="ownb ordb ${S.pOrd === 'nuevas' ? 'on' : ''}" data-act="pord" aria-label="Orden: ${S.pOrd === 'nuevas' ? 'últimas adquisiciones' : 'más interesados'}"><small>Orden</small><b>${S.pOrd === 'nuevas' ? 'Últimas' : 'Leads'}</b></button></div>
     <div class="chips opc opfit">${OPS.map((o) => `<button class="chip ${S.op === o ? 'on' : ''} ${S.op === o && o !== 'Todas' ? 'fon' : ''}" data-act="op" data-v="${o}">${o}<span class="cnt" data-c="${o}"></span></button>`).join('')}</div></div>
     <div class="list" id="plist"></div></div>`;
   const inp = $('#pq');
@@ -450,9 +450,12 @@ function listProps() {
   const q = S.q.trim().toLowerCase();
   const hit = S.offers.filter((o) => (!q || (o.name + ' ' + o.loc + ' ' + o.d.tipo).toLowerCase().includes(q)) && ownMatch(o));
   setCounts((o) => o === 'Todas' ? hit.length : hit.filter((x) => x.op === o).length);
-  // Orden: más interesados (leads) primero; si empatan, por nombre.
+  // Orden: "Leads" = más interesados primero; "Últimas" = última adquisición (la más nueva en la cartera) primero. Si empatan, por nombre.
   const nLeads = new Map(hit.map((o) => [o.key, clientsOf(o).length]));
-  const rows = hit.filter((o) => S.op === 'Todas' || o.op === S.op).sort((x, y) => nLeads.get(y.key) - nLeads.get(x.key) || x.name.localeCompare(y.name, 'es'));
+  const acq = (o) => new Date(o.p?.created_at || 0).getTime() || 0;
+  const rows = hit.filter((o) => S.op === 'Todas' || o.op === S.op).sort(S.pOrd === 'nuevas'
+    ? (x, y) => acq(y) - acq(x) || x.name.localeCompare(y.name, 'es')
+    : (x, y) => nLeads.get(y.key) - nLeads.get(x.key) || x.name.localeCompare(y.name, 'es'));
   $('#plist').innerHTML = rows.length ? rows.map((o) => {
     const cl = clientsOf(o), n = cl.length, wk = Date.now() - 7 * 864e5;
     const nuevos = S.links.filter((l) => l.property_id === o.pid && l.operation === o.op && new Date(l.created_at) > wk).map((l) => cl.find((p) => p.id === l.person_id)).filter(Boolean).length;
@@ -570,7 +573,7 @@ function pubGet(o, k) {
 }
 const daysAgo = (iso) => iso ? Math.floor((Date.now() - new Date(iso)) / 864e5) : 0;
 function vPubs() {
-  top('Publicaciones', 'Dónde está publicada cada propiedad');
+  top('Publicaciones', 'Dónde está publicada cada una');
   if (!S.pubOk) { $('#main').innerHTML = `<div class="view"><div class="fpanel">${segProps('publicaciones')}</div><p class="empty">No se pudieron cargar las publicaciones. Probá de nuevo en un rato.</p></div>`; return; }
   const F = S.pubF, all = pubOffers();
   const zonas = ['Todas', ...[...new Set(all.map((o) => o.d.zona || 'Sin barrio'))].sort((a, b) => a.localeCompare(b, 'es'))];
@@ -668,7 +671,7 @@ function falGet(o, k) {
 const falBad = (st) => st === 'falta' || st === 'corta';
 const falMiss = (o) => FAL_C.some((c) => falBad(falGet(o, c.k).st));
 function vFalt() {
-  top('Faltantes', 'Qué le falta a cada propiedad para estar lista');
+  top('Faltantes', 'Qué le falta a cada una');
   const F = S.falF, all = falOffers();
   const lastRev = [...S.drive.values()].reduce((m, r) => (!m || r.revisado_at > m ? r.revisado_at : m), null);
   const sum = FAL_C.map((c) => {
@@ -1099,7 +1102,7 @@ function viewerToggle() {
 }
 function vPersonas() {
   const offer = S.personOffer ? S.byKey.get(S.personOffer) : null;
-  top('Personas', offer ? 'Interesados en ' + offer.name : 'Usando como ' + (viewer() ? WHO[viewer()].label : '—'), offer ? { back: 'Volver', right: viewerToggle() } : { right: viewerToggle() });
+  top('Personas', offer ? 'Interesados en ' + offer.name : '', offer ? { back: 'Volver', right: viewerToggle() } : { right: viewerToggle() });
   const base = S.people;
   const ofResp = (p, k) => k === 'todos' || (p.responsable || '') === k || ((k === 'uriel' || k === 'papa') && p.responsable === 'ambos');
   const nResp = (k) => base.filter((p) => ofResp(p, k)).length;
@@ -1752,7 +1755,7 @@ const CH_F = [['todos', 'Todos'], ['uriel', 'Uriel'], ['papa', 'Bernardo'], ['au
 const isNewChange = (c, since) => !!since && c.fecha_registro > since && String(c.created_by || '').includes('@') && c.viewer !== viewer();
 const unseenChanges = () => { const since = store.get('crm-ch-seen') || ''; return S.changes.filter((c) => isNewChange(c, since)).length; };
 function vCambios() {
-  top('Cambios', 'Qué cambió en cada propiedad y cuándo');
+  top('Cambios', 'Qué cambió y cuándo');
   const since = S.chSince ?? (S.chSince = store.get('crm-ch-seen') || '');
   const groups = new Map(), f = S.chWho || 'todos', cnt = (k) => k === 'todos' ? S.changes.length : S.changes.filter((c) => chWho(c) === k).length;
   for (const c of S.changes.filter((c) => f === 'todos' || chWho(c) === f)) { const k = new Date(c.fecha_registro).toDateString(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
@@ -2244,6 +2247,7 @@ document.addEventListener('click', async (e) => {
     case 'mrefresh': run(async () => { const { error } = await sb.rpc('crm_match_refresh'); if (error) throw error; }, 'Matches actualizados'); break;
     case 'seg': location.hash = b.dataset.v; break;
     case 'ownf': openOwnerFilter(); break;
+    case 'pord': { S.pOrd = S.pOrd === 'nuevas' ? 'leads' : 'nuevas'; try { localStorage.setItem('crm-pord', S.pOrd); } catch {} toast(S.pOrd === 'nuevas' ? 'Ordenadas por últimas adquisiciones' : 'Ordenadas por más interesados'); vProps(); break; }
     case 'ownNew': openOwnerForm(null); break;
     case 'own': openOwner(b.dataset.id); break;
     case 'pickOwner': if (o) openPickOwner(o); break;
