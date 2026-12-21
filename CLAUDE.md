@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v73`, versión 1.53.2).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v74`, versión 1.54.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -84,3 +84,5 @@ Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones we
 **Ajustes de tarjetas, YouTube y expensas (CRM 1.53.0–1.53.1, 21/12/2026):** en la tarjeta de propiedad la ubicación lleva un pin rojo (`ICON.pin`), la columna derecha tiene el botón de interesados más alto y Drive + portales abajo (3×2); sexto portal **YouTube** (opcional: `PUB_L` con `opt:true`, no cuenta como faltante; el ícono se enciende solo si `crm_publications` tiene `lugar='youtube'` y estado `publicado`; se marca en Publicaciones → columna YouTube). En la tarjeta de persona siempre se ve el último comentario humano (no el de registro), hasta 3 líneas. **Expensas (1.53.1):** el chip "EXP." se muestra siempre en la tarjeta de propiedad (también en Venta); si no hay dato dice "Consultar" en naranja y suma "expensas" a "Falta:".
 
 **Historial de contacto visible (CRM 1.53.2, 21/12/2026, sin publicar hasta OK):** en las Notas de la ficha de la persona, "Uriel/Bernardo abrió el WhatsApp" y "lo llamó por teléfono" se ven con el avatar de quien lo hizo (`noteWho`), en cajita con punto verde (WhatsApp) o azul (llamada). Se guardan igual que siempre al tocar el botón de WhatsApp o Llamar desde la app (nota tipo `whatsapp`/`llamada`, autor `registro`).
+
+**Propiedades ordenadas por interesados (CRM 1.54.0, 21/12/2026, sin publicar hasta OK):** la lista de Propiedades (todas las operaciones y secciones) va de más a menos leads interesados (`clientsOf`, sin inmobiliarias); si empatan, por nombre.

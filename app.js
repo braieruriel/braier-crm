@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.53.2';
+const VERSION = '1.54.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -450,7 +450,9 @@ function listProps() {
   const q = S.q.trim().toLowerCase();
   const hit = S.offers.filter((o) => (!q || (o.name + ' ' + o.loc + ' ' + o.d.tipo).toLowerCase().includes(q)) && ownMatch(o));
   setCounts((o) => o === 'Todas' ? hit.length : hit.filter((x) => x.op === o).length);
-  const rows = hit.filter((o) => S.op === 'Todas' || o.op === S.op);
+  // Orden: más interesados (leads) primero; si empatan, por nombre.
+  const nLeads = new Map(hit.map((o) => [o.key, clientsOf(o).length]));
+  const rows = hit.filter((o) => S.op === 'Todas' || o.op === S.op).sort((x, y) => nLeads.get(y.key) - nLeads.get(x.key) || x.name.localeCompare(y.name, 'es'));
   $('#plist').innerHTML = rows.length ? rows.map((o) => {
     const cl = clientsOf(o), n = cl.length, wk = Date.now() - 7 * 864e5;
     const nuevos = S.links.filter((l) => l.property_id === o.pid && l.operation === o.op && new Date(l.created_at) > wk).map((l) => cl.find((p) => p.id === l.person_id)).filter(Boolean).length;
