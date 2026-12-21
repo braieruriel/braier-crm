@@ -1,11 +1,11 @@
-import { parseLead, findDuplicates } from './leadparse.js';
+import { parseLead, parseProp, findDuplicates } from './leadparse.js';
 import { parseCsv, csvKind, buildLaVozCandidates } from './lavoz.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/+esm';
 
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.51.0';
+const VERSION = '1.52.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -1182,6 +1182,10 @@ const slugify = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowe
 function openNewProp() {
   openSheet(`<div class="grab"></div><h3>Nueva propiedad</h3>
     <form id="np" style="display:flex;flex-direction:column;gap:12px" novalidate>
+      <label class="fl">Contame de la propiedad (dictá o pegá todo lo que sepas)
+        <textarea class="f" name="raw" id="npRaw" style="min-height:130px;font-size:17px" placeholder="Ej: Departamento de 2 dormitorios en alquiler en Nueva Córdoba, Obispo Trejo 450, $650.000 más expensas, con cochera y balcón, acepta mascotas"></textarea></label>
+      <button class="btn2" type="button" id="npParse">Interpretar y completar los campos</button>
+      <p class="mu" id="npHint" style="margin:-4px 0 0;font-size:12px">Tocá el micrófono del teclado para dictar. Completo nombre, operación, tipo, barrio, dirección y precio. Lo demás (dormitorios, expensas, condiciones, comodidades) queda anotado como Info nueva en la ficha y lo ordeno yo.</p>
       <label class="fl">Nombre (como la llamamos)<input class="f" name="nombre" autocomplete="off" placeholder="Ej: Dúplex Soles 2 · Valle Escondido" style="font-size:17px"></label>
       <div class="fl">Operación<div class="opts c3" id="npOp">${['Alquiler', 'Venta', 'Temporal'].map((x, i) => `<button type="button" class="opt ${i ? '' : 'on'}" data-v="${x}">${x}</button>`).join('')}</div></div>
       <div class="grid2"><label class="fl">Tipo<select class="f" name="tipo">${TIPOS.map((t) => `<option>${t}</option>`).join('')}</select></label>
@@ -1193,7 +1197,20 @@ function openNewProp() {
   const f = $('#np'); let op = 'Alquiler';
   document.querySelectorAll('#npOp .opt').forEach((b) => b.onclick = () => { op = b.dataset.v; document.querySelectorAll('#npOp .opt').forEach((x) => x.classList.toggle('on', x === b)); });
   $('#npX').onclick = () => closeSheet();
-  setTimeout(() => f.nombre.focus(), 320);
+  setTimeout(() => $('#npRaw').focus(), 320);
+  $('#npParse').onclick = () => {
+    const raw = $('#npRaw').value;
+    if (!raw.trim()) { $('#npHint').textContent = 'Primero dictá o pegá algo en el cuadro de arriba.'; return; }
+    const r = parseProp(raw, { zonas: ZONAS, tipos: TIPOS });
+    if (r.nombre) f.nombre.value = r.nombre;
+    if (r.op) { op = r.op; document.querySelectorAll('#npOp .opt').forEach((x) => x.classList.toggle('on', x.dataset.v === op)); }
+    if (r.tipo) f.tipo.value = r.tipo;
+    if (r.zona) f.zona.value = r.zona;
+    if (r.loc) f.loc.value = r.loc;
+    if (r.precio) f.precio.value = r.precio;
+    const falta = [!r.op && 'operación', !r.tipo && 'tipo', !r.zona && 'barrio', !r.loc && 'dirección', !r.precio && 'precio'].filter(Boolean);
+    $('#npHint').textContent = 'Listo. Revisá cada campo y corregí lo que haga falta.' + (falta.length ? ' No pude sacar: ' + falta.join(', ') + '.' : '') + ' El texto completo queda guardado como Info nueva para ordenarlo.';
+  };
   f.onsubmit = async (e) => {
     e.preventDefault();
     const name = f.nombre.value.trim(); if (!name) { toast('Poné un nombre.', true); return; }
@@ -1206,6 +1223,13 @@ function openNewProp() {
       if (r1.error) throw r1.error;
       const r2 = await sb.from('crm_offer_details').insert({ property_id: id, operation: op, tipo: f.tipo.value, zona: f.zona.value, updated_by: S.user?.email || '' });
       if (r2.error) throw r2.error;
+      // Lo dictado queda como Info nueva de la ficha: Claude lo ordena (dormitorios, expensas, condiciones, comodidades…).
+      const raw = f.raw.value.trim();
+      if (raw) {
+        const quien = viewer() || (S.user?.email === 'braieruriel@gmail.com' ? 'uriel' : 'papa'), email = S.user?.email || '';
+        const r3 = await sb.from('crm_info_nueva').insert({ property_id: id, operation: op, texto: raw, autor: quien, created_by: email });
+        if (!r3.error && quien === 'papa') await sb.from('crm_changes').insert({ property_id: id, operation: op, bp_offer_id: '', categoria: 'Info nueva', concepto: 'Info nueva para ordenar', valor_anterior: '', valor_nuevo: short(raw, 80), observaciones: raw.slice(0, 1500), created_by: email });
+      }
       await loadAll();
     }, 'Propiedad creada');
     if (ok) { closeSheet(true); location.hash = 'ficha/' + encodeURIComponent(id + '|' + op); } else f.querySelector('[type=submit]').disabled = false;

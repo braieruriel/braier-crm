@@ -87,3 +87,45 @@ export function parseLead(raw, { zonas = [], tipos = [] } = {}) {
   r.mascotas = /\b(mascotas?|perros?|gatos?)\b/.test(t) && !/\bsin mascotas\b/.test(t);
   return r;
 }
+
+// Interpreta texto dictado de una PROPIEDAD nueva y propone los datos básicos. Solo completa lo que el texto dice claro; lo ambiguo queda vacío.
+export function parseProp(raw, { zonas = [], tipos = [] } = {}) {
+  const text = String(raw || '').trim();
+  const r = { nombre: '', op: '', tipo: '', zona: '', loc: '', precio: '', dorm: null };
+  if (!text) return r;
+  const t = plain(text);
+  const nm = text.match(/(?:se llama|la llamamos|le decimos|nombre:?)\s+["“]?(.{3,70}?)(?=\s+(?:en|con|que|y|a|usd|us\$|\$|precio|alquiler|venta|tiene)\b|\s+\d[\d.,]*\s*(?:usd|dolares|dólares|pesos|k|mil)\b|[,;\n"”]|\.\s|\.$|$)/i);
+  if (nm) r.nombre = nm[1].trim();
+
+  const alq = /\b(alquil\w*|alquiler)\b/.test(t), ven = /\b(venta|vender|vendo|se vende|a la venta|compra)\b/.test(t), tem = /\b(temporal|temporario|por dia|por semana)\b/.test(t);
+  const ops = [alq && 'Alquiler', ven && 'Venta', tem && 'Temporal'].filter(Boolean);
+  if (ops.length === 1) r.op = ops[0];
+
+  const tt = tipos.filter((x) => t.includes(plain(x).replace('local comercial', 'local')) || (x === 'Departamento' && /\b(depto|dpto|monoambiente)\b/.test(t)) || (x === 'Dúplex' && /\bduplex\b/.test(t)));
+  if (tt.length === 1) r.tipo = tt[0];
+
+  const zz = zonas.filter((z) => z !== 'Otra' && z.split(' / ').some((p) => t.includes(plain(p))));
+  if (zz.length === 1) r.zona = zz[0];
+
+  const dm = t.match(/(\d)\s*(?:dorm\w*|habit\w*|cuarto\w*|pieza\w*)/) || t.match(/(?:dorm\w*|habit\w*)\s*[:x]?\s*(\d)/);
+  if (dm) r.dorm = parseInt(dm[1], 10);
+
+  const BAD = /^(usd|us|precio|expensas?|piso|depto|dpto|dormitorios?|metros?|hoy|ayer|tiene|tambien)$/i;
+  const am = [...text.matchAll(/((?:\d{1,2}\s+de\s+)?[A-ZÁÉÍÓÚÑ][\p{L}.']+(?:\s+(?:de|del|la|las|los|y)?\s*[A-ZÁÉÍÓÚÑ][\p{L}.']+){0,3})\s+(\d{2,5})\b/gu)].find((m) => !BAD.test(m[1].split(/\s+/)[0]) && !BAD.test(m[1]) && !/^\s*(m2|mts|metros)/i.test(text.slice(m.index + m[0].length)));
+  if (am) r.loc = `${am[1]} ${am[2]}`;
+
+  const val = (num, suf) => { let n = parseFloat(String(num).replace(/\./g, '').replace(',', '.')); if (!Number.isFinite(n)) return null; if (suf === 'k' || suf === 'mil') n *= 1000; else if (suf && /^millon/.test(suf)) n *= 1000000; return n; };
+  const skip = /(expensas?|deposito|garantia|honorarios|comision|seguro)\s*(de|:)?\s*$/;
+  // Primero los precios con la moneda adelante (USD 185 mil, $650.000); recién después los de moneda atrás (650.000 pesos).
+  const res = [/(usd|u\$s|u\$d|us\$|dolares?)\s*([\d.,]+)\s*(k|mil)?/g, /(?:\$|pesos\s)\s*([\d.,]+)\s*(k|mil|millones?)?/g, /([\d.,]+)\s*(k|mil)?\s*(usd|u\$s|dolares?)/g, /([\d.,]+)\s*(k|mil|millones?)?\s*pesos/g];
+  const forms = [(m) => ['USD ', val(m[2], m[3])], (m) => ['$', val(m[1], m[2])], (m) => ['USD ', val(m[1], m[2])], (m) => ['$', val(m[1], m[2])]];
+  search: for (let i = 0; i < res.length; i++) {
+    for (const m of t.matchAll(res[i])) {
+      if (skip.test(t.slice(Math.max(0, m.index - 18), m.index))) continue;
+      const [cur, n] = forms[i](m);
+      if (n && n >= 100) { r.precio = cur + Math.round(n).toLocaleString('es-AR'); break search; }
+    }
+  }
+  if (!r.nombre && r.tipo) r.nombre = [r.tipo + (r.dorm ? ` de ${r.dorm} dormitorio${r.dorm > 1 ? 's' : ''}` : ''), r.loc || r.zona].filter(Boolean).join(' · ');
+  return r;
+}

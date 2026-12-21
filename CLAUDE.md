@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v69`, versión 1.51.0).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v70`, versión 1.52.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -76,3 +76,5 @@ Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones we
 **Inicio reordenado y filtros en la franja (CRM 1.50.0, 21/12/2026, sin publicar hasta OK de Uriel):** encabezado de Inicio con el logo (`braierpropiedades.com/media/ui/logo.png`) y "Braier Propiedades" en vez de "Hola + fecha", y un engranaje (`ICON.gear`) en vez del círculo "BP". Se arregló la franja clara de arriba: era el cartelito de avisos (`.toast`) que, en iPhone con barra de estado translúcida, asomaba cuando estaba escondido (ahora se esconde más arriba y con opacidad 0). "Nuevo lead" en vidrio verde. Orden de los gráficos: Interesados por propiedad, Leads nuevos por semana, Embudo, De dónde llegan, Oferta vs. demanda, Leads por interés. En Propiedades y sus secciones (Captaciones, Publicaciones, Faltantes, Propietarios) el panel de filtros (`.fpanel`) ya no flota: `bandify()` lo mete dentro de la franja de arriba (`#top.topx`, que scrollea con la página).
 
 **Filtro de Cambios por quién (CRM 1.51.0, 21/12/2026, sin publicar hasta OK):** en la franja de arriba de Cambios (bajo el título, con `bandify()`) hay botones Todos / Uriel / Bernardo / Claude y automático, con la cantidad de cada uno. `chWho(c)` clasifica con `crm_changes.viewer` (uriel/papa) y, si no hay, con `created_by` ("Claude · …" y todo lo demás, como importado o sincronización, va a "Claude y automático"). El filtro se reinicia al salir de la pestaña. Solo filtra los últimos 400 cambios que ya carga la app.
+
+**Nueva propiedad con texto o dictado (CRM 1.52.0, 21/12/2026, sin publicar hasta OK):** la hoja "Nueva propiedad" arranca con un cuadro "Contame de la propiedad" (igual que Nuevo lead). `parseProp` (en `leadparse.js`, corre en el teléfono) completa nombre, operación, tipo, barrio, dirección y precio solo cuando el texto lo dice claro (si menciona dos operaciones o dos barrios, deja vacío; las expensas no se toman como precio). Al crear, el texto completo se guarda como **Info nueva** (`crm_info_nueva`, pendiente) de esa ficha, y la rutina de ordenar (`docs/ordenar-info-nueva.md`) completa dormitorios, expensas, condiciones, comodidades, etc. La propiedad sigue naciendo Disponible y oculta en la web.
