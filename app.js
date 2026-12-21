@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.55.1';
+const VERSION = '1.56.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -416,6 +416,7 @@ function vProps() {
     ${S.owners.length ? `<button class="ownb ${S.ownF !== 'todos' ? 'on' : ''}" data-act="ownf" aria-label="Propietario: ${esc(ownFLabel())}"><small>Propietario</small><b>${esc(ownFLabel())}</b></button>` : ''}<button class="ownb ordb ${S.pOrd === 'nuevas' ? 'on' : ''}" data-act="pord" aria-label="Orden: ${S.pOrd === 'nuevas' ? 'últimas adquisiciones' : 'más interesados'}"><small>Orden</small><b>${S.pOrd === 'nuevas' ? 'Últimas' : 'Leads'}</b></button></div>
     <div class="chips opc opfit">${OPS.map((o) => `<button class="chip ${S.op === o ? 'on' : ''} ${S.op === o && o !== 'Todas' ? 'fon' : ''}" data-act="op" data-v="${o}">${o}<span class="cnt" data-c="${o}"></span></button>`).join('')}</div></div>
     <div class="list" id="plist"></div></div>`;
+  $('#shareBar').innerHTML = `<button class="fab fab-prop" data-act="newProp" aria-label="Nueva propiedad">${ICON.plus}</button>`;
   const inp = $('#pq');
   inp.addEventListener('input', debounce(() => { S.q = inp.value; listProps(); }, 150));
   listProps();
@@ -1163,7 +1164,7 @@ function vPersonas() {
     vPersonas();
   }));
   listPeople();
-  $('#shareBar').innerHTML = `<button class="btn" data-act="newLead" aria-label="Nuevo lead" style="position:fixed;right:20px;bottom:calc(98px + var(--safe-b));z-index:25;width:60px;height:60px;border-radius:50%;padding:0;box-shadow:0 10px 30px rgba(0,0,0,.4)">${ICON.plus}</button>`;
+  $('#shareBar').innerHTML = `<button class="fab fab-lead" data-act="newLead" aria-label="Nuevo lead">${ICON.plus}</button>`;
   if (!viewer() && !$('#sheet').classList.contains('show')) askViewer();
 }
 function listPeople() {
@@ -1611,7 +1612,7 @@ function vExternas() {
   const inp = $('#eq');
   inp.addEventListener('input', debounce(() => { S.eq = inp.value; listExternas(); }, 150));
   listExternas();
-  $('#shareBar').innerHTML = `<button class="btn" data-act="newExt" aria-label="Nueva captación externa" style="position:fixed;right:20px;bottom:calc(98px + var(--safe-b));z-index:25;width:60px;height:60px;border-radius:50%;padding:0;box-shadow:0 10px 30px rgba(0,0,0,.4)">${ICON.plus}</button>`;
+  $('#shareBar').innerHTML = `<button class="fab" data-act="newExt" aria-label="Nueva captación externa">${ICON.plus}</button>`;
 }
 function listExternas() {
   const q = S.eq.trim().toLowerCase(), arch = S.eop === 'Archivadas';
