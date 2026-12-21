@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v75`, versión 1.55.0).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v76`, versión 1.55.1).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -88,3 +88,5 @@ Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones we
 **Propiedades ordenadas por interesados (CRM 1.54.0, 21/12/2026, sin publicar hasta OK):** la lista de Propiedades (todas las operaciones y secciones) va de más a menos leads interesados (`clientsOf`, sin inmobiliarias); si empatan, por nombre.
 
 **Encabezado compacto y orden de Propiedades (CRM 1.55.0, 21/12/2026, sin publicar hasta OK):** el encabezado de cada pestaña ahora es de un solo renglón (título y detalle juntos, p. ej. "Propiedades · 62 ofertas · 51 propiedades"; menos alto arriba y logo/engranaje más chicos en Inicio); en Personas ya no dice "Usando como…". En Propiedades hay un botón **Orden** junto a Propietario que alterna "Leads" (más interesados primero, por defecto) y "Últimas" (última adquisición primero, según `braier_properties.created_at`; se guarda en `crm-pord`). Ojo: no hay una fecha de adquisición real cargada, `created_at` es la fecha en que se creó la propiedad en la base.
+
+**Filtros de Personas renombrados (CRM 1.55.1, 21/12/2026, sin publicar hasta OK):** "Entró" → "Fecha de ingreso" (opción "Siempre" → "Todas"), "Busca" → "¿Qué busca?", "Estado" → "Situación", "Contacto" → "Lead o inmobiliaria" (opciones Todos / Leads / Inmobiliarias). Se sacó el filtro "Interés" (Uriel va a pedir otro más adelante; los datos de etiquetas siguen en la base). "Tipo" queda igual. Orden en el panel: Propiedad, Fecha de ingreso, Lead o inmobiliaria, ¿Qué busca?, De quién, Situación, Origen, Tipo.

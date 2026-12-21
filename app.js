@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.55.0';
+const VERSION = '1.55.1';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -1120,14 +1120,13 @@ function vPersonas() {
         ...withL.map((o) => [o.key, offerName(o), cnt.get(o.key), 'Con consultas']), ...noL.map((o) => [o.key, offerName(o), 0, 'Sin consultas'])];
       const cells = [
         ['prop', 'Propiedad', S.fProp || '', propOpts, !!S.fProp],
-        ['cuando', 'Entró', S.fWhen, [['', 'Siempre', base.length], ...Object.entries(WHEN_L).map(([k, l]) => [k, l, base.filter((p) => ofWhen(p, k)).length])], !!S.fWhen],
+        ['cuando', 'Fecha de ingreso', S.fWhen, [['', 'Todas', base.length], ...Object.entries(WHEN_L).map(([k, l]) => [k, l, base.filter((p) => ofWhen(p, k)).length])], !!S.fWhen],
         ['resp', 'De quién', S.fResp, [['todos', 'Todos', base.length], ['uriel', 'Uriel', nResp('uriel')], ['papa', 'Bernardo', nResp('papa')], ['ambos', 'Ambos', nResp('ambos')], ['', 'Sin asignar', nResp('')]], S.fResp !== 'todos'],
-        ['int', 'Busca', S.fInt, INT_F.map(([k, l]) => [k, l, base.filter((p) => ofInt(p, k)).length]), S.fInt !== 'Todas'],
-        ['tag', 'Interés', S.fTag || '', [['', 'Todas', null], ...TAGS.map((t) => [t.id, t.label, base.filter((p) => (p.etiquetas || []).includes(t.id)).length])], !!S.fTag],
-        ['est', 'Estado', S.pf, ['Todos', ...ESTADOS].map((e) => [e, e === 'Todos' ? 'Todos' : cap(e), e === 'Todos' ? base.length : base.filter((p) => p.estado === e).length]), S.pf !== 'Todos'],
+        ['int', '¿Qué busca?', S.fInt, INT_F.map(([k, l]) => [k, l, base.filter((p) => ofInt(p, k)).length]), S.fInt !== 'Todas'],
+        ['est', 'Situación', S.pf, ['Todos', ...ESTADOS].map((e) => [e, e === 'Todos' ? 'Todos' : cap(e), e === 'Todos' ? base.length : base.filter((p) => p.estado === e).length]), S.pf !== 'Todos'],
         ['orig', 'Origen', S.fOrig || '', [['', 'Todos', base.length], ...origs.map((o) => [o, origenName(o === '__sin' ? '' : o), base.filter((p) => ofOrig(p, o)).length])], !!S.fOrig],
       ];
-      cells.push(['inmo', 'Contacto', S.fInmo, [['', 'Todos', base.length], ['cli', 'Clientes', base.filter((p) => !isInmo(p)).length], ['inmo', 'Inmobiliarias', base.filter(isInmo).length]], !!S.fInmo]);
+      cells.push(['inmo', 'Lead o inmobiliaria', S.fInmo, [['', 'Todos', base.length], ['cli', 'Leads', base.filter((p) => !isInmo(p)).length], ['inmo', 'Inmobiliarias', base.filter(isInmo).length]], !!S.fInmo]);
       if (ts.length) cells.push(['tipo', 'Tipo', S.fTipo || '', [['', 'Todos', null], ...ts.map(([t, n]) => [t, t, n])], !!S.fTipo]);
       const optHtml = (opts, val) => { let g = null, h = '';
         for (const [k, l, n, grp] of opts) {
@@ -1135,9 +1134,12 @@ function vPersonas() {
           h += `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(l)}${n == null ? '' : ' · ' + n}</option>`;
         }
         return h + (g ? '</optgroup>' : ''); };
+      // Los de nombre largo ocupan el renglón entero; si queda uno solo suelto al final, también.
+      const ORD = ['prop', 'cuando', 'inmo', 'int', 'resp', 'est', 'orig', 'tipo']; cells.sort((x, y) => ORD.indexOf(x[0]) - ORD.indexOf(y[0]));
+      let col = 0; const wideOf = cells.map(([id], i) => { if (['prop', 'cuando', 'inmo'].includes(id)) { col = 0; return true; } col ^= 1; return i === cells.length - 1 && col === 1; });
       return `<div class="fgrid">${cells.map(([id, lb, val, opts, on], i) => {
         const cur = opts.find(([k]) => k === val) || opts[0];
-        return `<label class="fsel ${on ? 'on' : ''} ${id === 'prop' ? 'kf' : ''} ${id === 'prop' || (i === cells.length - 1 && cells.length % 2 === 0) ? 'wide' : ''}"><span class="fk">${lb}</span><span class="fv">${esc(cur[1])}</span><span class="fch" aria-hidden="true"></span>
+        return `<label class="fsel ${on ? 'on' : ''} ${id === 'prop' ? 'kf' : ''} ${wideOf[i] ? 'wide' : ''}"><span class="fk">${lb}</span><span class="fv">${esc(cur[1])}</span><span class="fch" aria-hidden="true"></span>
           <select data-fsel="${id}" aria-label="${lb}">${optHtml(opts, val)}</select></label>`;
       }).join('')}</div>`; })()}</div>
     <div class="row" style="margin:0"><p class="mu" id="pcount" style="margin:0;font-size:13px"></p><button class="lvb" data-act="laVoz">⬆ Importar La Voz</button></div>
