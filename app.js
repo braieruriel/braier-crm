@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.58.0';
+const VERSION = '1.59.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -22,7 +22,7 @@ const S = { pOrd: (() => { try { return localStorage.getItem('crm-pord') === 'nu
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
   notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, fInmo: '', fWhen: '', viewer: null, info: [], infoBy: new Map(), preg: [], pregBy: new Map(), infoDraft: {}, infoSent: '', fOpen: {},
   pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas' },
-  drive: new Map(), driveOk: false, falF: { miss: false, col: null, op: 'Todas' } };
+  drive: new Map(), driveOk: false, falF: { miss: false, col: null, op: 'Todas' }, pqF: { tab: 'pend', modo: 'pri', sec: {} }, pqOpen: new Set(), pqNum: null };
 S.viewer = (() => { const v = store.get('crm-viewer'); return v === 'uriel' || v === 'papa' ? v : null; })();
 
 const OPS = ['Todas', 'Venta', 'Alquiler', 'Temporal'];
@@ -197,7 +197,7 @@ async function loadAll() {
     sb.from('crm_external_listings').select('*').order('created_at', { ascending: false }),
     sb.from('crm_person_notes').select('*').order('created_at', { ascending: false }).limit(5000),
     sb.from('crm_info_nueva').select('*').order('created_at', { ascending: false }).limit(600),
-    sb.from('crm_preguntas').select('*').order('created_at', { ascending: false }).limit(400),
+    sb.from('crm_preguntas').select('*').order('created_at', { ascending: false }).limit(1000),
   ]);
   for (const r of [p, d, pe, l, c, mt, ex]) if (r.error) throw r.error;
   S.notes = nt.error ? [] : [...nt.data].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -372,13 +372,13 @@ function sinContestar() {
     <button class="scall" data-act="goLeads" data-v="sin">Ver los ${ps.length} sin contestar ›</button></div>`;
 }
 function pregInicio() {
-  const { singles, lotes, total } = pqSplit(pqPending());
-  if (!total) return '';
-  const shown = singles.slice(0, 3), rest = total - shown.length - lotes.reduce((a, l) => a + l.length, 0);
-  return `<div class="g pregbox"><p class="lbl">❓ Preguntas para confirmar (${total})</p>
-    ${shown.map((q) => pqCard(q)).join('')}
-    ${lotes.map((l) => `<a class="pqlote" href="#preguntas"><span><b>${esc(pqLoteTitle(l))}</b><small>${l.length} propiedades · un toque cada una</small></span><i>Contestar ›</i></a>`).join('')}
-    <button class="scall" data-act="goPreg">${singles.length > shown.length || lotes.length ? `Ver las ${total} preguntas ›` : 'Abrir la pantalla de preguntas ›'}</button></div>`;
+  const all = pqPending(); if (!all.length) return '';
+  // Las 3 más importantes, una por propiedad.
+  const seen = new Set(), shown = all.filter((q) => !seen.has(q.property_id) && seen.add(q.property_id)).slice(0, 3), n1 = all.filter((q) => q.pri === 1).length, t = pqTotal();
+  return `<div class="g pregbox"><p class="lbl">❓ Lo más importante para completar</p>
+    <div class="pqtot in"><p><b>${t.pc}%</b> de los datos completos${n1 ? `<span class="p1">${n1} urgente${n1 > 1 ? 's' : ''}</span>` : ''}</p>${pqBar(t.pc)}</div>
+    ${shown.map((q) => pqCard(q, { pill: true })).join('')}
+    <button class="scall" data-act="goPreg">${all.length > shown.length ? `Ver las ${all.length} preguntas ›` : 'Abrir la pantalla de preguntas ›'}</button></div>`;
 }
 function globalSearch(q) {
   q = q.trim(); if (!q) return;
@@ -824,65 +824,157 @@ function infoBox(o) {
     <button class="btn" data-act="infoSend" style="height:48px">Enviar</button>${list}${done}</div>`;
 }
 /* ---------- Preguntas importantes (Claude le pregunta a Bernardo/Uriel solo lo que no se le puede decir mal a un cliente) ---------- */
-/* ---------- Preguntas: se contestan con un toque (botones, números) desde Inicio, la Ficha o la pantalla Preguntas ---------- */
-const PQ_NUM = (t) => /monto|importe|cu[aá]nto/i.test(t);
-const pqLabel = (t) => String(t).replace(/\s*\(.*\)\s*$/, '').trim();
+/* ---------- Preguntas: se contestan con un toque (botones, números) desde Inicio, la Ficha o la pantalla Preguntas ----------
+   Dos fuentes: las que deja Claude en crm_preguntas y las que arma la app sola con lo que le falta a cada ficha (GAPS).
+   Las de la app no ocupan lugar en la base: recién al contestar se guarda el dato en la ficha y queda la respuesta anotada. */
+const PQ_NUM = (t) => /monto|importe|cu[aá]nto/i.test(t) && !/^no s[eé]/i.test(t);
+const PQ_TXT = (t) => /info nueva|^otr[ao]\b/i.test(t);
+const pqLabel = (t) => String(t).replace(/\s*\(.*\)\s*$/, '').replace(/;.*info nueva.*$/i, '').trim();
+const pqText = (t) => String(t || '').replace(/\s*Si paga, pas[aá] el monto en la caja "Info nueva" de la ficha\./i, '');
 const pqWho = (p) => p === 'uriel' ? 'Uriel' : 'Bernardo';
-const pqName = (q) => (S.byKey.get(q.property_id + '|' + q.operation) || {}).name || 'Propiedad';
+const pqKey = (q) => q.property_id + '|' + q.operation;
+const pqName = (q) => (S.byKey.get(pqKey(q)) || {}).name || 'Propiedad';
 const pqAgo = (t) => { const d = Math.floor((Date.now() - new Date(t)) / 864e5); return d < 1 ? 'hoy' : d === 1 ? 'ayer' : 'hace ' + d + ' días'; };
+const pqMiles = (n) => Number(n).toLocaleString('es-AR');
+const PQ_P = { 1: { n: 'Urgente', c: 'p1', s: 'Sin esto no se le puede contestar bien a un cliente.' }, 2: { n: 'Importante', c: 'p2', s: 'Completa la respuesta de WhatsApp y la publicación.' }, 3: { n: 'Para completar', c: 'p3', s: 'Datos generales de la ficha.' } };
+const VIV = ['Departamento', 'Dúplex', 'PH', 'Casa', 'Loft'], gVacio = (v) => { const t = String(v ?? '').trim(); return !t || /^consultar/i.test(t); };
+const isViv = (o) => VIV.includes(o.d.tipo), isRent = (o) => o.op === 'Alquiler', isLote = (o) => o.d.tipo === 'Terreno', sinReq = (o) => !String(o.d.requisitos || '').trim();
+const ops = (...l) => l.map((t) => ({ t, v: t }));
+const pqMes = (n) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n); return cap(d.toLocaleDateString('es-AR', { month: 'long' })) + ' ' + d.getFullYear(); };
+// "20/12 aprox." ya pasó: hay que volver a preguntar.
+function fechaVieja(t) { const m = String(t || '').match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/); if (!m) return false;
+  const y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : new Date().getFullYear(), d = new Date(y, +m[2] - 1, +m[1], 23, 59); const a = (Date.now() - d) / 864e5; return a > 0 && a < 180; }
+/* k: dato · pr: prioridad · app: a qué propiedades les corresponde · miss: le falta · q: pregunta · lt: título cuando van juntas · use: dónde se usa
+   op: opciones de un toque (v = lo que se guarda; num = pide número; txt = escribir) · f: campo · w: 'o' si es dato de la oferta (web) · fis: mismo dato para venta y alquiler */
+// Si el dato ya está escrito en el título, la descripción o la respuesta, no se pregunta.
+const dice = (o, re) => re.test([o.name, o.desc, o.d.condiciones_requisitos].join(' \n '));
+const GAPS = [
+  { k: 'precio', pr: 1, f: 'price_label', w: 'o', use: 'WhatsApp y publicación', app: () => true, miss: (o) => gVacio(o.price), lt: '¿Qué precio tienen?', q: (o) => o.op === 'Venta' ? '¿Cuál es el precio de venta?' : o.op === 'Temporal' ? '¿Cuánto sale por noche?' : '¿Cuánto es el alquiler por mes?',
+    op: (o) => { const fin = o.op === 'Temporal' ? ' por noche' : '', P = { t: 'En pesos', num: '$', fmt: (n) => '$' + pqMiles(n) + fin }, U = { t: 'En dólares', num: 'USD', fmt: (n) => 'USD ' + pqMiles(n) + fin }; return [...(o.op === 'Venta' ? [U, P] : [P, U]), { t: 'No se publica: consultar' }]; } },
+  { k: 'fecha', pr: (o) => fechaVieja(o.d.disponible_desde) ? 1 : 2, f: 'disponible_desde', use: 'Para WhatsApp', app: isRent, miss: (o) => o.status !== 'Reservada' && (gVacio(o.d.disponible_desde) || fechaVieja(o.d.disponible_desde)), lt: '¿Desde cuándo se puede entrar?',
+    q: (o) => fechaVieja(o.d.disponible_desde) ? `La ficha dice "${o.d.disponible_desde}" y esa fecha ya pasó. ¿Desde cuándo se puede entrar?` : '¿Desde cuándo se puede entrar?', op: () => [{ t: 'Ya, de inmediato', v: 'Inmediato' }, ...ops(pqMes(1), pqMes(2)), { t: 'Otra fecha', txt: true, save: true }] },
+  { k: 'expensas', pr: (o) => isRent(o) ? 1 : 2, f: 'expensas', use: 'WhatsApp y publicación', app: (o) => o.op !== 'Temporal', miss: (o) => gVacio(o.d.expensas), lt: '¿Pagan expensas?', q: () => '¿Paga expensas?',
+    op: () => [{ t: 'No paga expensas', v: 'No paga' }, { t: 'Sí paga', num: '$', fmt: (n) => '$' + pqMiles(n) }] },
+  { k: 'requisitos', pr: 1, f: 'requisitos', use: 'Para WhatsApp', app: isRent, miss: sinReq, lt: '¿Qué requisitos se piden?', q: () => '¿Qué requisitos se le piden al inquilino?',
+    op: () => [{ t: '2 garantes con recibo', v: 'Inquilino + 2 garantes con recibo de sueldo' }, { t: '2 garantes, recibo o propiedad', v: 'Inquilino + 2 garantes con recibo de sueldo o propiedad' }, { t: 'Otros requisitos', txt: true, save: true }] },
+  { k: 'contrato', pr: 2, f: 'contrato', use: 'Para WhatsApp', app: isRent, miss: (o) => gVacio(o.d.contrato), lt: '¿De cuánto es el contrato?', q: () => '¿De cuántos meses es el contrato?', op: () => [...ops('24 meses', '36 meses'), { t: 'Otro plazo', txt: true, save: true }] },
+  { k: 'ajuste', pr: 2, f: 'ajuste', use: 'Para WhatsApp', app: isRent, miss: (o) => gVacio(o.d.ajuste), lt: '¿Cómo se ajusta el alquiler?', q: () => '¿Cada cuánto y con qué índice se ajusta?', op: () => [...ops('Trimestral IPC', 'Trimestral ICL'), { t: 'Otro ajuste', txt: true, save: true }] },
+  { k: 'ingreso', pr: 2, f: 'gastos_ingreso', use: 'Para WhatsApp', app: isRent, miss: (o) => gVacio(o.d.gastos_ingreso), lt: '¿Qué se paga para ingresar?', q: () => '¿Qué tiene que pagar el inquilino para ingresar?',
+    op: () => [{ t: 'Primer mes + escribanía + gestión 5%', v: 'Primer mes de alquiler, escribanía y gestión de ingreso (5% del contrato)' }, { t: 'Otra cosa', txt: true, save: true }] },
+  { k: 'mascotas', pr: 2, f: 'mascotas', use: 'Para WhatsApp', app: (o) => o.op !== 'Venta' && isViv(o), miss: (o) => gVacio(o.d.mascotas), lt: '¿Aceptan mascotas?', q: () => '¿Acepta mascotas?', op: () => [{ t: 'Sí', v: 'Acepta' }, { t: 'Solo chica', v: 'Acepta mascota chica' }, { t: 'No', v: 'No acepta' }, { t: 'Se consulta en cada caso', v: 'Consultar' }] },
+  { k: 'desc', pr: 2, use: 'Para la publicación', app: () => true, miss: (o) => String(o.desc || '').trim().length < DESC_MIN, lt: 'Falta la descripción', q: (o) => (String(o.desc || '').trim() ? 'La descripción comercial es muy corta.' : 'No tiene descripción comercial.') + ' Contame cómo es y la armo.', op: () => [{ t: 'Contar cómo es', txt: true }] },
+  { k: 'm2', pr: 2, f: 'sup_cubierta', fis: true, use: 'Para la publicación', app: (o) => !isLote(o), miss: (o) => gVacio(o.d.sup_cubierta) && !(/^Predio/.test(o.d.tipo || '') && dice(o, /\d\s*m²/)), lt: '¿Cuántos m² cubiertos tienen?', q: () => '¿Cuántos m² cubiertos tiene?', op: () => [{ t: 'Poner los m²', num: 'm²', fmt: String }] },
+  { k: 'terreno', pr: 2, f: 'sup_terreno', fis: true, use: 'Para la publicación', app: (o) => isLote(o) || /^Predio/.test(o.d.tipo || ''), miss: (o) => gVacio(o.d.sup_terreno), lt: '¿Cuántos m² de terreno?', q: () => '¿Cuántos m² tiene el terreno?', op: () => [{ t: 'Poner los m²', num: 'm²', fmt: String }] },
+  { k: 'cochera', pr: 3, f: 'cochera', fis: true, use: 'Para la publicación', app: isViv, miss: (o) => gVacio(o.d.cochera) && !dice(o, /cochera|garage|garaje/i), lt: '¿Tienen cochera?', q: () => '¿Tiene cochera?', op: () => [{ t: 'No tiene', v: 'Sin cochera' }, ...ops('1 cubierta', '1 descubierta', '2 cubiertas'), { t: 'Otra opción', txt: true, save: true }] },
+  { k: 'dorm', pr: 3, f: 'dormitorios', fis: true, use: 'Datos generales', app: isViv, miss: (o) => gVacio(o.d.dormitorios), lt: '¿Cuántos dormitorios?', q: () => '¿Cuántos dormitorios tiene?', op: () => [{ t: 'Monoambiente', v: 'Monoambiente' }, ...ops('1', '2', '3', '4')] },
+  { k: 'banos', pr: 3, f: 'banos', fis: true, use: 'Datos generales', app: isViv, miss: (o) => gVacio(o.d.banos), lt: '¿Cuántos baños?', q: () => '¿Cuántos baños tiene?', op: () => ops('1', '2', '3', '4') },
+  { k: 'antig', pr: 3, f: 'antiguedad', fis: true, use: 'Datos generales', app: (o) => o.op === 'Venta' && !isLote(o), miss: (o) => gVacio(o.d.antiguedad) && !dice(o, /antig[uü]edad|a estrenar/i), lt: '¿Qué antigüedad tienen?', q: () => '¿Cuántos años tiene?', op: () => [{ t: 'A estrenar', v: 'A estrenar' }, { t: 'Poner los años', num: 'años', fmt: String }] },
+];
+// De qué habla una pregunta de Claude: sirve para la prioridad y para no preguntar dos veces lo mismo.
+const PQ_TEMAS = [['stock', /qu[eé] (departamentos|unidades) hay|sigue disponible/i, 1], ['precio', /precio|alquiler es|\bgesti[oó]n\b|importe/i, 1], ['requisitos', /requisit|garant/i, 1], ['fecha', /disponible desde|cu[aá]ndo se (puede|libera)/i, 1], ['expensas', /expensas/i, 1],
+  ['mascotas', /mascota/i, 2], ['dorm', /ambientes|cu[aá]ntos dormitorios/i, 3], ['banos', /cu[aá]ntos baños/i, 3], ['cochera', /cochera/i, 3], ['antig', /antig[uü]edad/i, 3]];
+function pqTemas(t) { const l = PQ_TEMAS.filter((x) => x[1].test(t)); return l[0] && l[0][0] === 'stock' ? [l[0]] : l; }
+const pqPri = (o, p) => Math.min(3, p + (o.status === 'Reservada' ? 1 : 0));
+const gapPregunta = (g, o) => g.q(o);
+// Ya contestada: "No sé" vuelve a aparecer a la semana; el resto no se repite.
+const pqYa = (rows, t) => rows.some((r) => r.pregunta === t && r.estado !== 'pendiente' && (r.respuesta !== 'No sé' || Date.now() - new Date(r.respondida_at || r.created_at) < 7 * 864e5));
+function gapsOf(o) {
+  const rows = S.pregBy.get(o.key) || [], abiertas = rows.filter((r) => r.estado === 'pendiente' || (r.estado === 'respondida' && r.respuesta !== 'No sé'));
+  const temas = new Set(abiertas.filter((r) => r.created_by !== 'app' ).flatMap((r) => pqTemas(r.pregunta).map((x) => x[0])));
+  const sib = pubOffers().filter((x) => x.pid === o.pid && x !== o), out = [];
+  for (const g of GAPS) {
+    if (!g.app(o) || !g.miss(o) || temas.has(g.k)) continue;
+    const t = gapPregunta(g, o); if (pqYa(rows, t)) continue;
+    let opts = g.op(o); const also = [];
+    if (g.fis) { const lleno = sib.find((x) => g.app(x) && !g.miss(x)), vacios = sib.filter((x) => g.app(x) && g.miss(x));
+      if (vacios.some((x) => S.offers.indexOf(x) < S.offers.indexOf(o))) continue; // la misma propiedad se pregunta una sola vez
+      also.push(...vacios); if (lleno) opts = [{ t: `Igual que en ${lleno.op.toLowerCase()}: ${lleno.d[g.f]}`, v: lleno.d[g.f] }, ...opts]; }
+    out.push({ id: 'gap~' + g.k + '~' + o.key, gap: g, also, property_id: o.pid, operation: o.op, pregunta: t, os: opts, pri: pqPri(o, typeof g.pr === 'function' ? g.pr(o) : g.pr), use: g.use });
+  }
+  return out;
+}
+const pqOpts = (q) => [...(q.os || (Array.isArray(q.opciones) ? q.opciones : []).map((t) => ({ t: pqLabel(t), raw: t, num: PQ_NUM(t) ? '$' : '', txt: !PQ_NUM(t) && PQ_TXT(t) }))), { t: 'No sé', dim: true }];
+function pqDeco(r, o) { const te = pqTemas(r.pregunta); let p = te.length ? Math.min(...te.map((x) => x[2])) : 2; if (te.length && te.every((x) => x[0] === 'expensas') && o.op !== 'Alquiler') p = 2;
+  return Object.assign(r, { pri: pqPri(o, p), tema: te.length === 1 ? te[0][0] : '' }); }
+const pqOf = (o) => [...pregPend(o).map((r) => pqDeco(r, o)), ...(PUB_OK.includes(o.status) && !o.p.catalog_archived ? gapsOf(o) : [])].sort((a, b) => a.pri - b.pri);
+// Todas, de la más importante a la menos: prioridad → propiedades con más interesados → primero las dudas de Claude.
 function pqPending() {
-  const v = viewer();
-  return S.preg.filter((q) => q.estado === 'pendiente' && S.byKey.has(q.property_id + '|' + q.operation))
-    .sort((a, b) => (b.para === v) - (a.para === v) || new Date(a.created_at) - new Date(b.created_at));
+  const n = new Map(S.offers.map((o) => [o.key, clientsOf(o).length]));
+  return S.offers.flatMap(pqOf).sort((a, b) => a.pri - b.pri || n.get(pqKey(b)) - n.get(pqKey(a)) || !!a.gap - !!b.gap);
 }
+const pqFind = (id) => S.preg.find((x) => x.id === id) || (String(id).startsWith('gap~') ? gapsOf(S.byKey.get(id.split('~').slice(2).join('~')) || {}).find((q) => q.id === id) : null);
+// Qué tan completa está cada ficha (datos que le corresponden y ya están).
+function pqComp(o) { const l = GAPS.filter((g) => g.app(o)), rows = S.pregBy.get(o.key) || [], ok = l.filter((g) => !g.miss(o) || rows.some((r) => r.estado !== 'pendiente' && r.respuesta !== 'No sé' && r.pregunta === gapPregunta(g, o))).length; return { ok, n: l.length, pc: Math.round(ok / l.length * 100) }; }
+function pqTotal() { const l = pubOffers(), c = l.map(pqComp), s = (k) => c.reduce((a, x) => a + x[k], 0); return { pc: Math.floor(s('ok') / (s('n') || 1) * 100), full: c.filter((x) => x.pc === 100).length, n: l.length }; }
+const pqBar = (pc) => `<span class="pqbar" role="img" aria-label="${pc}% completo"><i style="width:${pc}%"></i></span>`;
 document.addEventListener('input', (e) => { const t = e.target; if (t && t.matches && t.matches('.pqnum input')) t.value = t.value.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); });
-// Preguntas con las mismas opciones (3 o más) se contestan todas juntas, en lote.
+// Preguntas iguales de varias propiedades (3 o más) van juntas, en lote.
 function pqSplit(list) {
-  const g = new Map(); for (const q of list) { const k = JSON.stringify(q.opciones || []); if (!g.has(k)) g.set(k, []); g.get(k).push(q); }
-  const lotes = [...g.values()].filter((l) => l.length >= 3), inL = new Set(lotes.flat());
-  return { singles: list.filter((q) => !inL.has(q)), lotes, total: list.length };
+  const g = new Map(); for (const q of list) { const k = q.gap ? q.gap.k : q.tema === 'expensas' && /paga expensas/i.test(q.pregunta) ? 'expensas' : JSON.stringify(q.opciones || []); if (!g.has(k)) g.set(k, []); g.get(k).push(q); }
+  return [...g.values()].flatMap((l) => l.length >= 3 ? [l] : l.map((q) => [q]));
 }
-const pqLoteTitle = (l) => l.every((q) => /paga expensas/i.test(q.pregunta)) ? '¿Pagan expensas?' : 'Preguntas parecidas';
+const pqLoteTitle = (l) => (l.find((q) => q.gap) || {}).gap?.lt || (l.every((q) => q.tema === 'expensas') ? '¿Pagan expensas?' : 'Preguntas parecidas');
 function pqBtns(q) {
   const on = S.pqNum && S.pqNum.id === q.id ? S.pqNum.i : -1;
-  return pregOpts(q).map((t, i) => `<button class="popt ${t === 'No sé' ? 'dim' : ''} ${on === i ? 'sel' : ''}" data-act="pregAns" data-id="${esc(q.id)}" data-i="${i}">${esc(pqLabel(t))}${PQ_NUM(t) ? ' <span aria-hidden="true">$</span>' : ''}</button>`).join('');
+  return pqOpts(q).map((x, i) => `<button class="popt ${x.dim ? 'dim' : x.txt ? 'wri' : ''} ${on === i ? 'sel' : ''}" data-act="pregAns" data-id="${esc(q.id)}" data-i="${i}">${esc(x.t)}${x.num && x.num !== 'años' && x.num !== 'm²' ? ` <span aria-hidden="true">${x.num === 'USD' ? 'U$S' : '$'}</span>` : x.txt ? '…' : ''}</button>`).join('');
 }
-const pqNumRow = (q) => S.pqNum && S.pqNum.id === q.id
-  ? `<div class="pqnum"><span>$</span><input id="pqn-${esc(q.id)}" inputmode="numeric" pattern="[0-9]*" placeholder="Monto" aria-label="Monto"><button class="popt" data-act="pregNum" data-id="${esc(q.id)}" data-i="${S.pqNum.i}">Listo</button></div>` : '';
+function pqNumRow(q) {
+  if (!S.pqNum || S.pqNum.id !== q.id) return '';
+  const u = (pqOpts(q)[S.pqNum.i] || {}).num || '$', post = u === 'm²' || u === 'años';
+  return `<div class="pqnum">${post ? '' : `<span>${u}</span>`}<input data-pqn="${esc(q.id)}" inputmode="numeric" pattern="[0-9]*" placeholder="${post ? 'Número' : 'Monto'}" aria-label="${post ? u : 'Monto'}">${post ? `<span>${u}</span>` : ''}<button class="popt" data-act="pregNum" data-id="${esc(q.id)}" data-i="${S.pqNum.i}">Listo</button></div>`;
+}
+const pqFicha = (q) => `<a class="pqn" href="#ficha/${encodeURIComponent(pqKey(q))}">${esc(pqName(q))}<small>${esc(q.operation)}</small></a>`;
+function pqMeta(q) { const o = S.byKey.get(pqKey(q)), n = o ? clientsOf(o).length : 0; return [n ? n + (n === 1 ? ' interesado' : ' interesados') : '', q.use || '', q.para ? 'Para ' + pqWho(q.para) + ' · ' + pqAgo(q.created_at) : ''].filter(Boolean).join(' · '); }
 function pqCard(q, o = {}) {
-  const v = viewer();
-  return `<div class="pq">${o.name === false ? '' : `<a class="pqn" href="#ficha/${encodeURIComponent(q.property_id + '|' + q.operation)}">${esc(pqName(q))}</a>`}
-    <p>${esc(q.pregunta)}</p><div class="popts">${pqBtns(q)}</div>${pqNumRow(q)}
-    <div class="pqm"><span>Para ${pqWho(q.para)} · ${pqAgo(q.created_at)}</span><button class="link" data-act="pregOtra" data-id="${esc(q.id)}">Escribir otra respuesta</button></div></div>`;
+  return `<div class="pq">${o.pill ? `<span class="pqp ${PQ_P[q.pri].c}">${PQ_P[q.pri].n}</span>` : ''}${o.name === false ? '' : pqFicha(q)}
+    <p>${esc(pqText(q.pregunta))}</p><div class="popts">${pqBtns(q)}</div>${pqNumRow(q)}
+    <div class="pqm"><span>${esc(o.name === false ? q.use || '' : pqMeta(q))}</span><button class="link" data-act="pregOtra" data-id="${esc(q.id)}">Escribir otra respuesta</button></div></div>`;
 }
 function pqLoteCard(l) {
-  return `<div class="g pqc"><p class="lbl">❓ ${esc(pqLoteTitle(l))} (${l.length})</p><p class="pqs">Tocá una opción por propiedad. Si pagan, elegí "Sí paga $" y poné el monto.</p>
-    ${l.map((q) => `<div class="pqr"><a class="pqn" href="#ficha/${encodeURIComponent(q.property_id + '|' + q.operation)}">${esc(pqName(q))}</a><div class="popts sm">${pqBtns(q)}</div>${pqNumRow(q)}</div>`).join('')}</div>`;
+  const k = l[0].id, all = S.pqOpen.has(k) || (S.pqNum && l.slice(4).some((q) => q.id === S.pqNum.id)), show = all ? l : l.slice(0, 4), num = l.some((q) => pqOpts(q).some((x) => x.num));
+  return `<div class="g pqc ${PQ_P[l[0].pri].c}"><p class="lbl">${esc(pqLoteTitle(l))} (${l.length})</p><p class="pqs">Un toque por propiedad.${num ? ' Si lleva número, se abre el casillero.' : ''}</p>
+    ${show.map((q) => `<div class="pqr">${pqFicha(q)}<div class="popts sm">${pqBtns(q)}</div>${pqNumRow(q)}</div>`).join('')}
+    ${all ? '' : l.length > 4 ? `<button class="scall" data-act="pqOpen" data-v="${esc(k)}">Ver las ${l.length} ›</button>` : ''}</div>`;
+}
+// Estado de los dos textos que salen para afuera.
+function pqTextos(o) {
+  const r = String(o.d.condiciones_requisitos || '').trim(), n = (r.match(/consultar/gi) || []).length, d = String(o.desc || '').trim().length;
+  const it = (ok, t) => `<span class="pqtx ${ok ? 'ok' : ''}">${ok ? '✓' : '○'} ${t}</span>`;
+  return `<div class="pqts">${it(r && !n, 'Respuesta: ' + (!r ? 'falta' : n ? 'con ' + n + ' "consultar"' : 'lista'))}${it(d >= DESC_MIN, 'Descripción: ' + (!d ? 'falta' : d < DESC_MIN ? 'corta' : 'lista'))}</div>`;
+}
+function pqProps(pend) {
+  const by = new Map(); for (const q of pend) { const k = pqKey(q); if (!by.has(k)) by.set(k, []); by.get(k).push(q); }
+  return [...by].map(([k, l]) => { const o = S.byKey.get(k), c = pqComp(o), n1 = l.filter((q) => q.pri === 1).length, op = S.pqOpen.has(k);
+    return `<div class="g pqc ${PQ_P[l[0].pri].c}"><button class="pqh" data-act="pqOpen" data-v="${esc(k)}" aria-expanded="${op}"><span><b>${esc(o.name)}</b><small>${esc(o.op)} · ${l.length === 1 ? 'falta 1 dato' : 'faltan ' + l.length + ' datos'}${n1 ? ` · <em>${n1} urgente${n1 > 1 ? 's' : ''}</em>` : ''}</small></span><i>${c.pc}% ${op ? '▴' : '▾'}</i></button>
+      ${pqBar(c.pc)}${pqTextos(o)}${op ? l.map((q) => pqCard(q, { name: false })).join('') : ''}</div>`; }).join('');
 }
 function vPreguntas() {
-  const f = S.pqF || (S.pqF = { tab: 'pend', who: 'todas' }), pend = pqPending(), done = S.preg.filter((q) => q.estado !== 'pendiente');
-  const byWho = (l, k) => k === 'todas' ? l : l.filter((q) => q.para === (k === 'bernardo' ? 'papa' : 'uriel'));
-  const list = byWho(f.tab === 'pend' ? pend : done, f.who);
+  const f = S.pqF, pend = pqPending(), done = S.preg.filter((q) => q.estado !== 'pendiente').sort((a, b) => new Date(b.respondida_at || b.created_at) - new Date(a.respondida_at || a.created_at)), tot = pqTotal();
   top('Preguntas', pend.length + (pend.length === 1 ? ' pendiente' : ' pendientes'), { back: 'Inicio' });
   const chip = (act, v, l, on, n) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}${n != null ? `<span class="cnt">${n}</span>` : ''}</button>`;
   let body;
-  if (f.tab === 'pend') {
-    const { singles, lotes } = pqSplit(list);
-    body = list.length ? lotes.map(pqLoteCard).join('') + singles.map((q) => `<div class="g pqc">${pqCard(q)}</div>`).join('') : '<p class="empty">No hay preguntas pendientes. ¡Todo al día!</p>';
-  } else {
-    body = list.length ? list.slice(0, 40).map((q) => `<div class="g pqc done"><a class="pqn" href="#ficha/${encodeURIComponent(q.property_id + '|' + q.operation)}">${esc(pqName(q))}</a>
-      <p class="pqs">${esc(short(q.pregunta, 140))}</p><p class="pqa">→ ${esc(q.respuesta || '')}</p>
-      <div class="pqm"><span>Respondió ${esc(pqWho(q.respondida_por))} · ${pqAgo(q.respondida_at || q.created_at)}</span><span class="pqst ${q.estado === 'aplicada' ? 'ok' : ''}">${q.estado === 'aplicada' ? 'Aplicada en la ficha ✓' : 'Se aplica en la próxima ordenada'}</span></div></div>`).join('') : '<p class="empty">Todavía no hay respuestas.</p>';
+  if (f.tab === 'done') {
+    body = done.length ? done.slice(0, 40).map((q) => `<div class="g pqc done">${pqFicha(q)}
+      <p class="pqs">${esc(short(pqText(q.pregunta), 140))}</p><p class="pqa">→ ${esc(q.respuesta || '')}</p>
+      <div class="pqm"><span>${esc(pqWho(q.respondida_por))} · ${pqAgo(q.respondida_at || q.created_at)}</span><span class="pqst ${q.estado === 'aplicada' ? 'ok' : ''}">${q.estado === 'aplicada' ? 'Aplicada en la ficha y los textos ✓' : 'Falta pasarla a los textos'}</span></div></div>`).join('') : '<p class="empty">Todavía no hay respuestas.</p>';
+  } else if (!pend.length) body = '<p class="empty">No hay preguntas pendientes. ¡Todo al día!</p>';
+  else if (f.modo === 'prop') body = pqProps(pend);
+  else {
+    const first = pend[0].pri;
+    body = [1, 2, 3].map((p) => { const l = pend.filter((q) => q.pri === p); if (!l.length) return ''; const op = f.sec[p] ?? p === first;
+      return `<button class="pqsec ${PQ_P[p].c}" data-act="pqSec" data-v="${p}" aria-expanded="${op}"><span><b>${PQ_P[p].n}</b><small>${PQ_P[p].s}</small></span><i>${l.length} ${op ? '▴' : '▾'}</i></button>
+        ${op ? pqSplit(l).map((x) => x.length > 1 ? pqLoteCard(x) : `<div class="g pqc ${PQ_P[p].c}">${pqCard(x[0])}</div>`).join('') : ''}`; }).join('');
   }
   $('#main').innerHTML = `<div class="view"><div class="fpanel">
     <div class="chips opc opfit">${chip('pqTab', 'pend', 'Pendientes', f.tab === 'pend', pend.length)}${chip('pqTab', 'done', 'Respondidas', f.tab === 'done', done.length)}</div>
-    <div class="chips opc opfit" style="margin-top:8px">${chip('pqWho', 'todas', 'Todas', f.who === 'todas')}${chip('pqWho', 'bernardo', 'Bernardo', f.who === 'bernardo')}${chip('pqWho', 'uriel', 'Uriel', f.who === 'uriel')}</div></div>
-    ${f.tab === 'pend' ? `<p class="pqs" style="margin:0 4px">Si Bernardo te cuenta algo por WhatsApp, llamada o en persona, contestala vos acá. Quedan anotadas a tu nombre.</p>` : ''}
+    ${f.tab === 'pend' ? `<div class="chips opc opfit" style="margin-top:8px">${chip('pqModo', 'pri', 'Por importancia', f.modo === 'pri')}${chip('pqModo', 'prop', 'Por propiedad', f.modo === 'prop')}</div>` : ''}</div>
+    ${f.tab === 'pend' ? `<div class="pqtot"><p><b>${tot.pc}%</b> de los datos completos<span>${tot.full} de ${tot.n} fichas al 100%</span></p>${pqBar(tot.pc)}</div>` : ''}
     ${body}</div>`;
 }
 const pregPend = (o) => (S.pregBy.get(o.pid + '|' + o.op) || []).filter((x) => x.estado === 'pendiente');
-const pregOpts = (q) => [...(Array.isArray(q.opciones) ? q.opciones : []), 'No sé'];
-async function answerPregunta(q, resp) {
+// val: lo que se guarda en la ficha (solo en las que arma la app). Sin val queda anotada y Claude la ordena después.
+async function answerPregunta(q, resp, val) {
+  if (q.gap) return answerGap(q, resp, val);
   const o = S.byKey.get(q.property_id + '|' + q.operation);
   return run(async () => {
     const { error } = await sb.from('crm_preguntas').update({ estado: 'respondida', respuesta: resp, respondida_por: viewer(), respondida_at: new Date().toISOString() }).eq('id', q.id).eq('estado', 'pendiente');
@@ -892,9 +984,39 @@ async function answerPregunta(q, resp) {
       valor_anterior: short(q.pregunta, 200), valor_nuevo: short(resp, 80), observaciones: q.pregunta + ' → ' + resp, created_by: S.user?.email || '' });
   }, 'Respuesta enviada. ¡Gracias!');
 }
+async function answerGap(q, resp, val) {
+  const g = q.gap, o = S.byKey.get(pqKey(q)), all = [o, ...q.also], hoy = new Date().toISOString();
+  return run(async () => {
+    if (val != null && g.f) {
+      await loadAll(); // por si la otra persona lo cargó recién: no se pisa
+      for (const x of all) { const y = S.byKey.get(x.key); if (!y || !g.miss(y)) { if (x === o) throw new Error('Ese dato ya lo cargaron recién. Actualicé la pantalla.'); continue; }
+        if (String((g.w === 'o' ? y.price : y.d[g.f]) || '') === val) continue;
+        if (g.w === 'o') await saveOffer(y, { [g.f]: val }); else await saveDetail(y, { [g.f]: val }); }
+    }
+    const { error } = await sb.from('crm_preguntas').insert(all.map((x) => ({ property_id: x.pid, operation: x.op, pregunta: gapPregunta(g, x), opciones: q.os.map((y) => y.t), para: viewer() || 'uriel', estado: 'respondida', respuesta: resp, respondida_por: viewer(), respondida_at: hoy, created_by: 'app' })));
+    if (error) throw error;
+  }, val != null ? 'Guardado en la ficha' : 'Respuesta anotada. ¡Gracias!');
+}
+function pregTap(q, i) {
+  const x = pqOpts(q)[i], con = (fn) => { if (!viewer()) askViewer(fn); else fn(); };
+  if (x.num) { S.pqNum = { id: q.id, i }; const y = window.scrollY; render(); window.scrollTo(0, y); setTimeout(() => document.querySelector('[data-pqn]')?.focus(), 60); return; }
+  S.pqNum = null;
+  if (x.txt) { con(() => pregWrite(q, x)); return; }
+  con(() => answerPregunta(q, x.t, x.v));
+}
+function pregWrite(q, x) {
+  openEdit({ title: x ? x.t : 'Tu respuesta', multi: true, hint: pqName(q) + ' · ' + pqText(q.pregunta), placeholder: 'Escribí o dictá', onSave: (v) => v ? answerPregunta(q, x && !q.gap ? x.t + ': ' + v : v, x && x.save ? v : undefined) : false });
+}
+function pregNumOk(q, i) {
+  const x = pqOpts(q)[i], raw = (document.querySelector('[data-pqn]')?.value || '').replace(/\D/g, ''); if (!+raw) { toast('Poné el número.', true); return; }
+  S.pqNum = null; const v = x.fmt ? x.fmt(+raw) : '$' + pqMiles(raw), go = () => answerPregunta(q, q.gap ? v : x.t + ': ' + v, q.gap ? v : undefined);
+  if (!viewer()) askViewer(go); else go();
+}
 function pregBox(o) {
-  const ps = pregPend(o); if (!ps.length) return '';
-  return `<div class="g pregbox"><p class="lbl">❓ Necesitamos que confirmes</p>${ps.map((q) => pqCard(q, { name: false })).join('')}</div>`;
+  const ps = pqOf(o); if (!ps.length) return '';
+  const all = S.pqOpen.has('f|' + o.key), c = pqComp(o);
+  return `<div class="g pregbox"><p class="lbl">❓ Falta confirmar (${ps.length})</p><div class="pqtot in"><p><b>${c.pc}%</b> de la ficha completa</p>${pqBar(c.pc)}</div>${(all ? ps : ps.slice(0, 2)).map((q) => pqCard(q, { name: false, pill: true })).join('')}
+    ${!all && ps.length > 2 ? `<button class="scall" data-act="pqOpen" data-v="f|${esc(o.key)}">Ver las ${ps.length} ›</button>` : ''}</div>`;
 }
 function openStatusPick(o) {
   openSheet(`<div class="grab"></div><h3>Estado</h3><div class="g" style="padding:2px 16px">${STATUS_OPTS(o.op).map((s) => `<button class="lrow" data-st="${esc(s)}"><span>${esc(s)}</span>${s === o.status ? '<span class="mu">Actual</span>' : ''}</button>`).join('')}</div>`);
@@ -2402,15 +2524,14 @@ document.addEventListener('click', async (e) => {
     case 'ext': openExternal(b.dataset.id); break;
     case 'goCond': goSec('cond'); break;
     case 'statusPick': if (o) openStatusPick(o); break;
-    case 'pregAns': { const q = S.preg.find((x) => x.id === b.dataset.id); if (!q) break; const t = pregOpts(q)[+b.dataset.i];
-      if (PQ_NUM(t)) { S.pqNum = { id: q.id, i: +b.dataset.i }; render(); setTimeout(() => document.getElementById('pqn-' + q.id)?.focus(), 60); break; }
-      S.pqNum = null; const go = () => answerPregunta(q, t); if (!viewer()) askViewer(go); else go(); break; }
-    case 'pregNum': { const q = S.preg.find((x) => x.id === b.dataset.id); if (!q) break; const raw = (document.getElementById('pqn-' + q.id)?.value || '').replace(/\D/g, ''); if (!raw) { toast('Poné el monto, solo números.', true); break; }
-      const t = pqLabel(pregOpts(q)[+b.dataset.i]) + ': $' + Number(raw).toLocaleString('es-AR'); S.pqNum = null; const go = () => answerPregunta(q, t); if (!viewer()) askViewer(go); else go(); break; }
+    case 'pregAns': { const q = pqFind(b.dataset.id); if (q) pregTap(q, +b.dataset.i); break; }
+    case 'pregNum': { const q = pqFind(b.dataset.id); if (q) pregNumOk(q, +b.dataset.i); break; }
+    case 'pregOtra': { const q = pqFind(b.dataset.id); if (!q) break; S.pqNum = null; const go = () => pregWrite(q); if (!viewer()) askViewer(go); else go(); break; }
     case 'goPreg': location.hash = '#preguntas'; break;
-    case 'pqTab': (S.pqF = S.pqF || { tab: 'pend', who: 'todas' }).tab = b.dataset.v; render(); break;
-    case 'pqWho': (S.pqF = S.pqF || { tab: 'pend', who: 'todas' }).who = b.dataset.v; render(); break;
-    case 'pregOtra': { const q = S.preg.find((x) => x.id === b.dataset.id); if (!q) break; const go = () => openEdit({ title: 'Tu respuesta', multi: true, hint: q.pregunta, placeholder: 'Escribí o dictá la respuesta', onSave: (v) => v ? answerPregunta(q, v) : false }); if (!viewer()) askViewer(go); else go(); break; }
+    case 'pqTab': S.pqF.tab = b.dataset.v; render(); window.scrollTo(0, 0); break;
+    case 'pqModo': S.pqF.modo = b.dataset.v; render(); window.scrollTo(0, 0); break;
+    case 'pqSec': { const p = b.dataset.v; S.pqF.sec[p] = b.getAttribute('aria-expanded') !== 'true'; const y = window.scrollY; render(); window.scrollTo(0, y); break; }
+    case 'pqOpen': { const k = b.dataset.v; S.pqOpen.has(k) ? S.pqOpen.delete(k) : S.pqOpen.add(k); const y = window.scrollY; render(); window.scrollTo(0, y); break; }
     case 'infoSend': if (o) { if (!viewer()) askViewer(() => sendInfo(o)); else sendInfo(o); } break;
     case 'infoMore': S.infoSent = ''; render(); setTimeout(() => $('#infoTxt')?.focus(), 50); break;
     case 'infoDrop': dropInfo(b.dataset.id); break;

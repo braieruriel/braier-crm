@@ -129,4 +129,6 @@ select id, property_id, operation, pregunta, respuesta, respondida_por, respondi
 3. Si la respuesta es texto libre: usarla solo para lo que dice; si es ambigua, dejar "Consultar" y explicarlo en el resultado.
 4. Si cambia un dato que figura en la descripción comercial o en la Respuesta para clientes, actualizar también esos textos (con el modelo de arriba).
 
+5. Las que tienen `created_by='app'` las armó la app con un dato que faltaba. Si se contestó con un botón, **el dato ya está guardado en la ficha**: solo falta pasarlo a la Respuesta para clientes y a la descripción si corresponde (si no hay nada que tocar, aplicar con `'{}'` y resultado "Dato guardado en la ficha"). Si es texto libre (p. ej. "Contar cómo es"), usarlo como una Info nueva: cargar los campos que diga y armar la descripción.
+
 Al terminar, contarle a Uriel en la respuesta, corto, qué respondieron y qué se cambió.
