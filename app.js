@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.57.0';
+const VERSION = '1.58.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -286,9 +286,10 @@ window.addEventListener('hashchange', () => { closeSheet(true); render(); window
 function render() {
   if (!S.ready) return;
   const { view, arg } = route();
-  const tabOf = { ficha: 'propiedades', externas: 'propiedades', publicaciones: 'propiedades', faltantes: 'propiedades', propietarios: 'propiedades', matches: 'inicio' };
+  const tabOf = { ficha: 'propiedades', externas: 'propiedades', publicaciones: 'propiedades', faltantes: 'propiedades', propietarios: 'propiedades', matches: 'inicio', preguntas: 'inicio' };
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (tabOf[view] || view)));
   if (view !== 'cambios') { S.chSince = undefined; S.chWho = 'todos'; }
+  if (view !== 'preguntas' && view !== 'inicio' && view !== 'ficha') S.pqNum = null;
   if (!store.get('crm-ch-seen') && S.changes[0]) store.set('crm-ch-seen', S.changes[0].fecha_registro);
   const nNew = view === 'cambios' ? 0 : unseenChanges(), tabC = document.querySelector('#tabs a[data-tab=cambios]');
   if (tabC) { tabC.classList.toggle('has-new', nNew > 0); tabC.dataset.n = nNew > 9 ? '9+' : String(nNew); }
@@ -301,6 +302,7 @@ function render() {
   if (view === 'propietarios') { vOwners(); return bandify(); }
   if (view === 'ficha') { const [fk, sec] = arg.split('/'); vFicha(fk); if (sec) setTimeout(() => goSec(sec), 60); return; }
   if (view === 'externas') { vExternas(); return bandify(); }
+  if (view === 'preguntas') { vPreguntas(); return bandify(); }
   if (view === 'matches') return vMatches();
   if (view === 'personas') return vPersonas();
   if (view === 'cambios') { vCambios(); return bandify(); }
@@ -370,10 +372,13 @@ function sinContestar() {
     <button class="scall" data-act="goLeads" data-v="sin">Ver los ${ps.length} sin contestar ›</button></div>`;
 }
 function pregInicio() {
-  const v = viewer(), list = S.preg.filter((q) => q.estado === 'pendiente' && (!v || q.para === v) && S.byKey.has(q.property_id + '|' + q.operation));
-  if (!list.length) return '';
-  return `<div class="g pregbox"><p class="lbl">❓ Preguntas para confirmar (${list.length})</p>${list.slice(0, 5).map((q) => { const o = S.byKey.get(q.property_id + '|' + q.operation);
-    return `<a class="pqrow" href="#ficha/${encodeURIComponent(o.key)}"><span class="pqn">${esc(o.name)}</span><span>${esc(short(q.pregunta, 90))}</span></a>`; }).join('')}</div>`;
+  const { singles, lotes, total } = pqSplit(pqPending());
+  if (!total) return '';
+  const shown = singles.slice(0, 3), rest = total - shown.length - lotes.reduce((a, l) => a + l.length, 0);
+  return `<div class="g pregbox"><p class="lbl">❓ Preguntas para confirmar (${total})</p>
+    ${shown.map((q) => pqCard(q)).join('')}
+    ${lotes.map((l) => `<a class="pqlote" href="#preguntas"><span><b>${esc(pqLoteTitle(l))}</b><small>${l.length} propiedades · un toque cada una</small></span><i>Contestar ›</i></a>`).join('')}
+    <button class="scall" data-act="goPreg">${singles.length > shown.length || lotes.length ? `Ver las ${total} preguntas ›` : 'Abrir la pantalla de preguntas ›'}</button></div>`;
 }
 function globalSearch(q) {
   q = q.trim(); if (!q) return;
@@ -819,6 +824,62 @@ function infoBox(o) {
     <button class="btn" data-act="infoSend" style="height:48px">Enviar</button>${list}${done}</div>`;
 }
 /* ---------- Preguntas importantes (Claude le pregunta a Bernardo/Uriel solo lo que no se le puede decir mal a un cliente) ---------- */
+/* ---------- Preguntas: se contestan con un toque (botones, números) desde Inicio, la Ficha o la pantalla Preguntas ---------- */
+const PQ_NUM = (t) => /monto|importe|cu[aá]nto/i.test(t);
+const pqLabel = (t) => String(t).replace(/\s*\(.*\)\s*$/, '').trim();
+const pqWho = (p) => p === 'uriel' ? 'Uriel' : 'Bernardo';
+const pqName = (q) => (S.byKey.get(q.property_id + '|' + q.operation) || {}).name || 'Propiedad';
+const pqAgo = (t) => { const d = Math.floor((Date.now() - new Date(t)) / 864e5); return d < 1 ? 'hoy' : d === 1 ? 'ayer' : 'hace ' + d + ' días'; };
+function pqPending() {
+  const v = viewer();
+  return S.preg.filter((q) => q.estado === 'pendiente' && S.byKey.has(q.property_id + '|' + q.operation))
+    .sort((a, b) => (b.para === v) - (a.para === v) || new Date(a.created_at) - new Date(b.created_at));
+}
+document.addEventListener('input', (e) => { const t = e.target; if (t && t.matches && t.matches('.pqnum input')) t.value = t.value.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); });
+// Preguntas con las mismas opciones (3 o más) se contestan todas juntas, en lote.
+function pqSplit(list) {
+  const g = new Map(); for (const q of list) { const k = JSON.stringify(q.opciones || []); if (!g.has(k)) g.set(k, []); g.get(k).push(q); }
+  const lotes = [...g.values()].filter((l) => l.length >= 3), inL = new Set(lotes.flat());
+  return { singles: list.filter((q) => !inL.has(q)), lotes, total: list.length };
+}
+const pqLoteTitle = (l) => l.every((q) => /paga expensas/i.test(q.pregunta)) ? '¿Pagan expensas?' : 'Preguntas parecidas';
+function pqBtns(q) {
+  const on = S.pqNum && S.pqNum.id === q.id ? S.pqNum.i : -1;
+  return pregOpts(q).map((t, i) => `<button class="popt ${t === 'No sé' ? 'dim' : ''} ${on === i ? 'sel' : ''}" data-act="pregAns" data-id="${esc(q.id)}" data-i="${i}">${esc(pqLabel(t))}${PQ_NUM(t) ? ' <span aria-hidden="true">$</span>' : ''}</button>`).join('');
+}
+const pqNumRow = (q) => S.pqNum && S.pqNum.id === q.id
+  ? `<div class="pqnum"><span>$</span><input id="pqn-${esc(q.id)}" inputmode="numeric" pattern="[0-9]*" placeholder="Monto" aria-label="Monto"><button class="popt" data-act="pregNum" data-id="${esc(q.id)}" data-i="${S.pqNum.i}">Listo</button></div>` : '';
+function pqCard(q, o = {}) {
+  const v = viewer();
+  return `<div class="pq">${o.name === false ? '' : `<a class="pqn" href="#ficha/${encodeURIComponent(q.property_id + '|' + q.operation)}">${esc(pqName(q))}</a>`}
+    <p>${esc(q.pregunta)}</p><div class="popts">${pqBtns(q)}</div>${pqNumRow(q)}
+    <div class="pqm"><span>Para ${pqWho(q.para)} · ${pqAgo(q.created_at)}</span><button class="link" data-act="pregOtra" data-id="${esc(q.id)}">Escribir otra respuesta</button></div></div>`;
+}
+function pqLoteCard(l) {
+  return `<div class="g pqc"><p class="lbl">❓ ${esc(pqLoteTitle(l))} (${l.length})</p><p class="pqs">Tocá una opción por propiedad. Si pagan, elegí "Sí paga $" y poné el monto.</p>
+    ${l.map((q) => `<div class="pqr"><a class="pqn" href="#ficha/${encodeURIComponent(q.property_id + '|' + q.operation)}">${esc(pqName(q))}</a><div class="popts sm">${pqBtns(q)}</div>${pqNumRow(q)}</div>`).join('')}</div>`;
+}
+function vPreguntas() {
+  const f = S.pqF || (S.pqF = { tab: 'pend', who: 'todas' }), pend = pqPending(), done = S.preg.filter((q) => q.estado !== 'pendiente');
+  const byWho = (l, k) => k === 'todas' ? l : l.filter((q) => q.para === (k === 'bernardo' ? 'papa' : 'uriel'));
+  const list = byWho(f.tab === 'pend' ? pend : done, f.who);
+  top('Preguntas', pend.length + (pend.length === 1 ? ' pendiente' : ' pendientes'), { back: 'Inicio' });
+  const chip = (act, v, l, on, n) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}${n != null ? `<span class="cnt">${n}</span>` : ''}</button>`;
+  let body;
+  if (f.tab === 'pend') {
+    const { singles, lotes } = pqSplit(list);
+    body = list.length ? lotes.map(pqLoteCard).join('') + singles.map((q) => `<div class="g pqc">${pqCard(q)}</div>`).join('') : '<p class="empty">No hay preguntas pendientes. ¡Todo al día!</p>';
+  } else {
+    body = list.length ? list.slice(0, 40).map((q) => `<div class="g pqc done"><a class="pqn" href="#ficha/${encodeURIComponent(q.property_id + '|' + q.operation)}">${esc(pqName(q))}</a>
+      <p class="pqs">${esc(short(q.pregunta, 140))}</p><p class="pqa">→ ${esc(q.respuesta || '')}</p>
+      <div class="pqm"><span>Respondió ${esc(pqWho(q.respondida_por))} · ${pqAgo(q.respondida_at || q.created_at)}</span><span class="pqst ${q.estado === 'aplicada' ? 'ok' : ''}">${q.estado === 'aplicada' ? 'Aplicada en la ficha ✓' : 'Se aplica en la próxima ordenada'}</span></div></div>`).join('') : '<p class="empty">Todavía no hay respuestas.</p>';
+  }
+  $('#main').innerHTML = `<div class="view"><div class="fpanel">
+    <div class="chips opc opfit">${chip('pqTab', 'pend', 'Pendientes', f.tab === 'pend', pend.length)}${chip('pqTab', 'done', 'Respondidas', f.tab === 'done', done.length)}</div>
+    <div class="chips opc opfit" style="margin-top:8px">${chip('pqWho', 'todas', 'Todas', f.who === 'todas')}${chip('pqWho', 'bernardo', 'Bernardo', f.who === 'bernardo')}${chip('pqWho', 'uriel', 'Uriel', f.who === 'uriel')}</div></div>
+    ${f.tab === 'pend' ? `<p class="pqs" style="margin:0 4px">Si Bernardo te cuenta algo por WhatsApp, llamada o en persona, contestala vos acá. Quedan anotadas a tu nombre.</p>` : ''}
+    ${body}</div>`;
+}
 const pregPend = (o) => (S.pregBy.get(o.pid + '|' + o.op) || []).filter((x) => x.estado === 'pendiente');
 const pregOpts = (q) => [...(Array.isArray(q.opciones) ? q.opciones : []), 'No sé'];
 async function answerPregunta(q, resp) {
@@ -833,9 +894,7 @@ async function answerPregunta(q, resp) {
 }
 function pregBox(o) {
   const ps = pregPend(o); if (!ps.length) return '';
-  return `<div class="g pregbox"><p class="lbl">❓ Necesitamos que confirmes</p>${ps.map((q) => `<div class="pq"><p>${esc(q.pregunta)}</p>
-    <div class="popts">${pregOpts(q).map((t, i) => `<button class="popt ${t === 'No sé' ? 'dim' : ''}" data-act="pregAns" data-id="${esc(q.id)}" data-i="${i}">${esc(t)}</button>`).join('')}</div>
-    <button class="link" data-act="pregOtra" data-id="${esc(q.id)}">Escribir otra respuesta</button></div>`).join('')}</div>`;
+  return `<div class="g pregbox"><p class="lbl">❓ Necesitamos que confirmes</p>${ps.map((q) => pqCard(q, { name: false })).join('')}</div>`;
 }
 function openStatusPick(o) {
   openSheet(`<div class="grab"></div><h3>Estado</h3><div class="g" style="padding:2px 16px">${STATUS_OPTS(o.op).map((s) => `<button class="lrow" data-st="${esc(s)}"><span>${esc(s)}</span>${s === o.status ? '<span class="mu">Actual</span>' : ''}</button>`).join('')}</div>`);
@@ -2343,7 +2402,14 @@ document.addEventListener('click', async (e) => {
     case 'ext': openExternal(b.dataset.id); break;
     case 'goCond': goSec('cond'); break;
     case 'statusPick': if (o) openStatusPick(o); break;
-    case 'pregAns': { const q = S.preg.find((x) => x.id === b.dataset.id); if (!q) break; const t = pregOpts(q)[+b.dataset.i]; const go = () => answerPregunta(q, t); if (!viewer()) askViewer(go); else go(); break; }
+    case 'pregAns': { const q = S.preg.find((x) => x.id === b.dataset.id); if (!q) break; const t = pregOpts(q)[+b.dataset.i];
+      if (PQ_NUM(t)) { S.pqNum = { id: q.id, i: +b.dataset.i }; render(); setTimeout(() => document.getElementById('pqn-' + q.id)?.focus(), 60); break; }
+      S.pqNum = null; const go = () => answerPregunta(q, t); if (!viewer()) askViewer(go); else go(); break; }
+    case 'pregNum': { const q = S.preg.find((x) => x.id === b.dataset.id); if (!q) break; const raw = (document.getElementById('pqn-' + q.id)?.value || '').replace(/\D/g, ''); if (!raw) { toast('Poné el monto, solo números.', true); break; }
+      const t = pqLabel(pregOpts(q)[+b.dataset.i]) + ': $' + Number(raw).toLocaleString('es-AR'); S.pqNum = null; const go = () => answerPregunta(q, t); if (!viewer()) askViewer(go); else go(); break; }
+    case 'goPreg': location.hash = '#preguntas'; break;
+    case 'pqTab': (S.pqF = S.pqF || { tab: 'pend', who: 'todas' }).tab = b.dataset.v; render(); break;
+    case 'pqWho': (S.pqF = S.pqF || { tab: 'pend', who: 'todas' }).who = b.dataset.v; render(); break;
     case 'pregOtra': { const q = S.preg.find((x) => x.id === b.dataset.id); if (!q) break; const go = () => openEdit({ title: 'Tu respuesta', multi: true, hint: q.pregunta, placeholder: 'Escribí o dictá la respuesta', onSave: (v) => v ? answerPregunta(q, v) : false }); if (!viewer()) askViewer(go); else go(); break; }
     case 'infoSend': if (o) { if (!viewer()) askViewer(() => sendInfo(o)); else sendInfo(o); } break;
     case 'infoMore': S.infoSent = ''; render(); setTimeout(() => $('#infoTxt')?.focus(), 50); break;
