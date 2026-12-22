@@ -38,10 +38,10 @@ Si no hay filas: terminar enseguida, sin escribir nada ni avisar a nadie.
    - Contrato, ajuste, depósito, requisitos, gastos de ingreso → sus campos de detalle.
    - Fechas de ingreso, para mostrar, quién tiene las llaves o fotos → `notas` (detalle; agregar, no borrar lo que había).
    - Datos de la propiedad (dormitorios, baños, m², cochera, antigüedad, tipo, barrio) → sus campos de detalle.
-   - **Condiciones y requisitos** (`condiciones_requisitos`, solo alquileres) → reescribir el texto completo con el modelo de abajo, con todos los valores actualizados y coherentes (alquiler = primer mes; gestión = % × meses de contrato × alquiler, salvo que el texto diga otro importe).
+   - **Respuesta para clientes** (`condiciones_requisitos`; alquileres y ventas) → es el texto que se pega en las Respuestas rápidas de WhatsApp Business. Actualizar **solo lo que cambió** dentro del texto existente (si cambia el alquiler, cambia también la gestión = % × meses × alquiler, salvo que el texto diga otro importe) y respetar el modelo de abajo. **Límite: 1.024 caracteres** (los emojis cuentan doble); si se pasa, achicar sacando detalles menores, nunca datos de plata, requisitos, gas ni fecha de ingreso.
    - **Descripción comercial** (`description`, oferta) → solo si la info cambia algo que figura ahí (expensas, mascotas, características). Texto corto, sin precio de alquiler si no estaba, sin datos del propietario.
 4. **Nunca suponer ni inventar.** Si algo es dudoso o contradictorio: no cambiarlo, dejar "Consultar" si corresponde y explicarlo en el resultado ("A confirmar: …").
-5. **Nunca** poner nombre ni teléfono de propietarios en la descripción comercial ni en Condiciones (son textos que salen afuera). Los propietarios van solo en el campo interno.
+5. **Nunca** poner nombre ni teléfono de propietarios en la descripción comercial ni en la Respuesta para clientes (son textos que salen afuera). Los propietarios van solo en el campo interno.
 6. **Aplicar** con una sola llamada (cambia, registra antes→después en Cambios, marca la info como ordenada y le avisa a quien la mandó):
    ```sql
    select crm_info_apply(
@@ -58,31 +58,44 @@ Si no hay filas: terminar enseguida, sin escribir nada ni avisar a nadie.
 
 Si hubo cambios, decir en la respuesta (corto, en español rioplatense) qué se ordenó en cada propiedad, nombrándola por su nombre (nunca por códigos como `bp-0041`), y qué quedó a confirmar.
 
-## Modelo de "Condiciones y requisitos" (alquiler)
+## Modelo de "Respuesta para clientes"
+
+Es **un solo texto pensado para mandarle al cliente** (la Descripción comercial es para las publicaciones). Trae el título, la fecha de ingreso, lo principal de la propiedad, la plata, los requisitos y lo que se necesita para ingresar. Va en formato WhatsApp (`*negrita*`, emojis, viñetas `•`).
+Cada propiedad se **amolda a su caso**: lo que no aplica no se pone y lo particular se explica con las palabras de la ficha (gas envasado o sin gas natural, varias unidades con distinto precio, mascotas con detalle, meses de gracia, etc.).
 
 ```
-🏢 <CALLE Y NÚMERO> | DEPTO. <N> DORMITORIO(S) <PISO Y UNIDAD>
+🏢 *<título de la propiedad>*
+📅 *Disponible desde <mes año>*            (solo si hay fecha; "Disponible de inmediato" si es inmediato)
+📍 <barrio>, Córdoba
 
-📍 <referencia de ubicación>
+*La propiedad*
+• <datos principales: dormitorios, baños, m², terraza/balcón/cochera…>
+• Mascotas: <consultar / acepta / detalle>        (solo alquileres)
 
-GASTOS MENSUALES
-💵 Alquiler inicial: $<monto>.
-🏢 Expensas aproximadas: $<monto> (<qué incluyen>).
-💡 <servicios: a nombre del inquilino / consultar>
+*Unidades disponibles*                      (solo si hay varias unidades con distinto precio)
+• <unidad>: $<monto>
 
-REQUISITOS PARA ALQUILAR
-👤 Inquilino con ingresos + <N> garantes.
-📑 Garantías con <recibo de sueldo o propiedad…>.
-🐾 Mascotas: <consultar / acepta…>.
+💵 *Alquiler:* $<monto>                     (en ventas: 💵 *Precio de venta:* USD <monto>)
+🧾 *Expensas:* aprox. $<monto> (<qué incluyen>)
+💧 *Servicios:* agua $…; rentas $…; municipal $…; EPEC a nombre del inquilino.
+🔥 *Gas:* <lo que diga la ficha: envasado, sin gas natural, sin conexión…>   (solo si hay algo que explicar)
 
-CONDICIONES DE INGRESO
-💵 Primer mes de alquiler por adelantado: $<monto> (<si con eso se reserva>).
-📂 Gestión de ingreso, contrato e informes: <N>% del total del contrato ($<monto>).
-🖊️ Escribanía: aprox. $<monto> por firmante.
+📑 *Requisitos*                             (en ventas: 📑 *Condiciones*)
+• Inquilino + <N> garantes con <recibo de sueldo o propiedad>
+• Contrato de <N> meses, ajuste <trimestral por IPC>, <sin depósito>
+
+💰 *Para ingresar*
+• Primer mes de alquiler
+• Escribanía: aprox. $<monto> por firmante
+• Gestión de ingreso, contrato e informes: $<monto> (5% de <N> meses)
+
+Si cumplís con los requisitos, coordinamos una visita.        (en ventas: "Si te interesa, coordinamos una visita.")
 ```
 
-Si el texto anterior ya tenía otro estilo prolijo (por ejemplo con CONTRATO y viñetas), mantener ese estilo y solo actualizar valores.
-Lo que no se sabe va como "consultar"; no se inventan montos.
+- Sin link a la web y sin firma "Braier Propiedades" (Uriel publica como dueño directo). Sin nombres ni teléfonos de propietarios.
+- Lo que no se sabe va como "consultar"; no se inventan montos ni datos.
+- Si el texto anterior ya tiene otro estilo prolijo, mantenerlo y solo actualizar valores.
+- Los textos viejos (formato "Condiciones y requisitos") quedaron guardados en la tabla `crm_condiciones_backup`.
 
 ---
 
@@ -114,6 +127,6 @@ select id, property_id, operation, pregunta, respuesta, respondida_por, respondi
 1. Si la respuesta es un dato claro: `select crm_pregunta_aplicar('<id>'::uuid, '{...oferta...}'::jsonb, '{...detalle...}'::jsonb, 'Resultado corto');` Igual que con `crm_info_apply`: lee el estado actual, no pisa ediciones manuales, registra antes → después en Cambios.
 2. Si la respuesta es "No sé": no cambiar nada; aplicar con `'{}'` y resultado "Sigue sin confirmarse; queda Consultar". No volver a preguntar lo mismo el mismo día.
 3. Si la respuesta es texto libre: usarla solo para lo que dice; si es ambigua, dejar "Consultar" y explicarlo en el resultado.
-4. Si cambia un dato que figura en la descripción comercial o en Condiciones, actualizar también esos textos (con el modelo de arriba).
+4. Si cambia un dato que figura en la descripción comercial o en la Respuesta para clientes, actualizar también esos textos (con el modelo de arriba).
 
 Al terminar, contarle a Uriel en la respuesta, corto, qué respondieron y qué se cambió.

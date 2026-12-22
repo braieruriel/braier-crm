@@ -656,7 +656,7 @@ function pubRefresh() { const y = window.scrollY, x = $('.pubs-wrap')?.scrollLef
 
 /* ---------- Faltantes: qué le falta a cada propiedad para estar lista ---------- */
 const DESC_MIN = 200; // menos caracteres = descripción muy corta
-const FAL_C = [{ k: 'desc', n: 'Descripción comercial' }, { k: 'cond', n: 'Condiciones y requisitos' }, { k: 'drive', n: 'Fotos en Drive' }, { k: 'web', n: 'Fotos en la web' }];
+const FAL_C = [{ k: 'desc', n: 'Descripción comercial' }, { k: 'cond', n: 'Respuesta para clientes' }, { k: 'drive', n: 'Fotos en Drive' }, { k: 'web', n: 'Fotos en la web' }];
 const falOffers = () => pubOffers();
 function falGet(o, k) {
   if (k === 'desc') { const t = String(o.desc || '').trim(); return !t ? { st: 'falta', t: 'Falta', s: 'Sin texto' } : t.length < DESC_MIN ? { st: 'corta', t: 'Muy corta', s: t.length + ' letras' } : { st: 'ok', t: 'Lista', s: '' }; }
@@ -724,7 +724,7 @@ function falTable() {
 }
 
 /* ---------- Controles de números (alquileres) ----------
-   Revisa el texto de "Condiciones y requisitos" contra el precio y las expensas de la ficha
+   Revisa el texto de "Respuesta para clientes" contra el precio y las expensas de la ficha
    y contra sí mismo. No cambia nada: solo avisa para que alguien lo mire. */
 const moneyIn = (s) => { const m = /\$\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?/.exec(s || ''); return m ? Number(m[1].replace(/\./g, '')) : null; };
 const priceNum = (s) => { s = String(s || ''); const m = /^\s*\$?\s*(\d{1,3}(?:\.\d{3})+|\d+)\s*$/.exec(s); return /^\s*\$/.test(s) ? moneyIn(s) : m ? Number(m[1].replace(/\./g, '')) : null; };
@@ -746,7 +746,7 @@ function numCheck(o) {
   if (o.op !== 'Alquiler' || !['Disponible', 'Reservada', 'A confirmar'].includes(o.status)) return [];
   const t = String(o.d.condiciones_requisitos || ''); if (!t.trim()) return [];
   const line = (re) => t.split('\n').find((l) => re.test(l)) || '';
-  const A = moneyIn(line(/alquiler inicial/i)), M = moneyIn(line(/primer mes/i)), lg = line(/gesti[oó]n/i), G = moneyIn(lg);
+  const A = moneyIn(line(/alquiler inicial|^💵\s*\*?alquiler/i)), M = moneyIn(line(/primer mes/i)), lg = line(/gesti[oó]n/i), G = moneyIn(lg);
   const E = moneyIn(line(/expensas/i)), Ef = priceNum(o.d.expensas) ?? moneyIn(o.d.expensas), P = priceNum(o.price), R = P ?? A, out = [];
   if (P && A && A !== P) out.push({ t: `El alquiler del texto (${fmtARS(A)}) no es el precio de la ficha (${fmtARS(P)}).`, s: `Alquiler: texto ${fmtARS(A)}, ficha ${fmtARS(P)}` });
   if (R && M && M !== R) out.push({ t: `El primer mes del texto (${fmtARS(M)}) no es igual al alquiler (${fmtARS(R)}).`, s: `Primer mes ${fmtARS(M)}, alquiler ${fmtARS(R)}` });
@@ -786,16 +786,6 @@ function goSec(sec) {
   const el = document.getElementById(SEC_ID[sec]); if (!el) return;
   el.scrollIntoView({ block: 'center' });
   el.classList.add('secflash'); setTimeout(() => el.classList.remove('secflash'), 1800);
-}
-// Modelo ordenado para "Condiciones y requisitos" con lo que ya hay cargado. Lo que falta queda en "Consultar".
-function condSkeleton(o) {
-  const d = o.d, v = (x) => String(x || '').trim() || 'Consultar';
-  return ['VALORES MENSUALES', `${o.op === 'Temporal' ? 'Por noche' : 'Alquiler'}: ${v(o.price)}`, `Expensas: ${v(d.expensas)}`, '',
-    'CONTRATO', `Duración: ${v(d.contrato)}`, `Ajuste: ${v(d.ajuste)}`, '',
-    'REQUISITOS Y GARANTÍAS', v(d.requisitos), '',
-    'GASTOS DE INGRESO', v(d.gastos_ingreso), `Depósito: ${v(d.deposito)}`, '',
-    'SERVICIOS', 'Consultar', '',
-    'MASCOTAS', v(d.mascotas)].join('\n');
 }
 /* ---------- Info nueva: lo que Bernardo/Uriel pasan por texto o voz; Claude lo ordena después ---------- */
 const infoOf = (o) => S.infoBy.get(o.pid + '|' + o.op) || [];
@@ -894,13 +884,12 @@ function vFicha(key) {
     </div>
     ${pregBox(o)}
     ${infoBox(o)}
-    ${(() => { const w = numCheck(o); return w.length ? `<div class="warnbox"><p class="t">Revisá los números</p>${w.map((x) => `<p class="d">• ${esc(x.t)}</p>`).join('')}<div class="wbtns"><button class="link" data-act="goCond">Ir a Condiciones y requisitos</button><button class="wsend" data-act="avisar" ${avisoReciente(o, w) ? 'disabled' : ''}>${avisoReciente(o, w) ? 'Aviso enviado a ' + otroNombre() : 'Avisarle a ' + otroNombre()}</button></div></div>` : ''; })()}
+    ${(() => { const w = numCheck(o); return w.length ? `<div class="warnbox"><p class="t">Revisá los números</p>${w.map((x) => `<p class="d">• ${esc(x.t)}</p>`).join('')}<div class="wbtns"><button class="link" data-act="goCond">Ir a Respuesta para clientes</button><button class="wsend" data-act="avisar" ${avisoReciente(o, w) ? 'disabled' : ''}>${avisoReciente(o, w) ? 'Aviso enviado a ' + otroNombre() : 'Avisarle a ' + otroNombre()}</button></div></div>` : ''; })()}
     <details class="g dp" data-d="${esc(key + '|dp')}" ${fOpen(key, 'dp') ? 'open' : ''}><summary><span class="dl ${dl ? '' : 'ph'}">${esc(dl || 'Completar datos principales')}</span><span class="link">Editar</span></summary>
       <div class="grid2" style="padding:0 14px 14px">${TILES.map(([k, l]) => tile(k, l)).join('')}</div></details>
     ${txt('description', 'Descripción comercial', o.desc, 'editWeb', 5, 'Copiar descripción')}
-    ${txt('condiciones_requisitos', 'Condiciones y requisitos', d.condiciones_requisitos, 'editDT', 12, rent ? 'Copiar condiciones' : '')}
-    <button class="btn2" data-act="qr" style="height:48px;font-size:15px">${ICON.copy}Copiar respuesta rápida</button>
-    ${rent && !d.condiciones_requisitos ? `<button class="btn2" data-act="condTpl" style="height:46px;font-size:14px">Armar con un modelo ordenado</button>` : ''}
+    ${txt('condiciones_requisitos', 'Respuesta para clientes', d.condiciones_requisitos, 'editDT', 14, 'Copiar respuesta para clientes')}
+    ${d.condiciones_requisitos ? (() => { const n = [...String(d.condiciones_requisitos)].reduce((a, c) => a + (c.codePointAt(0) > 0xFFFF ? 2 : 1), 0); return `<p class="mu" style="margin:-4px 0 0;font-size:12px;text-align:right;${n > QR_MAX ? 'color:#ff9a8a' : ''}">${n} de ${QR_MAX} caracteres (límite de las respuestas rápidas de WhatsApp Business)${n > QR_MAX ? ' · se pasa' : ''}</p>`; })() : `<button class="btn2" data-act="condTpl" style="height:46px;font-size:14px">Armar con lo cargado</button>`}
     <p class="lbl">Más datos</p>
     <div class="g mlist">
       ${more('com', 'Comodidades', nCom ? nCom + (nCom === 1 ? ' elegida' : ' elegidas') : 'Ninguna', `<div class="chips" style="flex-wrap:wrap">${COMODIDADES.map((c) => `<button class="chip ${(d.comodidades || []).includes(c) ? 'x-on' : 'x-off'}" data-act="amen" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`)}
@@ -1063,19 +1052,6 @@ function qrText(o) {
   let t = '';
   for (let lvl = 0; lvl <= 4; lvl++) { t = qrBuild(o, lvl); if (t.length <= QR_MAX) break; }
   return t;
-}
-function openQuick(o) {
-  const text = qrText(o);
-  openSheet(`<div class="grab"></div><h3>Respuesta rápida</h3>
-    <p class="mu" style="margin:0;font-size:13px">Armada con lo que está cargado en la ficha. Podés corregirla acá antes de copiar. Lo que no está cargado no aparece.</p>
-    <textarea class="f" id="qrTxt" style="min-height:340px;font-size:14px;line-height:1.5" spellcheck="false">${esc(text)}</textarea>
-    <p id="qrN" class="mu" style="margin:0;font-size:12.5px;text-align:right"></p>
-    <button class="btn" id="qrCpy">Copiar respuesta rápida</button>
-    <p class="mu" style="margin:0;font-size:12px;text-align:center">Pegala en WhatsApp Business → Herramientas → Respuestas rápidas. La foto la agregás ahí.</p>`);
-  const ta = $('#qrTxt'), n = $('#qrN');
-  const upd = () => { const l = ta.value.length; n.textContent = l + ' de ' + QR_MAX + ' caracteres' + (l > QR_MAX ? ' · se pasa del límite, achicá algo' : ''); n.style.color = l > QR_MAX ? '#ff9a8a' : ''; };
-  ta.addEventListener('input', upd); upd();
-  $('#qrCpy').onclick = async () => { try { await navigator.clipboard.writeText(ta.value); $('#qrCpy').textContent = 'Copiado'; } catch { ta.select(); toast('Mantené apretado el texto para copiarlo.', true); } };
 }
 // Prepara la foto de portada que ve WhatsApp en la vista previa del link (la web la genera la primera vez que alguien la pide).
 function warmShareImage(pid) {
@@ -2374,8 +2350,7 @@ document.addEventListener('click', async (e) => {
     case 'infoDrop': dropInfo(b.dataset.id); break;
     case 'full': if (o) { S.fOpen[o.key + '|full-' + b.dataset.k] = !S.fOpen[o.key + '|full-' + b.dataset.k]; render(); } break;
     case 'avisar': if (o) { if (!viewer()) askViewer(() => avisarRevisar(o)); else avisarRevisar(o); } break;
-    case 'condTpl': if (o) openEdit({ title: 'Condiciones y requisitos', value: condSkeleton(o), multi: true, hint: 'Es un modelo con lo que ya está cargado. Completalo y tocá Guardar.', onSave: (v) => run(() => saveDetail(o, { condiciones_requisitos: v })) }); break;
-    case 'qr': if (o) openQuick(o); break;
+    case 'condTpl': if (o) openEdit({ title: 'Respuesta para clientes', value: qrText(o), multi: true, hint: 'Armada con lo que ya está cargado en la ficha. Revisala, corregí lo que haga falta y tocá Guardar. Lo que no está cargado no aparece.', onSave: (v) => run(() => saveDetail(o, { condiciones_requisitos: v })) }); break;
     case 'copyTxt': if (o) copyText(b.dataset.k === 'description' ? o.desc : (o.d[b.dataset.k] || '')); break;
     case 'pick': if (o) openPick(o, b.dataset.k); break;
     case 'masc': if (o) { const v = b.dataset.v; run(() => saveDetail(o, { mascotas: o.d.mascotas === v ? '' : v })); } break;
