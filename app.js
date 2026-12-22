@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.56.0';
+const VERSION = '1.57.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -899,6 +899,7 @@ function vFicha(key) {
       <div class="grid2" style="padding:0 14px 14px">${TILES.map(([k, l]) => tile(k, l)).join('')}</div></details>
     ${txt('description', 'Descripción comercial', o.desc, 'editWeb', 5, 'Copiar descripción')}
     ${txt('condiciones_requisitos', 'Condiciones y requisitos', d.condiciones_requisitos, 'editDT', 12, rent ? 'Copiar condiciones' : '')}
+    <button class="btn2" data-act="qr" style="height:48px;font-size:15px">${ICON.copy}Copiar respuesta rápida</button>
     ${rent && !d.condiciones_requisitos ? `<button class="btn2" data-act="condTpl" style="height:46px;font-size:14px">Armar con un modelo ordenado</button>` : ''}
     <p class="lbl">Más datos</p>
     <div class="g mlist">
@@ -972,6 +973,89 @@ function shareBlocks(o) {
 function shareText(o) {
   const b = shareBlocks(o);
   return [`Hola, te paso la ficha de *${o.name}*.`, b.precio, b.lugar, b.datos, b.link, b.firma].filter(Boolean).join('\n\n');
+}
+/* ---------- Respuesta rápida de WhatsApp Business ---------- */
+// Arma, con lo que ya está cargado en la Ficha, el texto para pegar como "respuesta rápida" (título y fecha arriba, datos, precios, requisitos).
+// No inventa nada: lo que no está cargado no aparece. Si no entra en el límite de WhatsApp, lo va achicando por pasos. Se puede editar antes de copiar.
+const QR_MAX = 1024;
+const qrLead = (s) => String(s).replace(/^[^\p{L}\p{N}$]+/u, '').trim();
+function qrSections(text) {
+  const secs = []; let cur = null;
+  for (const raw of String(text || '').split('\n')) {
+    const body = qrLead(raw.trim()); if (!body) continue;
+    const head = body.length >= 4 && /^[A-ZÁÉÍÓÚÑ0-9 ,.\-–/|()º]+$/.test(body) && /[A-ZÁÉÍÓÚÑ]{3}/.test(body);
+    if (head) { cur = { h: body, items: [] }; secs.push(cur); continue; }
+    if (cur) cur.items.push(body.replace(/\s+/g, ' '));
+  }
+  return secs;
+}
+const qrKind = (h) => /INGRESO/.test(h) ? 'ingr' : /REQUISITOS|GARANT/.test(h) ? 'reqs' : /CONDICIONES DE ALQUILER|^CONTRATO/.test(h) ? 'cond' : /GASTOS MENSUALES|VALORES MENSUALES|SERVICIOS/.test(h) ? 'serv' : '';
+function qrBuild(o, lvl) {
+  const d = o.d, rent = o.op !== 'Venta';
+  const cs = qrSections(d.condiciones_requisitos), ds = qrSections(o.desc);
+  const sec = (k) => cs.filter((s) => qrKind(s.h) === k).flatMap((s) => s.items);
+  const cut = (t) => { t = String(t).replace(/\.$/, ''); if (lvl >= 1) t = t.split(/\.\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/)[0]; if (lvl >= 2) t = t.replace(/\s*\((?![^)]*[\d$])[^)]*\)/g, ''); return t; };
+  const dd = String(d.disponible_desde || '').trim();
+  const disp = !dd ? '' : /inmediat/i.test(dd) ? 'Disponible de inmediato' : 'Disponible desde ' + (/^\d/.test(dd) ? 'el ' + dd : dd.charAt(0).toLowerCase() + dd.slice(1));
+  const zona = String(d.zona || '').trim() || locParts(o).filter((x) => !/\d/.test(x) && !/^c[oó]rdoba( capital)?$/i.test(x)).slice(-1)[0] || '';
+  const lugar = zona ? zona + (/c[oó]rdoba/i.test(zona) ? '' : ', Córdoba') : '';
+  // La propiedad: viñetas de "Características" de la descripción; si no hay, los datos principales.
+  let props = ((ds.find((s) => /^CARACTER/.test(s.h)) || {}).items || []).filter((t) => !/^(mascotas?|disponible)\b/i.test(t)).map(cut);
+  if (!props.length) props = [...offerBits(o), d.sup_terreno ? d.sup_terreno + ' m² de terreno' : '', cocheraText(d.cochera)].filter(Boolean);
+  const svc = [], notes = []; let gas = false;
+  for (const t0 of sec('serv').filter((t) => !/^(alquiler|expensas|precio)/i.test(t))) {
+    const t = cut(t0);
+    if (/gas envasado|garrafa/i.test(t0)) { gas = true; continue; }
+    if (/\$/.test(t)) svc.push(t.replace(/:\s*/, ' ').replace(/^./, (c) => c.toLowerCase()));
+    else if (lvl < 2 && t.length <= 70) notes.push(t);
+  }
+  if (lvl >= 2) props = props.filter((x) => !/consultar/i.test(x));
+  props = props.slice(0, lvl >= 3 ? 5 : 8);
+  if (gas && !props.some((x) => /gas envasado/i.test(x))) props.push('Gas envasado (garrafa)');
+  if (rent) props.push('Mascotas: ' + (/^consultar/i.test(d.mascotas || 'Consultar') ? 'consultar' : d.mascotas));
+  const expLine = (sec('serv').find((t) => /^expensas/i.test(t)) || '');
+  let exp = d.expensas ? money(d.expensas) : '';
+  if (exp && !/aprox/i.test(exp) && /aprox/i.test(expLine)) exp = 'aprox. ' + exp;
+  const lst = (a, max) => a.slice(0, max).map((t) => '• ' + t).join('\n');
+  const lim = lvl >= 3 ? 4 : 99;
+  let reqs = [...sec('reqs'), ...sec('cond').filter((t) => !/^mascotas?/i.test(t))].map(cut);
+  if (!reqs.length) reqs = [d.requisitos, [d.contrato, d.ajuste].filter(Boolean).join(', ')].filter(Boolean).map(cut);
+  let ingr = sec('ingr').map(cut);
+  if (!ingr.length && d.gastos_ingreso) ingr = [cut(d.gastos_ingreso)];
+  const pr = money(o.price);
+  const blocks = [
+    [`🏢 *${o.name}*`, disp ? `📅 *${disp}*` : '', lugar ? `📍 ${lugar}` : ''].filter(Boolean).join('\n'),
+    props.length ? '*La propiedad*\n' + lst(props, 99) : '',
+    [`💵 *${rent ? (o.op === 'Temporal' ? 'Alquiler temporario' : 'Alquiler') : 'Precio de venta'}:* ${/\d/.test(pr) ? pr : 'consultar'}`, exp ? `🧾 *Expensas:* ${exp}` : '',
+      svc.length ? `💧 *Servicios:* ${svc.join('; ')}.${notes.length ? ' ' + notes.join('. ') + '.' : ''}` : ''].filter(Boolean).join('\n'),
+  ];
+  if (rent) {
+    if (reqs.length) blocks.push('📑 *Requisitos*\n' + lst(reqs, lim));
+    if (ingr.length) blocks.push('💰 *Para ingresar*\n' + lst(ingr, lim));
+  } else {
+    const oth = cs.flatMap((s) => s.items).filter((t) => !/^(precio|expensas)/i.test(t)).map(cut);
+    if (oth.length) blocks.push('📑 *Condiciones*\n' + lst(oth, lim));
+  }
+  blocks.push(rent ? 'Si cumplís con los requisitos, coordinamos una visita.' : 'Si te interesa, coordinamos una visita.');
+  return blocks.filter(Boolean).join('\n\n');
+}
+function qrText(o) {
+  let t = '';
+  for (let lvl = 0; lvl <= 3; lvl++) { t = qrBuild(o, lvl); if (t.length <= QR_MAX) break; }
+  return t;
+}
+function openQuick(o) {
+  const text = qrText(o);
+  openSheet(`<div class="grab"></div><h3>Respuesta rápida</h3>
+    <p class="mu" style="margin:0;font-size:13px">Armada con lo que está cargado en la ficha. Podés corregirla acá antes de copiar. Lo que no está cargado no aparece.</p>
+    <textarea class="f" id="qrTxt" style="min-height:340px;font-size:14px;line-height:1.5" spellcheck="false">${esc(text)}</textarea>
+    <p id="qrN" class="mu" style="margin:0;font-size:12.5px;text-align:right"></p>
+    <button class="btn" id="qrCpy">Copiar respuesta rápida</button>
+    <p class="mu" style="margin:0;font-size:12px;text-align:center">Pegala en WhatsApp Business → Herramientas → Respuestas rápidas. La foto la agregás ahí.</p>`);
+  const ta = $('#qrTxt'), n = $('#qrN');
+  const upd = () => { const l = ta.value.length; n.textContent = l + ' de ' + QR_MAX + ' caracteres' + (l > QR_MAX ? ' · se pasa del límite, achicá algo' : ''); n.style.color = l > QR_MAX ? '#ff9a8a' : ''; };
+  ta.addEventListener('input', upd); upd();
+  $('#qrCpy').onclick = async () => { try { await navigator.clipboard.writeText(ta.value); $('#qrCpy').textContent = 'Copiado'; } catch { ta.select(); toast('Mantené apretado el texto para copiarlo.', true); } };
 }
 // Prepara la foto de portada que ve WhatsApp en la vista previa del link (la web la genera la primera vez que alguien la pide).
 function warmShareImage(pid) {
@@ -2271,6 +2355,7 @@ document.addEventListener('click', async (e) => {
     case 'full': if (o) { S.fOpen[o.key + '|full-' + b.dataset.k] = !S.fOpen[o.key + '|full-' + b.dataset.k]; render(); } break;
     case 'avisar': if (o) { if (!viewer()) askViewer(() => avisarRevisar(o)); else avisarRevisar(o); } break;
     case 'condTpl': if (o) openEdit({ title: 'Condiciones y requisitos', value: condSkeleton(o), multi: true, hint: 'Es un modelo con lo que ya está cargado. Completalo y tocá Guardar.', onSave: (v) => run(() => saveDetail(o, { condiciones_requisitos: v })) }); break;
+    case 'qr': if (o) openQuick(o); break;
     case 'copyTxt': if (o) copyText(b.dataset.k === 'description' ? o.desc : (o.d[b.dataset.k] || '')); break;
     case 'pick': if (o) openPick(o, b.dataset.k); break;
     case 'masc': if (o) { const v = b.dataset.v; run(() => saveDetail(o, { mascotas: o.d.mascotas === v ? '' : v })); } break;
