@@ -1005,21 +1005,22 @@ function qrBuild(o, lvl) {
   let props = ((car && (car.b && car.b.size ? car.items.filter((t) => car.b.has(t)) : car.items)) || []).filter((t) => !/^(mascotas?|disponible)\b/i.test(t)).map(cut);
   if (!props.length) props = [...offerBits(o), d.sup_terreno ? d.sup_terreno + ' m² de terreno' : '', cocheraText(d.cochera)].filter(Boolean);
   // Servicios: de las condiciones; si no hay, de "Gastos mensuales" de la descripción.
-  const svc = [], notes = []; let gas = false;
+  const svc = [], notes = [];
+  const isGas = (t) => /\bgas\b|el[eé]ctric/i.test(t) && !/epec|ecogas|^gastos/i.test(t);
+  const gasIt = all.filter(isGas);
   let sv = sec('serv').filter((t) => !/^(alquiler|expensas|precio)/i.test(t));
   if (!sv.some((t) => /\$/.test(t))) sv = [...sv, ...sec('serv', ds).filter((t) => !/^(alquiler|expensas|precio)/i.test(t))];
   for (const t0 of sv) {
     const t = cut(t0);
-    if (/gas envasado|garrafa/i.test(t0)) { gas = true; continue; }
+    if (isGas(t0)) continue;
     if (/\$/.test(t)) svc.push(t.replace(/:\s*/, ' ').replace(/^./, (c) => c.toLowerCase()));
     else if (lvl < 3 && t.length <= 70) notes.push(t);
   }
   const sn = all.find((t) => /^servicios?\s*:/i.test(t));
   if (sn && lvl < 3) notes.push(cut(sn.replace(/^servicios?\s*:\s*/i, '')));
   if (lvl >= 2) props = props.filter((x) => !/consultar/i.test(x));
-  const N = lvl >= 3 ? 5 : lvl >= 2 ? 7 : lvl >= 1 ? 9 : 12;
+  const N = lvl >= 4 ? 3 : lvl >= 3 ? 5 : lvl >= 2 ? 7 : lvl >= 1 ? 9 : 12;
   if (props.length > N) { const key = [/cochera|garage/i, /ba[ñn]o/i, /terraza|patio|jard[ií]n|balc[oó]n|pileta|parrilla/i].map((re) => props.findIndex((t) => re.test(t))).filter((i, k, a) => i >= 0 && a.indexOf(i) === k); const keep = new Set([...key, ...props.map((_, i) => i).filter((i) => !key.includes(i)).slice(0, N - key.length)]); props = props.filter((_, i) => keep.has(i)); }
-  if (gas && !props.some((x) => /gas envasado/i.test(x))) props.push('Gas envasado (garrafa)');
   if (rent) {
     const mi = all.find((t) => /^mascotas?\s*:/i.test(t));
     let m = mi ? mi.replace(/^mascotas?\s*:\s*/i, '') : String(d.mascotas || 'Consultar');
@@ -1031,10 +1032,10 @@ function qrBuild(o, lvl) {
   if (exp && !/aprox/i.test(exp) && /aprox/i.test(expLine)) exp = 'aprox. ' + exp;
   const inc = /\((incluyen[^)]*)\)/i.exec(expLine); if (exp && inc && lvl < 2) exp += ' (' + inc[1] + ')';
   const lst = (a, max) => a.slice(0, max).map((t) => '• ' + t).join('\n');
-  const lim = lvl >= 3 ? 4 : 99;
-  let reqs = [...sec('reqs'), ...sec('cond')].filter((t) => !/^mascotas?\b/i.test(t)).map(cut);
+  const lim = lvl >= 4 ? 3 : lvl >= 3 ? 4 : 99;
+  let reqs = [...sec('reqs'), ...sec('cond')].filter((t) => !/^mascotas?\b/i.test(t) && !gasIt.includes(t)).map(cut);
   if (!reqs.length) reqs = [d.requisitos, [d.contrato && 'Contrato de ' + d.contrato, d.ajuste && 'Ajuste ' + d.ajuste].filter(Boolean).join(', ')].filter(Boolean).map(cut);
-  let ingr = sec('ingr').filter((t) => !/^mascotas?\b/i.test(t)).map(cut);
+  let ingr = sec('ingr').filter((t) => !/^mascotas?\b/i.test(t) && !gasIt.includes(t)).map(cut);
   if (!ingr.length && d.gastos_ingreso) ingr = [cut(d.gastos_ingreso)];
   // Varias unidades (ej. un edificio con deptos de distinto precio)
   const un = [...sec('unid'), ...(sec('unid').length ? [] : sec('unid', ds))].map((t) => String(t).replace(/\.$/, ''));
@@ -1044,14 +1045,15 @@ function qrBuild(o, lvl) {
     props.length ? '*La propiedad*\n' + lst(props, 99) : '',
     un.length ? '*Unidades disponibles*\n' + lst(un, 99) : '',
     [`💵 *${rent ? (o.op === 'Temporal' ? 'Alquiler temporario' : 'Alquiler') : 'Precio de venta'}:* ${/\d/.test(pr) ? pr : 'consultar'}`, exp ? `🧾 *Expensas:* ${exp}` : '',
-      svc.length || notes.length ? `💧 *Servicios:* ${[svc.join('; '), ...notes].filter(Boolean).join('. ')}.` : ''].filter(Boolean).join('\n'),
+      svc.length || notes.length ? `💧 *Servicios:* ${[svc.join('; '), ...notes].filter(Boolean).join('. ')}.` : '',
+      gasIt.length ? `🔥 *Gas:* ${gasIt.map((t) => { if (lvl >= 2) t = t.replace(/\s*\((?![^)]*[\d$])[^)]*\)/g, ''); t = t.replace(/^gas\s+/i, '').replace(/^factibilidad de gas natural:\s*/i, '').replace(/\.$/, ''); return t.charAt(0).toUpperCase() + t.slice(1); }).join('. ')}.` : ''].filter(Boolean).join('\n'),
   ];
   if (rent) {
     if (reqs.length) blocks.push('📑 *Requisitos*\n' + lst(reqs, lim));
     if (ingr.length) blocks.push('💰 *Para ingresar*\n' + lst(ingr, lim));
   } else {
     const skip = /^(CARACTER|COCHERA|AMBIENTES|SUPERFICIE|UNIDADES)/;
-    const oth = cs.filter((x) => !skip.test(x.h)).flatMap((x) => x.items).filter((t) => !/^(precio|expensas)/i.test(t)).map(cut).filter((t) => !props.some((q) => normTxt(q) === normTxt(t)));
+    const oth = cs.filter((x) => !skip.test(x.h)).flatMap((x) => x.items).filter((t) => !/^(precio|expensas)/i.test(t) && !gasIt.includes(t)).map(cut).filter((t) => !props.some((q) => normTxt(q) === normTxt(t)));
     if (oth.length) blocks.push('📑 *Condiciones*\n' + lst(oth, lim));
   }
   blocks.push(rent ? 'Si cumplís con los requisitos, coordinamos una visita.' : 'Si te interesa, coordinamos una visita.');
@@ -1059,7 +1061,7 @@ function qrBuild(o, lvl) {
 }
 function qrText(o) {
   let t = '';
-  for (let lvl = 0; lvl <= 3; lvl++) { t = qrBuild(o, lvl); if (t.length <= QR_MAX) break; }
+  for (let lvl = 0; lvl <= 4; lvl++) { t = qrBuild(o, lvl); if (t.length <= QR_MAX) break; }
   return t;
 }
 function openQuick(o) {
