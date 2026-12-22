@@ -940,7 +940,7 @@ function cocheraText(v) {
 }
 const opText = (op) => op === 'Venta' ? 'en venta' : op === 'Temporal' ? 'en alquiler temporario' : 'en alquiler';
 // Precio o expensas con signo $: si el dato viene solo con números ("1.100.000") se le agrega; "USD 48.000" o "Consultar" quedan igual.
-const money = (v) => { v = String(v ?? '').trim(); return /^\d[\d.,]*(\s|$)/.test(v) ? '$' + v : v; };
+const money = (v) => { v = String(v ?? '').trim(); if (/^\d{4,}$/.test(v)) return '$' + Number(v).toLocaleString('es-AR'); return /^\d[\d.,]*(\s|$)/.test(v) ? '$' + v : v; };
 // Link a la ficha en la web. Si la propiedad tiene venta y alquiler, la web tiene una ficha por operación (id~venta / id~alquiler).
 // Foto de portada achicada por la web (Netlify): se usa de fondo difuminado y arriba de la Ficha.
 function fotoUrl(pid, w, h) {
@@ -985,55 +985,73 @@ function qrSections(text) {
     const body = qrLead(raw.trim()); if (!body) continue;
     const head = body.length >= 4 && /^[A-ZÁÉÍÓÚÑ0-9 ,.\-–/|()º]+$/.test(body) && /[A-ZÁÉÍÓÚÑ]{3}/.test(body);
     if (head) { cur = { h: body, items: [] }; secs.push(cur); continue; }
-    if (cur) cur.items.push(body.replace(/\s+/g, ' '));
+    if (cur) { const it = body.replace(/\s+/g, ' '); cur.items.push(it); if (/^[•\-*]|^[^\p{L}\p{N}$\s]/u.test(raw.trim())) (cur.b = cur.b || new Set()).add(it); }
   }
   return secs;
 }
-const qrKind = (h) => /INGRESO/.test(h) ? 'ingr' : /REQUISITOS|GARANT/.test(h) ? 'reqs' : /CONDICIONES DE ALQUILER|^CONTRATO/.test(h) ? 'cond' : /GASTOS MENSUALES|VALORES MENSUALES|SERVICIOS/.test(h) ? 'serv' : '';
+const qrKind = (h) => /INGRESO/.test(h) ? 'ingr' : /REQUISITOS|GARANT/.test(h) ? 'reqs' : /^CONDICIONES|^CONTRATO/.test(h) ? 'cond' : /GASTOS MENSUALES|VALORES MENSUALES|SERVICIOS/.test(h) ? 'serv' : /UNIDADES|VALORES POR UNIDAD/.test(h) ? 'unid' : '';
 function qrBuild(o, lvl) {
   const d = o.d, rent = o.op !== 'Venta';
   const cs = qrSections(d.condiciones_requisitos), ds = qrSections(o.desc);
-  const sec = (k) => cs.filter((s) => qrKind(s.h) === k).flatMap((s) => s.items);
-  const cut = (t) => { t = String(t).replace(/\.$/, ''); if (lvl >= 1) t = t.split(/\.\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/)[0]; if (lvl >= 2) t = t.replace(/\s*\((?![^)]*[\d$])[^)]*\)/g, ''); return t; };
+  const sec = (k, arr = cs) => arr.filter((s) => qrKind(s.h) === k).flatMap((s) => s.items);
+  const all = cs.flatMap((s) => s.items);
+  const cut = (t) => { t = String(t).replace(/\.$/, ''); if (lvl >= 1) t = t.split(/(?<!\b(?:Bv|Av|Sr|Sra|Dr|Dra|Ing|Lic|Esc|Dpto|Nº|Art|Pje|Gral))\.\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/)[0]; if (lvl >= 2) t = t.replace(/\s*\((?![^)]*[\d$])[^)]*\)/g, ''); return t; };
   const dd = String(d.disponible_desde || '').trim();
   const disp = !dd ? '' : /inmediat/i.test(dd) ? 'Disponible de inmediato' : 'Disponible desde ' + (/^\d/.test(dd) ? 'el ' + dd : dd.charAt(0).toLowerCase() + dd.slice(1));
   const zona = String(d.zona || '').trim() || locParts(o).filter((x) => !/\d/.test(x) && !/^c[oó]rdoba( capital)?$/i.test(x)).slice(-1)[0] || '';
   const lugar = zona ? zona + (/c[oó]rdoba/i.test(zona) ? '' : ', Córdoba') : '';
-  // La propiedad: viñetas de "Características" de la descripción; si no hay, los datos principales.
-  let props = ((ds.find((s) => /^CARACTER/.test(s.h)) || {}).items || []).filter((t) => !/^(mascotas?|disponible)\b/i.test(t)).map(cut);
+  // La propiedad: viñetas de "Características" de la descripción (sin los subtítulos sueltos); si no hay, los datos principales.
+  const car = ds.find((s) => /^CARACTER/.test(s.h));
+  let props = ((car && (car.b && car.b.size ? car.items.filter((t) => car.b.has(t)) : car.items)) || []).filter((t) => !/^(mascotas?|disponible)\b/i.test(t)).map(cut);
   if (!props.length) props = [...offerBits(o), d.sup_terreno ? d.sup_terreno + ' m² de terreno' : '', cocheraText(d.cochera)].filter(Boolean);
+  // Servicios: de las condiciones; si no hay, de "Gastos mensuales" de la descripción.
   const svc = [], notes = []; let gas = false;
-  for (const t0 of sec('serv').filter((t) => !/^(alquiler|expensas|precio)/i.test(t))) {
+  let sv = sec('serv').filter((t) => !/^(alquiler|expensas|precio)/i.test(t));
+  if (!sv.some((t) => /\$/.test(t))) sv = [...sv, ...sec('serv', ds).filter((t) => !/^(alquiler|expensas|precio)/i.test(t))];
+  for (const t0 of sv) {
     const t = cut(t0);
     if (/gas envasado|garrafa/i.test(t0)) { gas = true; continue; }
     if (/\$/.test(t)) svc.push(t.replace(/:\s*/, ' ').replace(/^./, (c) => c.toLowerCase()));
-    else if (lvl < 2 && t.length <= 70) notes.push(t);
+    else if (lvl < 3 && t.length <= 70) notes.push(t);
   }
+  const sn = all.find((t) => /^servicios?\s*:/i.test(t));
+  if (sn && lvl < 3) notes.push(cut(sn.replace(/^servicios?\s*:\s*/i, '')));
   if (lvl >= 2) props = props.filter((x) => !/consultar/i.test(x));
-  props = props.slice(0, lvl >= 3 ? 5 : 8);
+  const N = lvl >= 3 ? 5 : lvl >= 2 ? 7 : lvl >= 1 ? 9 : 12;
+  if (props.length > N) { const key = [/cochera|garage/i, /ba[ñn]o/i, /terraza|patio|jard[ií]n|balc[oó]n|pileta|parrilla/i].map((re) => props.findIndex((t) => re.test(t))).filter((i, k, a) => i >= 0 && a.indexOf(i) === k); const keep = new Set([...key, ...props.map((_, i) => i).filter((i) => !key.includes(i)).slice(0, N - key.length)]); props = props.filter((_, i) => keep.has(i)); }
   if (gas && !props.some((x) => /gas envasado/i.test(x))) props.push('Gas envasado (garrafa)');
-  if (rent) props.push('Mascotas: ' + (/^consultar/i.test(d.mascotas || 'Consultar') ? 'consultar' : d.mascotas));
-  const expLine = (sec('serv').find((t) => /^expensas/i.test(t)) || '');
-  let exp = d.expensas ? money(d.expensas) : '';
+  if (rent) {
+    const mi = all.find((t) => /^mascotas?\s*:/i.test(t));
+    let m = mi ? mi.replace(/^mascotas?\s*:\s*/i, '') : String(d.mascotas || 'Consultar');
+    m = cut(m); if (/^consultar/i.test(m)) m = m.charAt(0).toLowerCase() + m.slice(1);
+    props.push('Mascotas: ' + m);
+  }
+  const expLine = all.find((t) => /^expensas/i.test(t)) || '';
+  let exp = d.expensas ? money(d.expensas).replace(/\s*\(aprox\.?\)/i, ' aprox.') : '';
   if (exp && !/aprox/i.test(exp) && /aprox/i.test(expLine)) exp = 'aprox. ' + exp;
+  const inc = /\((incluyen[^)]*)\)/i.exec(expLine); if (exp && inc && lvl < 2) exp += ' (' + inc[1] + ')';
   const lst = (a, max) => a.slice(0, max).map((t) => '• ' + t).join('\n');
   const lim = lvl >= 3 ? 4 : 99;
-  let reqs = [...sec('reqs'), ...sec('cond').filter((t) => !/^mascotas?/i.test(t))].map(cut);
-  if (!reqs.length) reqs = [d.requisitos, [d.contrato, d.ajuste].filter(Boolean).join(', ')].filter(Boolean).map(cut);
-  let ingr = sec('ingr').map(cut);
+  let reqs = [...sec('reqs'), ...sec('cond')].filter((t) => !/^mascotas?\b/i.test(t)).map(cut);
+  if (!reqs.length) reqs = [d.requisitos, [d.contrato && 'Contrato de ' + d.contrato, d.ajuste && 'Ajuste ' + d.ajuste].filter(Boolean).join(', ')].filter(Boolean).map(cut);
+  let ingr = sec('ingr').filter((t) => !/^mascotas?\b/i.test(t)).map(cut);
   if (!ingr.length && d.gastos_ingreso) ingr = [cut(d.gastos_ingreso)];
+  // Varias unidades (ej. un edificio con deptos de distinto precio)
+  const un = [...sec('unid'), ...(sec('unid').length ? [] : sec('unid', ds))].map((t) => String(t).replace(/\.$/, ''));
   const pr = money(o.price);
   const blocks = [
-    [`🏢 *${o.name}*`, disp ? `📅 *${disp}*` : '', lugar ? `📍 ${lugar}` : ''].filter(Boolean).join('\n'),
+    [`🏢 *${String(o.name).replace(/\s+/g, ' ').trim()}*`, disp ? `📅 *${disp}*` : '', lugar ? `📍 ${lugar}` : ''].filter(Boolean).join('\n'),
     props.length ? '*La propiedad*\n' + lst(props, 99) : '',
+    un.length ? '*Unidades disponibles*\n' + lst(un, 99) : '',
     [`💵 *${rent ? (o.op === 'Temporal' ? 'Alquiler temporario' : 'Alquiler') : 'Precio de venta'}:* ${/\d/.test(pr) ? pr : 'consultar'}`, exp ? `🧾 *Expensas:* ${exp}` : '',
-      svc.length ? `💧 *Servicios:* ${svc.join('; ')}.${notes.length ? ' ' + notes.join('. ') + '.' : ''}` : ''].filter(Boolean).join('\n'),
+      svc.length || notes.length ? `💧 *Servicios:* ${[svc.join('; '), ...notes].filter(Boolean).join('. ')}.` : ''].filter(Boolean).join('\n'),
   ];
   if (rent) {
     if (reqs.length) blocks.push('📑 *Requisitos*\n' + lst(reqs, lim));
     if (ingr.length) blocks.push('💰 *Para ingresar*\n' + lst(ingr, lim));
   } else {
-    const oth = cs.flatMap((s) => s.items).filter((t) => !/^(precio|expensas)/i.test(t)).map(cut);
+    const skip = /^(CARACTER|COCHERA|AMBIENTES|SUPERFICIE|UNIDADES)/;
+    const oth = cs.filter((x) => !skip.test(x.h)).flatMap((x) => x.items).filter((t) => !/^(precio|expensas)/i.test(t)).map(cut).filter((t) => !props.some((q) => normTxt(q) === normTxt(t)));
     if (oth.length) blocks.push('📑 *Condiciones*\n' + lst(oth, lim));
   }
   blocks.push(rent ? 'Si cumplís con los requisitos, coordinamos una visita.' : 'Si te interesa, coordinamos una visita.');
