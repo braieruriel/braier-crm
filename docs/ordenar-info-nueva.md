@@ -131,6 +131,11 @@ select id, property_id, operation, pregunta, respuesta, respondida_por, respondi
 
 5. Las que tienen `created_by='app'` las armó la app con un dato que faltaba. Si se contestó con un botón, **el dato ya está guardado en la ficha**: solo falta pasarlo a la Respuesta para clientes y a la descripción si corresponde (si no hay nada que tocar, aplicar con `'{}'` y resultado "Dato guardado en la ficha"). Si es texto libre (p. ej. "Contar cómo es"), usarlo como una Info nueva: cargar los campos que diga y armar la descripción.
 
+6. **La app ya puede haber corregido el texto** (desde la 1.60.0, al contestar con un botón o un número cambia la ficha y la Respuesta para clientes en el momento). Leer siempre el texto actual antes de tocarlo y no repetir renglones: si el dato ya está bien puesto, aplicar con `'{}'` en la respuesta y revisar solo la descripción.
+7. "Se deja en consultar", "No se publica: consultar" y "… está bien así" son decisiones: no cambiar el texto ni volver a preguntarlo.
+8. Las preguntas de la app que empiezan con "La respuesta de WhatsApp dice…" son sobre ese renglón del texto: si la respuesta es libre, redactar ese renglón corto y claro.
+9. Al crear preguntas, usar opciones que sean el dato mismo ("USD 300", "No paga expensas", "Sí paga (paso el monto)"): así la app lo pasa sola al texto.
+
 Al terminar, contarle a Uriel en la respuesta, corto, qué respondieron y qué se cambió.
 
 ## Pedidos sobre la respuesta rápida
