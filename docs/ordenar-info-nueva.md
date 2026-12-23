@@ -132,3 +132,7 @@ select id, property_id, operation, pregunta, respuesta, respondida_por, respondi
 5. Las que tienen `created_by='app'` las armó la app con un dato que faltaba. Si se contestó con un botón, **el dato ya está guardado en la ficha**: solo falta pasarlo a la Respuesta para clientes y a la descripción si corresponde (si no hay nada que tocar, aplicar con `'{}'` y resultado "Dato guardado en la ficha"). Si es texto libre (p. ej. "Contar cómo es"), usarlo como una Info nueva: cargar los campos que diga y armar la descripción.
 
 Al terminar, contarle a Uriel en la respuesta, corto, qué respondieron y qué se cambió.
+
+## Pedidos sobre la respuesta rápida
+
+Si el texto de `crm_info_nueva` empieza con "Respuesta rápida:", es un pedido de cambio sobre ese texto puntual: tocar solo `condiciones_requisitos` (salvo que además diga un dato nuevo de la propiedad), respetando el modelo y el límite de caracteres. No tocar `crm_respuestas_rapidas`: la app detecta sola que el texto cambió y avisa que hay que actualizarlo en WhatsApp.

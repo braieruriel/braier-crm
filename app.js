@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.59.0';
+const VERSION = '1.60.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -17,7 +17,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 
-const S = { pOrd: (() => { try { return localStorage.getItem('crm-pord') === 'nuevas' ? 'nuevas' : 'leads'; } catch { return 'leads'; } })(), owners: [], ownOk: false, ownF: 'todos', user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
+const S = { wr: new Map(), wrOk: false, wrF: { q: null, p: null, op: 'Todas' }, pOrd: (() => { try { return localStorage.getItem('crm-pord') === 'nuevas' ? 'nuevas' : 'leads'; } catch { return 'leads'; } })(), owners: [], ownOk: false, ownF: 'todos', user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
   op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
   notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, fInmo: '', fWhen: '', viewer: null, info: [], infoBy: new Map(), preg: [], pregBy: new Map(), infoDraft: {}, infoSent: '', fOpen: {},
@@ -220,6 +220,8 @@ async function loadAll() {
   catch (e) { console.warn('owners', e); S.owners = []; S.ownOk = false; }
   try { const vi = await sb.from('crm_visitas').select('*').order('fecha_hora'); if (vi.error) throw vi.error; S.visitas = vi.data; S.visOk = true; }
   catch (e) { console.warn('visitas', e); S.visitas = []; S.visOk = false; }
+  try { const wr = await sb.from('crm_respuestas_rapidas').select('*'); if (wr.error) throw wr.error; S.wr = new Map(wr.data.map((r) => [r.property_id + '|' + r.operation, r])); S.wrOk = true; }
+  catch (e) { console.warn('rapidas', e); S.wr = new Map(); S.wrOk = false; }
   await loadPubs();
   await loadSync();
   S.ready = true;
@@ -286,7 +288,7 @@ window.addEventListener('hashchange', () => { closeSheet(true); render(); window
 function render() {
   if (!S.ready) return;
   const { view, arg } = route();
-  const tabOf = { ficha: 'propiedades', externas: 'propiedades', publicaciones: 'propiedades', faltantes: 'propiedades', propietarios: 'propiedades', matches: 'inicio', preguntas: 'inicio' };
+  const tabOf = { ficha: 'propiedades', externas: 'propiedades', publicaciones: 'propiedades', faltantes: 'propiedades', propietarios: 'propiedades', rapidas: 'propiedades', matches: 'inicio', preguntas: 'inicio' };
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (tabOf[view] || view)));
   if (view !== 'cambios') { S.chSince = undefined; S.chWho = 'todos'; }
   if (view !== 'preguntas' && view !== 'inicio' && view !== 'ficha') S.pqNum = null;
@@ -300,6 +302,7 @@ function render() {
   if (view === 'publicaciones') { vPubs(); return bandify(); }
   if (view === 'faltantes') { vFalt(); return bandify(); }
   if (view === 'propietarios') { vOwners(); return bandify(); }
+  if (view === 'rapidas') { if (arg) return vRapida(arg); vRapidas(); return bandify(); }
   if (view === 'ficha') { const [fk, sec] = arg.split('/'); vFicha(fk); if (sec) setTimeout(() => goSec(sec), 60); return; }
   if (view === 'externas') { vExternas(); return bandify(); }
   if (view === 'preguntas') { vPreguntas(); return bandify(); }
@@ -432,7 +435,7 @@ function segProps(on) {
   const n = S.externals.filter((e) => e.activa).length;
   const fn = S.ready ? falOffers().filter((o) => falMiss(o)).length : 0;
   const ch = (v, t) => `<button class="chip ${on === v ? 'on' : ''}" data-act="seg" data-v="${v}">${t}</button>`;
-  return `<div class="segp"><span class="sg">${ch('propiedades', 'Cartera propia')}${ch('externas', 'Captaciones externas' + (n ? ' · ' + n : ''))}</span><span class="segdiv" aria-hidden="true"></span><span class="sg">${ch('publicaciones', 'Publicaciones')}${ch('faltantes', 'Faltantes' + (fn ? ' · ' + fn : ''))}${ch('propietarios', 'Propietarios' + (S.owners.length ? ' · ' + S.owners.length : ''))}</span></div>`;
+  return `<div class="segp"><span class="sg">${ch('propiedades', 'Cartera propia')}${ch('externas', 'Captaciones externas' + (n ? ' · ' + n : ''))}</span><span class="segdiv" aria-hidden="true"></span><span class="sg sg4">${ch('publicaciones', 'Publicaciones')}${ch('rapidas', ICON.wa + 'Respuestas rápidas')}${ch('faltantes', 'Faltantes' + (fn ? ' · ' + fn : ''))}${ch('propietarios', 'Propietarios' + (S.owners.length ? ' · ' + S.owners.length : ''))}</span></div>`;
 }
 // Cuadrado de Drive en la tarjeta: abre la carpeta; apagado si la carpeta no tiene fotos, punteado si no hay carpeta.
 function driveTile(o) {
@@ -751,7 +754,7 @@ function numCheck(o) {
   if (o.op !== 'Alquiler' || !['Disponible', 'Reservada', 'A confirmar'].includes(o.status)) return [];
   const t = String(o.d.condiciones_requisitos || ''); if (!t.trim()) return [];
   const line = (re) => t.split('\n').find((l) => re.test(l)) || '';
-  const A = moneyIn(line(/alquiler inicial|^💵\s*\*?alquiler/i)), M = moneyIn(line(/primer mes/i)), lg = line(/gesti[oó]n/i), G = moneyIn(lg);
+  const A = moneyIn(line(/alquiler inicial|^💵\s*\*?alquiler/i)), M = moneyIn((/primer mes[^$\n(]*:\s*(\$.*)/i.exec(t) || [])[1]), lg = line(/gesti[oó]n/i), G = moneyIn(lg);
   const E = moneyIn(line(/expensas/i)), Ef = priceNum(o.d.expensas) ?? moneyIn(o.d.expensas), P = priceNum(o.price), R = P ?? A, out = [];
   if (P && A && A !== P) out.push({ t: `El alquiler del texto (${fmtARS(A)}) no es el precio de la ficha (${fmtARS(P)}).`, s: `Alquiler: texto ${fmtARS(A)}, ficha ${fmtARS(P)}` });
   if (R && M && M !== R) out.push({ t: `El primer mes del texto (${fmtARS(M)}) no es igual al alquiler (${fmtARS(R)}).`, s: `Primer mes ${fmtARS(M)}, alquiler ${fmtARS(R)}` });
@@ -1071,6 +1074,7 @@ function vFicha(key) {
     ${txt('description', 'Descripción comercial', o.desc, 'editWeb', 5, 'Copiar descripción')}
     ${txt('condiciones_requisitos', 'Respuesta para clientes', d.condiciones_requisitos, 'editDT', 14, 'Copiar respuesta para clientes')}
     ${d.condiciones_requisitos ? (() => { const n = [...String(d.condiciones_requisitos)].reduce((a, c) => a + (c.codePointAt(0) > 0xFFFF ? 2 : 1), 0); return `<p class="mu" style="margin:-4px 0 0;font-size:12px;text-align:right;${n > QR_MAX ? 'color:#ff9a8a' : ''}">${n} de ${QR_MAX} caracteres (límite de las respuestas rápidas de WhatsApp Business)${n > QR_MAX ? ' · se pasa' : ''}</p>`; })() : `<button class="btn2" data-act="condTpl" style="height:46px;font-size:14px">Armar con lo cargado</button>`}
+    ${PUB_OK.includes(o.status) ? `<a class="g wrlink" href="#rapidas/${encodeURIComponent(key)}">${ICON.wa}<span><b>Respuesta rápida: ${WR_Q[wrAudit(o).st].n.toLowerCase()}</b><small>${WR_P[wrPaso(o)].n}</small></span>${ICON.next}</a>` : ''}
     <p class="lbl">Más datos</p>
     <div class="g mlist">
       ${more('com', 'Comodidades', nCom ? nCom + (nCom === 1 ? ' elegida' : ' elegidas') : 'Ninguna', `<div class="chips" style="flex-wrap:wrap">${COMODIDADES.map((c) => `<button class="chip ${(d.comodidades || []).includes(c) ? 'x-on' : 'x-off'}" data-act="amen" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`)}
@@ -1233,6 +1237,141 @@ function qrText(o) {
   let t = '';
   for (let lvl = 0; lvl <= 4; lvl++) { t = qrBuild(o, lvl); if (t.length <= QR_MAX) break; }
   return t;
+}
+/* ---------- Respuestas rápidas de WhatsApp Business: control de qué texto está completo, revisado y cargado en el celular ----------
+   El texto es el mismo de la Ficha ("Respuesta para clientes"). Acá se guarda solo el atajo, si ya se revisó y qué texto exacto se cargó en WhatsApp:
+   si después cambia el precio o lo que sea, la app avisa que hay que actualizarla allá. */
+const WR_MAX = 50; // tope de respuestas rápidas de WhatsApp Business
+const WR_Q = { falta: { n: 'Falta', c: 'r', e: '🔴' }, inc: { n: 'Incompleta', c: 'y', e: '🟡' }, ok: { n: 'Completa', c: 'v', e: '🟢' } };
+const WR_P = { falta: { n: 'Sin texto' }, revisar: { n: 'Por revisar' }, lista: { n: 'Lista para copiar' }, cargada: { n: 'En WhatsApp' }, cambio: { n: 'Cambió: actualizar en WhatsApp' } };
+const wrText = (o) => String(o.d.condiciones_requisitos || '').trim();
+const wrLen = (t) => [...String(t)].reduce((a, c) => a + (c.codePointAt(0) > 0xFFFF ? 2 : 1), 0);
+const wrRow = (o) => S.wr.get(o.key) || {};
+// Qué le falta al texto para que un cliente no tenga que volver a preguntar.
+function wrAudit(o) {
+  const t = wrText(o); if (t.length < 40) return { st: 'falta', l: ['Todavía no hay texto'] };
+  const l = [], add = (x) => { if (!l.includes(x)) l.push(x); }, has = (re) => re.test(t), rent = o.op === 'Alquiler', viv = isViv(o);
+  const row = (re) => t.split('\n').find((x) => re.test(x)) || '';
+  const pl = row(/^💵/) || row(/precio|alquiler:/i);
+  if (!/\d/.test(pl)) add(/PRECIO OCULTO/.test(o.d.notas || '') ? 'precio (oculto a propósito)' : 'precio');
+  else { const n = (x) => String((/\d[\d.]*/.exec(String(x || '')) || [''])[0]).replace(/\D/g, ''); if (n(o.price) && n(pl) !== n(o.price)) add('el precio no coincide con la ficha'); }
+  if (o.op !== 'Temporal' && !has(/expensas/i)) add('expensas');
+  if (!has(/^📍/m)) add('ubicación');
+  if (viv && !has(/dormitorio|monoambiente/i)) add('dormitorios');
+  if (rent) {
+    if (o.status !== 'Reservada' && !has(/disponible/i)) add('desde cuándo se puede entrar');
+    if (!has(/garant|requisito|condiciones/i)) add('requisitos');
+    if (!has(/contrato/i)) add('contrato');
+    if (!has(/gesti[oó]n|para ingresar/i)) add('gastos de ingreso');
+  }
+  if (o.op === 'Venta' && !has(/escritura|boleto/i)) add('escritura');
+  if (o.op === 'Temporal' && !has(/noches/i)) add('estadía mínima');
+  // Renglones que quedaron en "consultar" o "a confirmar" (mascotas no cuenta: ahí "consultar" está bien).
+  for (const raw of t.split('\n')) {
+    const x = raw.replace(/^[^\p{L}\p{N}]+/u, '').replace(/\*/g, '').trim(); if (!x || /^mascotas/i.test(x)) continue;
+    if (!/a confirmar/i.test(x) && !/consultar/i.test(x.replace(/\([^)]*\)/g, ''))) continue;
+    if (raw === pl) continue;
+    const m = /(?:^|[.;,]\s*)([^:.;(]{3,45}):\s*(?:a confirmar|consultar)/i.exec(x) || /^([^:]{3,45}):/.exec(x), pc = /\(([^)]*a confirmar[^)]*)\)/i.exec(x);
+    add(/^disponible/i.test(x) ? 'fecha exacta de ingreso' : /garant/i.test(x) ? 'requisitos a confirmar' : pc ? pc[1] : m ? m[1].trim().charAt(0).toLowerCase() + m[1].trim().slice(1) : short(x, 42));
+  }
+  for (const w of numCheck(o)) add('revisar: ' + w.s.charAt(0).toLowerCase() + w.s.slice(1));
+  if ((S.pregBy.get(o.key) || []).some((q) => q.estado === 'pendiente')) add('una pregunta sin contestar');
+  if (wrLen(t) > QR_MAX) add('es muy larga');
+  return { st: l.length ? 'inc' : 'ok', l };
+}
+function wrPaso(o) {
+  const t = wrText(o), r = wrRow(o);
+  if (r.cargada_at) return t === String(r.cargada_texto || '').trim() ? 'cargada' : 'cambio';
+  if (t.length < 40) return 'falta';
+  return r.revisada_at && t === String(r.revisada_texto || '').trim() ? 'lista' : 'revisar';
+}
+// Atajo para escribir en WhatsApp: "/tamar15". Hasta 25 letras, sin espacios.
+function wrAtajo(o) {
+  if (wrRow(o).atajo) return wrRow(o).atajo;
+  const mk = (x) => {
+    const w = normTxt(x.name).split('·').map((y) => y.trim()), head = w[0], place = w.slice(1).join(' ') || head;
+    const out = place.replace(/\b(complejo|housing|parque|industrial|barrio|casa|de|del|la|las|los|el|av|bv|en)\b\.?/g, ' ').replace(/[^a-z0-9]+/g, '');
+    const u = w.length > 1 ? (/\bph\s?\d+/.exec(head) || /\b\d+\s?\.?º?\s?[a-z]?\b(?!\s*dormi)/.exec(head.replace(/\d+\s+dormitorios?/g, '').replace(/\(.*\)/, '')) || [''])[0].replace(/[^a-z0-9]/g, '') : '';
+    const two = pubOffers().some((y) => y.pid === x.pid && y.op !== x.op), suf = two ? (x.op === 'Venta' ? 'venta' : x.op === 'Temporal' ? 'temp' : 'alq') : '';
+    return (out + u).slice(0, 24 - suf.length) + suf;
+  };
+  const a = mk(o), same = pubOffers().filter((x) => mk(x) === a), i = same.indexOf(o);
+  return '/' + (i > 0 ? a.slice(0, 23) + (i + 1) : a);
+}
+// Primero las propiedades por las que más preguntan.
+const wrList = () => pubOffers().map((o) => ({ o, n: clientsOf(o).length })).sort((a, b) => (a.o.status === 'Reservada') - (b.o.status === 'Reservada') || b.n - a.n || a.o.name.localeCompare(b.o.name, 'es')).map((x) => x.o);
+const wrHref = (o) => '#rapidas/' + encodeURIComponent(o.key);
+const wrHtml = (t) => esc(t).replace(/\*([^*\n]+)\*/g, '<b>$1</b>');
+const wrBadges = (o, a = wrAudit(o)) => { const p = wrPaso(o); return `<span class="wrq ${WR_Q[a.st].c}">${WR_Q[a.st].n}</span>${p === 'falta' ? '' : `<span class="wrp ${p}">${p === 'cargada' ? '✓ ' : ''}${WR_P[p].n}</span>`}`; };
+function vRapidas() {
+  top('Respuestas rápidas', 'WhatsApp Business');
+  if (!S.wrOk) { $('#main').innerHTML = `<div class="view"><div class="fpanel">${segProps('rapidas')}</div><p class="empty">No se pudieron cargar las respuestas rápidas. Probá de nuevo en un rato.</p></div>`; return; }
+  const F = S.wrF, all = wrList().map((o) => ({ o, a: wrAudit(o), p: wrPaso(o) }));
+  const nq = (k) => all.filter((x) => x.a.st === k).length, np = (k) => all.filter((x) => x.p === k).length;
+  const viejas = [...S.wr.values()].filter((r) => r.cargada_at && !all.some((x) => x.o.key === r.property_id + '|' + r.operation));
+  const enWa = np('cargada') + np('cambio') + viejas.length;
+  const rows = all.filter((x) => (!F.q || x.a.st === F.q) && (!F.p || x.p === F.p) && (F.op === 'Todas' || x.o.op === F.op));
+  const go = all.find((x) => x.p === 'cambio') || all.find((x) => x.p === 'revisar') || all.find((x) => x.p === 'lista');
+  const cta = all.find((x) => x.p === 'cambio') ? 'Actualizar las que cambiaron' : np('revisar') ? 'Revisar una por una' : 'Cargar una por una';
+  const step = (k, n) => `<button class="chip ${F.p === k ? 'on' : ''}" data-act="wrP" data-v="${k}">${n} · ${np(k)}</button>`;
+  $('#main').innerHTML = `<div class="view">
+    <div class="fpanel">${segProps('rapidas')}</div>
+    <div class="wrsum">${['falta', 'inc', 'ok'].map((k) => `<button class="g wrs ${WR_Q[k].c} ${F.q === k ? 'on' : ''}" data-act="wrQ" data-v="${k}" aria-pressed="${F.q === k}"><b>${nq(k)}</b><span>${k === 'falta' ? 'Faltan' : k === 'inc' ? 'Incompletas' : 'Completas'}</span></button>`).join('')}</div>
+    <div class="g wrprog"><p><b>${enWa} de ${all.length}</b> cargadas en WhatsApp</p><span class="pqbar"><i style="width:${all.length ? Math.round(enWa / all.length * 100) : 0}%"></i></span><small class="mu">WhatsApp Business permite hasta ${WR_MAX}. ${enWa > WR_MAX - 5 ? 'Estás cerca del tope.' : `Te quedan ${WR_MAX - enWa} lugares.`}</small>
+      ${go ? `<a class="btn" href="${wrHref(go.o)}">${cta}</a>` : ''}</div>
+    ${viejas.length ? `<div class="warnbox"><p class="t">Borralas de WhatsApp</p>${viejas.map((r) => `<div class="wrold"><p class="d">${esc(offerName(r.property_id, r.operation))} <b>${esc(r.atajo || '')}</b><br><small>Ya no está disponible</small></p><button class="wsend" data-act="wrDel" data-k="${esc(r.property_id + '|' + r.operation)}">Ya la borré</button></div>`).join('')}</div>` : ''}
+    <div class="chips" style="flex-wrap:wrap">${step('revisar', 'Por revisar')}${step('lista', 'Para copiar')}${step('cargada', 'En WhatsApp')}${np('cambio') ? step('cambio', 'Para actualizar') : ''}
+      <select class="chip pubsel" id="wrOp" aria-label="Operación">${OPS.map((x) => `<option value="${x}" ${F.op === x ? 'selected' : ''}>${x === 'Todas' ? 'Operación: todas' : x}</option>`).join('')}</select></div>
+    <div class="list">${rows.map(({ o, a }) => `<div class="g wrc ${WR_Q[a.st].c}">
+      <a class="wrh" href="${wrHref(o)}"><span class="wrn">${esc(o.name.replace(/\s+/g, ' '))}</span><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span></a>
+      <div class="wrb">${wrBadges(o, a)}${o.status === 'Reservada' ? '<span class="wrp">Reservada</span>' : ''}</div>
+      ${a.st === 'inc' ? `<p class="wrf">Falta: ${esc(a.l.join(', '))}</p>` : ''}
+      <div class="wrbt"><a class="btn2" href="${wrHref(o)}">${a.st === 'falta' ? 'Armarla' : 'Ver y revisar'}</a>${a.st === 'falta' ? '' : `<button class="btn2 cp" data-act="wrCopy" data-k="${esc(o.key)}">${ICON.copy}Copiar</button>`}</div></div>`).join('') || '<p class="empty">No hay respuestas con ese filtro.</p>'}</div>
+    <p class="mu" style="margin:0;font-size:12px">Solo se listan las propiedades Disponibles o Reservadas, primero las más consultadas.</p></div>`;
+  $('#wrOp').addEventListener('change', (e) => { F.op = e.target.value; render(); });
+}
+function vRapida(key) {
+  const o = S.byKey.get(key), L = wrList(), i = L.indexOf(o);
+  top('Respuesta rápida', i >= 0 ? `${i + 1} de ${L.length}` : '', { back: 'Lista' });
+  if (!o || !S.wrOk) { $('#main').innerHTML = '<div class="view"><p class="empty">No se encontró esa respuesta.</p></div>'; return; }
+  const a = wrAudit(o), p = wrPaso(o), t = wrText(o), r = wrRow(o), n = wrLen(t), at = wrAtajo(o), pend = infoPend(o).filter((x) => /^Respuesta rápida:/.test(x.texto)), K = `data-k="${esc(o.key)}"`;
+  const nav = (x, l, c) => x ? `<a class="btn2 ${c}" href="${wrHref(x)}" aria-label="${l}: ${esc(x.name)}">${c === 'wrpv' ? ICON.back : ''}${l}${c === 'wrnx' ? ICON.next : ''}</a>` : `<span class="btn2 ${c} off">${l}</span>`;
+  $('#main').innerHTML = `<div class="view wrv">
+    <div class="g wrtop ${WR_Q[a.st].c}"><div class="wrh"><a class="wrn" href="#ficha/${encodeURIComponent(o.key)}">${esc(o.name.replace(/\s+/g, ' '))}</a><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span></div>
+      <div class="wrb">${wrBadges(o, a)}</div>
+      ${a.st === 'inc' ? `<ul class="wrl">${a.l.map((x) => `<li>${esc(cap(x))}</li>`).join('')}</ul>` : a.st === 'ok' ? '<p class="wrf ok">Tiene todo lo que suele preguntar un cliente.</p>' : ''}</div>
+    ${t.length >= 40 ? `<div class="wrbub">${wrHtml(t)}</div><p class="mu wrcount ${n > QR_MAX ? 'bad' : ''}">${n} de ${QR_MAX} caracteres</p>` : '<p class="empty">Todavía no hay texto para esta propiedad.</p>'}
+    ${pend.map((x) => `<p class="wrpend">✏️ Cambio pedido: ${esc(short(x.texto.replace(/^Respuesta rápida:\s*/, ''), 160))} <button class="link" data-act="infoDrop" data-id="${esc(x.id)}">Quitar</button></p>`).join('')}
+    <div class="grid2"><button class="btn2" data-act="wrEdit" ${K}>${ICON.pen}${t.length >= 40 ? 'Editar' : 'Armarla'}</button><button class="btn2" data-act="wrAsk" ${K}>Pedir un cambio</button></div>
+    ${p === 'revisar' ? `<button class="btn wrok" data-act="wrOk" ${K}>Está lista, pasar a la siguiente</button>` : ''}
+    ${p === 'falta' ? '' : `<div class="g wrsteps"><p class="lbl">Pasarla a WhatsApp Business</p>
+      ${p === 'cambio' ? `<p class="wrf">El texto cambió después de cargarla (${esc(fmtDay(r.cargada_at))}). Buscala allá como <b>${esc(at)}</b> y pegá el nuevo.</p>` : p === 'cargada' ? `<p class="wrf ok">✓ Cargada el ${esc(fmtDay(r.cargada_at))}. Es el mismo texto que ves arriba.</p>` : ''}
+      <button class="btn2" data-act="wrCopy" ${K}><i>1</i>Copiar texto</button>
+      <div class="wrat"><button class="btn2" data-act="wrCopyAt" ${K}><i>2</i>Copiar atajo <b>${esc(at)}</b></button><button class="wrpen" data-act="wrAt" ${K} aria-label="Cambiar atajo">${ICON.pen}</button></div>
+      ${p === 'cargada' ? `<button class="link" data-act="wrDel" ${K}>No está cargada, desmarcar</button>` : `<button class="btn wrdone" data-act="wrDone" ${K}><i>3</i>${p === 'cambio' ? 'Ya la actualicé' : 'Ya la cargué'}</button>`}</div>`}
+    <div class="grid2">${nav(L[i - 1], 'Anterior', 'wrpv')}${nav(L[i + 1], 'Siguiente', 'wrnx')}</div></div>`;
+}
+async function wrSave(o, patch, msg) {
+  const row = { property_id: o.pid, operation: o.op, atajo: wrAtajo(o), ...patch, updated_at: new Date().toISOString() };
+  return run(async () => { const { error } = await sb.from('crm_respuestas_rapidas').upsert(row, { onConflict: 'property_id,operation' }); if (error) throw error; }, msg);
+}
+// Al terminar una, sigue sola con la próxima del mismo paso.
+function wrNext(o, paso) {
+  const L = wrList(), i = L.indexOf(S.byKey.get(o.key)), x = [...L.slice(i + 1), ...L.slice(0, Math.max(i, 0))].find((y) => wrPaso(y) === paso);
+  location.hash = x ? wrHref(x) : '#rapidas';
+}
+async function wrAct(act, key) {
+  const o = S.byKey.get(key);
+  if (act === 'wrDel') { const [pid, op] = key.split('|'); await run(async () => { const { error } = await sb.from('crm_respuestas_rapidas').update({ cargada_at: null, cargada_texto: null, updated_at: new Date().toISOString() }).eq('property_id', pid).eq('operation', op); if (error) throw error; }, 'Listo'); return; }
+  if (!o) return;
+  const t = wrText(o), now = new Date().toISOString();
+  if (act === 'wrCopy') return copyText(t);
+  if (act === 'wrCopyAt') return copyText(wrAtajo(o));
+  if (act === 'wrOk') { if (await wrSave(o, { revisada_at: now, revisada_por: viewer(), revisada_texto: t }, 'Lista para copiar')) wrNext(o, 'revisar'); return; }
+  if (act === 'wrDone') { const p = wrPaso(o); if (await wrSave(o, { revisada_at: now, revisada_por: viewer(), revisada_texto: t, cargada_at: now, cargada_por: viewer(), cargada_texto: t }, 'Anotada como cargada')) wrNext(o, p); return; }
+  if (act === 'wrEdit') return openEdit({ title: 'Respuesta para clientes', value: t.length >= 40 ? t : qrText(o), multi: true, hint: t.length >= 40 ? 'Lo que va entre *asteriscos* sale en negrita en WhatsApp.' : 'Armada con lo que ya está cargado en la ficha. Revisala y tocá Guardar.', onSave: (v) => run(() => saveDetail(o, { condiciones_requisitos: v })) });
+  if (act === 'wrAsk') return openEdit({ title: '¿Qué le cambiamos?', multi: true, placeholder: 'Escribí o dictá, por ejemplo: sacá lo del gas y poné que acepta mascotas.', hint: 'Claude lo aplica en la próxima pasada (8:43, 15:43 o 19:43).', onSave: (v) => run(async () => { const { error } = await sb.from('crm_info_nueva').insert({ property_id: o.pid, operation: o.op, texto: 'Respuesta rápida: ' + v, autor: viewer(), created_by: S.user?.email || '' }); if (error) throw error; }, 'Anotado') });
+  if (act === 'wrAt') return openEdit({ title: 'Atajo en WhatsApp', value: wrAtajo(o), hint: 'Hasta 25 caracteres, sin espacios. Es lo que escribís en el chat para que aparezca la respuesta.', onSave: (v) => { const x = '/' + normTxt(v).replace(/[^a-z0-9]/g, '').slice(0, 24); if (x.length < 2) { toast('Escribí un atajo.', true); return false; } if (pubOffers().some((y) => y !== o && wrAtajo(y) === x)) { toast('Ese atajo ya lo usa otra propiedad.', true); return false; } return wrSave(o, { atajo: x }, 'Atajo guardado'); } });
 }
 // Prepara la foto de portada que ve WhatsApp en la vista previa del link (la web la genera la primera vez que alguien la pide).
 function warmShareImage(pid) {
@@ -2458,7 +2597,7 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act, { view, arg } = route(), o = view === 'ficha' ? S.byKey.get(arg) : null;
   switch (act) {
-    case 'back': if (view === 'personas') { S.personOffer = null; S.fProp = null; render(); } else history.length > 1 ? history.back() : (location.hash = view === 'matches' ? 'inicio' : 'propiedades'); break;
+    case 'back': if (view === 'rapidas') location.hash = 'rapidas'; else if (view === 'personas') { S.personOffer = null; S.fProp = null; render(); } else history.length > 1 ? history.back() : (location.hash = view === 'matches' ? 'inicio' : 'propiedades'); break;
     case 'settings': openSettings(); break;
     case 'op': S.op = b.dataset.v; vProps(); break;
     case 'pf': S.pf = b.dataset.v; S.personOffer = null; S.fProp = null; break;
@@ -2528,6 +2667,9 @@ document.addEventListener('click', async (e) => {
     case 'pregNum': { const q = pqFind(b.dataset.id); if (q) pregNumOk(q, +b.dataset.i); break; }
     case 'pregOtra': { const q = pqFind(b.dataset.id); if (!q) break; S.pqNum = null; const go = () => pregWrite(q); if (!viewer()) askViewer(go); else go(); break; }
     case 'goPreg': location.hash = '#preguntas'; break;
+    case 'wrQ': S.wrF.q = S.wrF.q === b.dataset.v ? null : b.dataset.v; render(); break;
+    case 'wrP': S.wrF.p = S.wrF.p === b.dataset.v ? null : b.dataset.v; render(); break;
+    case 'wrCopy': case 'wrCopyAt': case 'wrOk': case 'wrDone': case 'wrDel': case 'wrEdit': case 'wrAsk': case 'wrAt': wrAct(act, b.dataset.k); break;
     case 'pqTab': S.pqF.tab = b.dataset.v; render(); window.scrollTo(0, 0); break;
     case 'pqModo': S.pqF.modo = b.dataset.v; render(); window.scrollTo(0, 0); break;
     case 'pqSec': { const p = b.dataset.v; S.pqF.sec[p] = b.getAttribute('aria-expanded') !== 'true'; const y = window.scrollY; render(); window.scrollTo(0, y); break; }
