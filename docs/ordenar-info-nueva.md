@@ -136,6 +136,25 @@ select id, property_id, operation, pregunta, respuesta, respondida_por, respondi
 8. Las preguntas de la app que empiezan con "La respuesta de WhatsApp dice…" son sobre ese renglón del texto: si la respuesta es libre, redactar ese renglón corto y claro.
 9. Al crear preguntas, usar opciones que sean el dato mismo ("USD 300", "No paga expensas", "Sí paga (paso el monto)"): así la app lo pasa sola al texto.
 
+10. **Cada respuesta tiene que llegar a los tres lugares** (pedido de Uriel, 23/12/2026): la ficha, la Respuesta para clientes y la Descripción comercial (que es la que se ve en la web). Desde la 1.61.0 la app lo hace sola cuando se contesta con un botón o un número; la rutina hace lo mismo con lo escrito o dictado y revisa que quede bien redactado (sin renglones repetidos ni sueltos: "1 dormitorio y 1 baño" en un renglón, datos principales arriba).
+11. Si la respuesta es un **estado** ("Reservado", "Se vendió", "Ya se alquiló"), no es un dato del texto: cambiar `commercial_status` de esa oferta (y avisarlo en el resumen final). Desde la 1.61.0 la app lo pregunta en el momento.
+
+## Qué tiene que decir cada texto para estar completo
+
+Es la lista que usa la app (`GAPS` en `app.js`) para preguntar. Si el dato no está en la ficha ni en ningún texto, se pregunta; si está en un lado y falta en el otro, se pasa.
+
+| Tipo | Descripción comercial (web) | Respuesta para clientes (WhatsApp) |
+|---|---|---|
+| Vivienda | dormitorios, baños, m², living y cocina, balcón/patio/terraza, cochera, equipamiento (placares, aire, calefacción), edificio o complejo, gas; suma: frente/contrafrente, estado, lo mejor que tiene | dormitorios, baños, m², living y cocina, balcón/patio/terraza, gas, mascotas |
+| Local | m², qué tiene (vidriera, baño, entrepiso), rubros | lo mismo |
+| Nave o predio | m², terreno, qué tiene (oficinas, portones, playón), altura, luz trifásica | m², terreno, qué tiene |
+| Lote | m², servicios, frente y fondo, forma de pago | m², servicios |
+| Alquiler | (además de lo anterior) mascotas si ya las nombra | precio, expensas, qué paga aparte el inquilino, fecha de ingreso, requisitos, contrato y ajuste, gastos de ingreso |
+| Venta | escritura, forma de pago, antigüedad | precio, expensas, escritura, forma de pago |
+| Temporario | para cuántas personas, qué incluye | precio por noche, estadía mínima, para cuántas personas, qué incluye |
+
+En la descripción cada dato va en su sección (CARACTERÍSTICAS, AMENITIES, CONDICIONES). No agregar precios ni requisitos donde no estaban.
+
 Al terminar, contarle a Uriel en la respuesta, corto, qué respondieron y qué se cambió.
 
 ## Pedidos sobre la respuesta rápida

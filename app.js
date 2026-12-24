@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.60.0';
+const VERSION = '1.61.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -22,7 +22,7 @@ const S = { wr: new Map(), wrOk: false, wrF: { q: null, p: null, op: 'Todas' }, 
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
   notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, fInmo: '', fWhen: '', viewer: null, info: [], infoBy: new Map(), preg: [], pregBy: new Map(), infoDraft: {}, infoSent: '', fOpen: {},
   pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas' },
-  drive: new Map(), driveOk: false, falF: { miss: false, col: null, op: 'Todas' }, pqF: { tab: 'pend', modo: 'pri', sec: {} }, pqOpen: new Set(), pqNum: null };
+  drive: new Map(), driveOk: false, falF: { miss: false, col: null, op: 'Todas' }, pqF: { tab: 'pend', modo: 'prop', sec: {} }, pqOpen: new Set(), pqNum: null, pqMul: null, pqSkip: new Set() };
 S.viewer = (() => { const v = store.get('crm-viewer'); return v === 'uriel' || v === 'papa' ? v : null; })();
 
 const OPS = ['Todas', 'Venta', 'Alquiler', 'Temporal'];
@@ -375,14 +375,17 @@ function sinContestar() {
     <button class="scall" data-act="goLeads" data-v="sin">Ver los ${ps.length} sin contestar ›</button></div>`;
 }
 function pregInicio() {
-  const all = pqPending(); if (!all.length) return '';
-  // Las 3 más importantes, una por propiedad.
-  const seen = new Set(), shown = all.filter((q) => !seen.has(q.property_id) && seen.add(q.property_id)).slice(0, 3), n1 = all.filter((q) => q.pri === 1).length, t = pqTotal();
-  return `<div class="g pregbox"><p class="lbl">❓ Lo más importante para completar</p>
-    <div class="pqtot in"><p><b>${t.pc}%</b> de los datos completos${n1 ? `<span class="p1">${n1} urgente${n1 > 1 ? 's' : ''}</span>` : ''}</p>${pqBar(t.pc)}</div>
+  const cola = pqCola(); if (!cola.length) return '';
+  // Una propiedad por vez: se contesta lo que le falta y queda armada. "Otra propiedad" pasa a la siguiente.
+  if (cola.every((x) => S.pqSkip.has(x.k))) S.pqSkip.clear();
+  const x = cola.find((y) => !S.pqSkip.has(y.k)), o = x.o, c = pqComp(o), t = pqTotal(), all = S.pqOpen.has('i|' + x.k), show = all ? x.l : x.l.slice(0, 3), tot = cola.reduce((a, y) => a + y.l.length, 0);
+  return `<div class="g pregbox"><p class="lbl">✍️ Completar publicaciones</p>
+    <div class="pqtot in"><p><b>${t.pc}%</b> de los datos completos<span>${t.full} de ${t.n} al 100%</span></p>${pqBar(t.pc)}</div>
     ${wrInicio()}
-    ${shown.map((q) => pqCard(q, { pill: true })).join('')}
-    <button class="scall" data-act="goPreg">${all.length > shown.length ? `Ver las ${all.length} preguntas ›` : 'Abrir la pantalla de preguntas ›'}</button></div>`;
+    <div class="pqprop"><div class="pqph">${pqFicha(x.l[0])}<i>${c.pc}%</i></div><p class="pqs">${x.n ? x.n + (x.n === 1 ? ' interesado' : ' interesados') + ' · ' : ''}${x.l.length === 1 ? 'Con 1 respuesta queda lista' : `Con ${x.l.length} respuestas queda lista`}</p>${pqTextos(o)}</div>
+    ${show.map((q) => pqCard(q, { name: false, pill: true })).join('')}
+    ${x.l.length > 3 && !all ? `<button class="link" data-act="pqOpen" data-v="i|${esc(x.k)}">Ver las ${x.l.length - 3} que siguen de esta propiedad</button>` : ''}
+    <div class="pqnav">${cola.length > 1 ? `<button class="scall" data-act="pqSkip" data-v="${esc(x.k)}">Otra propiedad ›</button>` : ''}<button class="scall" data-act="goPreg">Ver las ${tot}</button></div>${pqFuera(o)}</div>`;
 }
 function globalSearch(q) {
   q = q.trim(); if (!q) return;
@@ -668,7 +671,7 @@ const DESC_MIN = 200; // menos caracteres = descripción muy corta
 const FAL_C = [{ k: 'desc', n: 'Descripción comercial' }, { k: 'cond', n: 'Respuesta para clientes' }, { k: 'drive', n: 'Fotos en Drive' }, { k: 'web', n: 'Fotos en la web' }];
 const falOffers = () => pubOffers();
 function falGet(o, k) {
-  if (k === 'desc') { const t = String(o.desc || '').trim(); return !t ? { st: 'falta', t: 'Falta', s: 'Sin texto' } : t.length < DESC_MIN ? { st: 'corta', t: 'Muy corta', s: t.length + ' letras' } : { st: 'ok', t: 'Lista', s: '' }; }
+  if (k === 'desc') { const t = String(o.desc || '').trim(); return !t ? { st: 'falta', t: 'Falta', s: 'Sin texto' } : t.length < DESC_MIN ? { st: 'corta', t: 'Muy corta', s: t.length + ' letras' } : dsFalta(o).length ? { st: 'corta', t: 'Incompleta', s: 'Falta ' + pqNom(dsFalta(o).map((g) => g.n)) } : { st: 'ok', t: 'Lista', s: '' }; }
   if (k === 'cond') return String(o.d.condiciones_requisitos || '').trim() ? { st: 'ok', t: 'Lista', s: '' } : { st: 'falta', t: 'Falta', s: 'Sin texto' };
   if (k === 'web') { const n = S.imgs.get(o.pid) || 0; return n ? { st: 'ok', t: n + (n === 1 ? ' foto' : ' fotos'), s: '' } : { st: 'falta', t: 'Falta', s: 'Sin fotos' }; }
   const r = S.drive.get(o.key);
@@ -841,7 +844,7 @@ const pqKey = (q) => q.property_id + '|' + q.operation;
 const pqName = (q) => (S.byKey.get(pqKey(q)) || {}).name || 'Propiedad';
 const pqAgo = (t) => { const d = Math.floor((Date.now() - new Date(t)) / 864e5); return d < 1 ? 'hoy' : d === 1 ? 'ayer' : 'hace ' + d + ' días'; };
 const pqMiles = (n) => Number(n).toLocaleString('es-AR');
-const PQ_P = { 1: { n: 'Urgente', c: 'p1', s: 'Sin esto no se le puede contestar bien a un cliente.' }, 2: { n: 'Importante', c: 'p2', s: 'Completa la respuesta de WhatsApp y la publicación.' }, 3: { n: 'Para completar', c: 'p3', s: 'Datos generales de la ficha.' } };
+const PQ_P = { 1: { n: 'Urgente', c: 'p1', s: 'Lo básico: sin esto no hay publicación ni respuesta de WhatsApp.' }, 2: { n: 'Importante', c: 'p2', s: 'Completa la descripción, la respuesta de WhatsApp y la web.' }, 3: { n: 'Suma', c: 'p3', s: 'Hace la publicación más clara y más linda.' } };
 const VIV = ['Departamento', 'Dúplex', 'PH', 'Casa', 'Loft'], gVacio = (v) => { const t = String(v ?? '').trim(); return !t || /^consultar/i.test(t); };
 const isViv = (o) => VIV.includes(o.d.tipo), isRent = (o) => o.op === 'Alquiler', isLote = (o) => o.d.tipo === 'Terreno', sinReq = (o) => !String(o.d.requisitos || '').trim();
 const ops = (...l) => l.map((t) => ({ t, v: t }));
@@ -849,38 +852,127 @@ const pqMes = (n) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth
 // "20/12 aprox." ya pasó: hay que volver a preguntar.
 function fechaVieja(t) { const m = String(t || '').match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/); if (!m) return false;
   const y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : new Date().getFullYear(), d = new Date(y, +m[2] - 1, +m[1], 23, 59); const a = (Date.now() - d) / 864e5; return a > 0 && a < 180; }
-/* k: dato · pr: prioridad · app: a qué propiedades les corresponde · miss: le falta · q: pregunta · lt: título cuando van juntas · use: dónde se usa
-   op: opciones de un toque (v = lo que se guarda; num = pide número; txt = escribir) · f: campo · w: 'o' si es dato de la oferta (web) · fis: mismo dato para venta y alquiler */
 // Si el dato ya está escrito en el título, la descripción o la respuesta, no se pregunta.
 const dice = (o, re) => re.test([o.name, o.desc, o.d.condiciones_requisitos].join(' \n '));
+const isNave = (o) => /^(Galpón|Predio)/.test(o.d.tipo || ''), isLocal = (o) => /^(Local|Oficina)/.test(o.d.tipo || ''), enEdif = (o) => ['Departamento', 'Dúplex', 'Loft'].includes(o.d.tipo), isTemp = (o) => o.op === 'Temporal';
+const lista = (v) => { const a = String(v).split(/,\s*/).filter(Boolean).map((x, i) => i ? wrLow(x) : x); return a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : a[0] || ''; };
+const miles = (v) => String(v).replace(/\s*m²?$/, '').replace(/^\d{4,}$/, (x) => x.replace(/\B(?=(\d{3})+(?!\d))/g, '.'));
+const plural = (v, a, b) => /^\d+$/.test(v) ? v + ' ' + (v === '1' ? a : b) : v;
+/* Todo lo que tiene que decir una descripción comercial y una respuesta de WhatsApp completas, según el tipo de propiedad.
+   k: dato · n: cómo se nombra · pr: prioridad · app: a qué propiedades les corresponde · q: pregunta · lt: título cuando van juntas
+   op: opciones de un toque (v = lo que se guarda; num = pide número; txt = escribir; no = no tiene) · multi: se eligen varias
+   f: campo de la ficha · w: 'o' si es dato de la oferta (web) · fis: mismo dato para venta y alquiler
+   re: cómo se reconoce en un texto (no: renglones que no cuentan) · wa / ds: va sí o sí en la respuesta de WhatsApp / en la descripción
+   fr: el renglón que se escribe en los textos · sec: sección de la descripción (car, ame, cond) · miss: le falta */
 const GAPS = [
-  { k: 'precio', pr: 1, f: 'price_label', w: 'o', use: 'WhatsApp y publicación', app: () => true, miss: (o) => gVacio(o.price), lt: '¿Qué precio tienen?', q: (o) => o.op === 'Venta' ? '¿Cuál es el precio de venta?' : o.op === 'Temporal' ? '¿Cuánto sale por noche?' : '¿Cuánto es el alquiler por mes?',
+  { k: 'precio', n: 'precio', pr: 1, f: 'price_label', w: 'o', app: () => true, miss: (o) => gVacio(o.price), lt: '¿Qué precio tienen?', q: (o) => o.op === 'Venta' ? '¿Cuál es el precio de venta?' : o.op === 'Temporal' ? '¿Cuánto sale por noche?' : '¿Cuánto es el alquiler por mes?',
     op: (o) => { const fin = o.op === 'Temporal' ? ' por noche' : '', P = { t: 'En pesos', num: '$', fmt: (n) => '$' + pqMiles(n) + fin }, U = { t: 'En dólares', num: 'USD', fmt: (n) => 'USD ' + pqMiles(n) + fin }; return [...(o.op === 'Venta' ? [U, P] : [P, U]), { t: 'No se publica: consultar' }]; } },
-  { k: 'fecha', pr: (o) => fechaVieja(o.d.disponible_desde) ? 1 : 2, f: 'disponible_desde', use: 'Para WhatsApp', app: isRent, miss: (o) => o.status !== 'Reservada' && (gVacio(o.d.disponible_desde) || fechaVieja(o.d.disponible_desde)), lt: '¿Desde cuándo se puede entrar?',
-    q: (o) => fechaVieja(o.d.disponible_desde) ? `La ficha dice "${o.d.disponible_desde}" y esa fecha ya pasó. ¿Desde cuándo se puede entrar?` : '¿Desde cuándo se puede entrar?', op: () => [{ t: 'Ya, de inmediato', v: 'Inmediato' }, ...ops(pqMes(1), pqMes(2)), { t: 'Otra fecha', txt: true, save: true }] },
-  { k: 'expensas', pr: (o) => isRent(o) ? 1 : 2, f: 'expensas', use: 'WhatsApp y publicación', app: (o) => o.op !== 'Temporal', miss: (o) => gVacio(o.d.expensas), lt: '¿Pagan expensas?', q: () => '¿Paga expensas?',
+  { k: 'dorm', n: 'dormitorios', pr: 1, f: 'dormitorios', fis: true, app: isViv, re: /dormitorio|monoambiente/i, wa: true, ds: true, fr: (v) => plural(v, 'dormitorio', 'dormitorios'), miss: (o) => gVacio(o.d.dormitorios), lt: '¿Cuántos dormitorios?', q: () => '¿Cuántos dormitorios tiene?', op: () => [{ t: 'Monoambiente', v: 'Monoambiente' }, ...ops('1', '2', '3', '4')] },
+  { k: 'banos', n: 'baños', pr: 1, f: 'banos', fis: true, app: isViv, re: /ba[ñn]o|toilette/i, no: /terraza común/i, wa: true, ds: true, fr: (v) => plural(v, 'baño', 'baños'), miss: (o) => gVacio(o.d.banos), lt: '¿Cuántos baños?', q: () => '¿Cuántos baños tiene?', op: () => ops('1', '2', '3', '4') },
+  { k: 'm2', n: 'm²', pr: 1, f: 'sup_cubierta', fis: true, app: (o) => !isLote(o), re: /(?<!(?:terreno|terraza|parque|lote)[^,;\n²]{0,25})\d\s*m²/i, wa: true, ds: true, fr: (v) => miles(v) + ' m² cubiertos', miss: (o) => gVacio(o.d.sup_cubierta) && !(/^Predio/.test(o.d.tipo || '') && dice(o, /\d\s*m²/)), lt: '¿Cuántos m² cubiertos tienen?', q: () => '¿Cuántos m² cubiertos tiene?', op: () => [{ t: 'Poner los m²', num: 'm²', fmt: String }] },
+  { k: 'terreno', n: 'terreno', pr: (o) => isLote(o) ? 1 : 2, f: 'sup_terreno', fis: true, app: (o) => isLote(o) || /^Predio/.test(o.d.tipo || '') || (o.d.tipo === 'Casa' && !isRent(o)), re: /(terreno|lote|parque|superficie)[^\n]*\d\s*m²/i, wa: true, ds: true, fr: (v) => 'Terreno de ' + miles(v) + ' m²', miss: (o) => gVacio(o.d.sup_terreno) && !sabe(o, 'terreno'), lt: '¿Cuántos m² de terreno?', q: () => '¿Cuántos m² tiene el terreno?', op: () => [{ t: 'Poner los m²', num: 'm²', fmt: String }] },
+  { k: 'cap', n: 'para cuántas personas', pr: 1, app: isTemp, re: /personas|hu[eé]spedes/i, no: /cu[aá]ntas personas/i, wa: true, ds: true, fr: (v) => 'Hasta ' + v + ' personas', lt: '¿Para cuántas personas?', q: () => '¿Para cuántas personas es?', op: () => ops('2', '3', '4', '5', '6', '8') },
+  { k: 'expensas', n: 'expensas', pr: 1, f: 'expensas', app: (o) => o.op !== 'Temporal', miss: (o) => gVacio(o.d.expensas), lt: '¿Pagan expensas?', q: () => '¿Paga expensas?',
     op: () => [{ t: 'No paga expensas', v: 'No paga' }, { t: 'Sí paga', num: '$', fmt: (n) => '$' + pqMiles(n) }] },
-  { k: 'requisitos', pr: 1, f: 'requisitos', use: 'Para WhatsApp', app: isRent, miss: sinReq, lt: '¿Qué requisitos se piden?', q: () => '¿Qué requisitos se le piden al inquilino?',
+  { k: 'requisitos', n: 'requisitos', pr: 1, f: 'requisitos', app: isRent, miss: (o) => sinReq(o) && !/garant/i.test(wrText(o)), lt: '¿Qué requisitos se piden?', q: () => '¿Qué requisitos se le piden al inquilino?',
     op: () => [{ t: '2 garantes con recibo', v: 'Inquilino + 2 garantes con recibo de sueldo' }, { t: '2 garantes, recibo o propiedad', v: 'Inquilino + 2 garantes con recibo de sueldo o propiedad' }, { t: 'Otros requisitos', txt: true, save: true }] },
-  { k: 'contrato', pr: 2, f: 'contrato', use: 'Para WhatsApp', app: isRent, miss: (o) => gVacio(o.d.contrato), lt: '¿De cuánto es el contrato?', q: () => '¿De cuántos meses es el contrato?', op: () => [...ops('24 meses', '36 meses'), { t: 'Otro plazo', txt: true, save: true }] },
-  { k: 'ajuste', pr: 2, f: 'ajuste', use: 'Para WhatsApp', app: isRent, miss: (o) => gVacio(o.d.ajuste), lt: '¿Cómo se ajusta el alquiler?', q: () => '¿Cada cuánto y con qué índice se ajusta?', op: () => [...ops('Trimestral IPC', 'Trimestral ICL'), { t: 'Otro ajuste', txt: true, save: true }] },
-  { k: 'ingreso', pr: 2, f: 'gastos_ingreso', use: 'Para WhatsApp', app: isRent, miss: (o) => gVacio(o.d.gastos_ingreso), lt: '¿Qué se paga para ingresar?', q: () => '¿Qué tiene que pagar el inquilino para ingresar?',
+  { k: 'fecha', n: 'desde cuándo se puede entrar', pr: 1, f: 'disponible_desde', app: isRent, miss: (o) => o.status !== 'Reservada' && (gVacio(o.d.disponible_desde) || fechaVieja(o.d.disponible_desde)), lt: '¿Desde cuándo se puede entrar?',
+    q: (o) => fechaVieja(o.d.disponible_desde) ? `La ficha dice "${o.d.disponible_desde}" y esa fecha ya pasó. ¿Desde cuándo se puede entrar?` : '¿Desde cuándo se puede entrar?', op: () => [{ t: 'Ya, de inmediato', v: 'Inmediato' }, ...ops(pqMes(1), pqMes(2)), { t: 'Otra fecha', txt: true, save: true }] },
+  { k: 'amb', n: 'living y cocina', pr: 1, fis: true, multi: true, app: isViv, re: /living|comedor|cocina|estar\b/i, wa: true, ds: true, fr: lista, lt: '¿Cómo son el living y la cocina?', q: () => '¿Cómo son el living y la cocina?', op: () => [...ops('Living-comedor', 'Living y comedor separados', 'Cocina integrada', 'Cocina separada', 'Cocina equipada', 'Lavadero')] },
+  { k: 'ext', n: 'balcón, patio o terraza', pr: 1, fis: true, multi: true, app: isViv, re: /balc[oó]n|terraza|patio|jard[ií]n|galer[ií]a|parque|deck/i, no: /com[uú]n|sol[aá]rium|parque industrial|usd|\$/i, wa: true, ds: true, fr: lista, lt: '¿Tienen balcón, patio o terraza?', q: () => '¿Tiene balcón, patio o terraza propia?', op: () => [...ops('Balcón', 'Terraza propia', 'Patio', 'Jardín', 'Asador', 'Pileta propia'), { t: 'No tiene', no: true }] },
+  { k: 'cochera', n: 'cochera', pr: 1, f: 'cochera', fis: true, app: isViv, re: /cochera|garage|garaje|estacionamiento/i, ds: true, fr: (v) => /^sin/i.test(v) || v.length > 60 ? '' : /^s[ií]$/i.test(v) ? 'Cochera' : /cochera|estacion/i.test(v) ? v : 'Cochera: ' + wrLow(v), miss: (o) => gVacio(o.d.cochera) && !dice(o, /cochera|garage|garaje|estacionamiento/i), lt: '¿Tienen cochera?', q: () => '¿Tiene cochera?', op: () => [{ t: 'No tiene', v: 'Sin cochera' }, ...ops('1 cubierta', '1 descubierta', '2 cubiertas'), { t: 'Otra opción', txt: true, save: true }] },
+  { k: 'loc', n: 'qué tiene el local', pr: 1, fis: true, multi: true, app: isLocal, re: /vidriera|entrepiso|ba[ñn]o|toilette|dep[oó]sito\b/i, no: /dep[oó]sito (de|equiv)|sin dep/i, wa: true, ds: true, fr: lista, lt: '¿Qué tienen los locales?', q: () => '¿Qué tiene el local?', op: () => ops('Vidriera a la calle', 'Baño', 'Entrepiso', 'Depósito', 'Cocina', 'Aire acondicionado') },
+  { k: 'nave', n: 'qué tiene la nave', pr: 1, fis: true, multi: true, app: isNave, re: /oficina|vestuario|port[oó]n|play[oó]n|garita/i, wa: true, ds: true, fr: lista, lt: '¿Qué tienen las naves?', q: () => '¿Qué tiene?', op: () => ops('Oficinas', 'Baños y vestuarios', 'Portón para camiones', 'Playón', 'Seguridad 24 h', 'Piso de hormigón') },
+  { k: 'lserv', n: 'servicios del lote', pr: 1, fis: true, multi: true, app: isLote, re: /servicios|cloaca|agua corriente|asfalt/i, wa: true, ds: true, fr: (v) => 'Servicios: ' + wrLow(lista(v)), lt: '¿Qué servicios tienen?', q: () => '¿Qué servicios tiene el lote?', op: () => ops('Luz', 'Agua', 'Gas natural', 'Cloacas', 'Calle asfaltada') },
+  { k: 'equip', n: 'equipamiento', pr: 2, fis: true, multi: true, app: (o) => isViv(o) && !isTemp(o), re: /placar|aire acond|\baires?\b|split|calefac|radiador|caldera|amoblad|mobiliario|radiante|salamandra/i, ds: true, fr: lista, lt: '¿Qué tienen adentro?', q: () => '¿Qué tiene adentro?', op: () => [...ops('Placares', 'Aire acondicionado', 'Calefacción por radiadores', 'Calefactor', 'Muebles de cocina', 'Amoblado'), { t: 'Nada de eso', no: true }] },
+  { k: 'edif', n: 'el edificio o complejo', pr: 2, fis: true, edi: true, multi: true, app: enEdif, re: /ascensor|seguridad|guardia|\bSUM\b|pileta|piscina|c[aá]maras|terraza (com[uú]n|de uso)|port[oó]n autom/i, ds: true, sec: 'ame', fr: (v, o) => v[0] === '=' ? v.slice(1) : (o.d.tipo === 'Dúplex' ? 'Complejo con ' : 'Edificio con ') + wrLow(lista(v)), lt: '¿Qué tiene el edificio?', q: () => '¿Qué tiene el edificio o complejo?', op: () => [...ops('Ascensor', 'Seguridad 24 h', 'Cámaras', 'Pileta', 'SUM', 'Terraza común'), { t: 'Nada de eso', no: true }] },
+  { k: 'incl', n: 'qué incluye', pr: 2, multi: true, app: isTemp, re: /wi-?fi|internet|starlink|\btv\b|ropa de cama|vajilla/i, wa: true, ds: true, fr: lista, lt: '¿Qué incluyen?', q: () => '¿Qué incluye la estadía?', op: () => ops('WiFi', 'TV', 'Ropa de cama y toallas', 'Vajilla completa', 'Aire acondicionado') },
+  { k: 'gas', n: 'qué gas tiene', pr: 2, fis: true, app: (o) => isViv(o) && !isTemp(o), re: /\bgas\b|ecogas|(todo|totalmente) el[eé]ctric/i, wa: true, ds: true, fr: (v) => v, lt: '¿Qué gas tienen?', q: () => '¿Qué gas tiene?', op: () => [...ops('Gas natural', 'Gas envasado'), { t: 'Todo eléctrico', v: 'Todo eléctrico (sin gas)' }] },
+  { k: 'serv', n: 'qué paga aparte el inquilino', pr: 2, multi: true, app: (o) => isRent(o) && !isNave(o), re: /servicios|epec|ecogas/i, no: /servicios subterr/i, wa: true, soloWa: true, fr: (v) => wrLow(lista(v)), lt: '¿Qué paga aparte el inquilino?', q: () => 'Además del alquiler y las expensas, ¿qué paga el inquilino?', op: () => ops('Luz', 'Gas', 'Agua', 'Rentas', 'Municipal') },
+  { k: 'mascotas', n: 'mascotas', pr: 2, f: 'mascotas', app: (o) => o.op !== 'Venta' && isViv(o), miss: (o) => gVacio(o.d.mascotas), lt: '¿Aceptan mascotas?', q: () => '¿Acepta mascotas?', op: () => [{ t: 'Sí', v: 'Acepta' }, { t: 'Solo chica', v: 'Acepta mascota chica' }, { t: 'No', v: 'No acepta' }, { t: 'Se consulta en cada caso', v: 'Consultar' }] },
+  { k: 'contrato', n: 'contrato', pr: 2, f: 'contrato', app: isRent, miss: (o) => gVacio(o.d.contrato) && !/contrato de \d/i.test(wrText(o)), lt: '¿De cuánto es el contrato?', q: () => '¿De cuántos meses es el contrato?', op: () => [...ops('24 meses', '36 meses'), { t: 'Otro plazo', txt: true, save: true }] },
+  { k: 'ajuste', n: 'cada cuánto se ajusta', pr: 2, f: 'ajuste', app: isRent, miss: (o) => gVacio(o.d.ajuste) && !/ajuste[^\n]*(ipc|icl)/i.test(wrText(o)), lt: '¿Cómo se ajusta el alquiler?', q: () => '¿Cada cuánto y con qué índice se ajusta?', op: () => [...ops('Trimestral IPC', 'Trimestral ICL'), { t: 'Otro ajuste', txt: true, save: true }] },
+  { k: 'ingreso', n: 'gastos de ingreso', pr: 2, f: 'gastos_ingreso', app: isRent, miss: (o) => gVacio(o.d.gastos_ingreso) && !/gesti[oó]n[^\n]*\d/i.test(wrText(o)), lt: '¿Qué se paga para ingresar?', q: () => '¿Qué tiene que pagar el inquilino para ingresar?',
     op: () => [{ t: 'Primer mes + escribanía + gestión 5%', v: 'Primer mes de alquiler, escribanía y gestión de ingreso (5% del contrato)' }, { t: 'Otra cosa', txt: true, save: true }] },
-  { k: 'mascotas', pr: 2, f: 'mascotas', use: 'Para WhatsApp', app: (o) => o.op !== 'Venta' && isViv(o), miss: (o) => gVacio(o.d.mascotas), lt: '¿Aceptan mascotas?', q: () => '¿Acepta mascotas?', op: () => [{ t: 'Sí', v: 'Acepta' }, { t: 'Solo chica', v: 'Acepta mascota chica' }, { t: 'No', v: 'No acepta' }, { t: 'Se consulta en cada caso', v: 'Consultar' }] },
-  { k: 'escritura', pr: 2, use: 'Para WhatsApp', app: (o) => o.op === 'Venta', miss: (o) => wrMiss(o, 'escritura'), lt: '¿Tienen escritura?', q: () => '¿Tiene escritura?',
+  { k: 'escritura', n: 'escritura', pr: 2, app: (o) => o.op === 'Venta', miss: (o) => wrMiss(o, 'escritura'), re: /escritura|boleto/i, ds: true, sec: 'cond', fr: (v) => v, lt: '¿Tienen escritura?', q: () => '¿Tiene escritura?',
     op: () => [{ t: 'Tiene escritura', v: 'Tiene escritura' }, { t: 'Cesión de boleto', v: 'Se vende por cesión de boleto (todavía no tiene escritura)' }, { t: 'Otro caso', txt: true }] },
-  { k: 'estadia', pr: 2, use: 'Para WhatsApp', app: (o) => o.op === 'Temporal', miss: (o) => wrMiss(o, 'estadia'), lt: '¿Cuál es la estadía mínima?', q: () => '¿Cuántas noches como mínimo?', op: () => [...ops('2 noches', '3 noches', '7 noches'), { t: 'Otra', txt: true }] },
-  { k: 'desc', pr: 2, use: 'Para la publicación', app: () => true, miss: (o) => String(o.desc || '').trim().length < DESC_MIN, lt: 'Falta la descripción', q: (o) => (String(o.desc || '').trim() ? 'La descripción comercial es muy corta.' : 'No tiene descripción comercial.') + ' Contame cómo es y la armo.', op: () => [{ t: 'Contar cómo es', txt: true }] },
-  { k: 'm2', pr: 2, f: 'sup_cubierta', fis: true, use: 'Para la publicación', app: (o) => !isLote(o), miss: (o) => gVacio(o.d.sup_cubierta) && !(/^Predio/.test(o.d.tipo || '') && dice(o, /\d\s*m²/)), lt: '¿Cuántos m² cubiertos tienen?', q: () => '¿Cuántos m² cubiertos tiene?', op: () => [{ t: 'Poner los m²', num: 'm²', fmt: String }] },
-  { k: 'terreno', pr: 2, f: 'sup_terreno', fis: true, use: 'Para la publicación', app: (o) => isLote(o) || /^Predio/.test(o.d.tipo || ''), miss: (o) => gVacio(o.d.sup_terreno), lt: '¿Cuántos m² de terreno?', q: () => '¿Cuántos m² tiene el terreno?', op: () => [{ t: 'Poner los m²', num: 'm²', fmt: String }] },
-  { k: 'cochera', pr: 3, f: 'cochera', fis: true, use: 'Para la publicación', app: isViv, miss: (o) => gVacio(o.d.cochera) && !dice(o, /cochera|garage|garaje/i), lt: '¿Tienen cochera?', q: () => '¿Tiene cochera?', op: () => [{ t: 'No tiene', v: 'Sin cochera' }, ...ops('1 cubierta', '1 descubierta', '2 cubiertas'), { t: 'Otra opción', txt: true, save: true }] },
-  { k: 'dorm', pr: 3, f: 'dormitorios', fis: true, use: 'Datos generales', app: isViv, miss: (o) => gVacio(o.d.dormitorios), lt: '¿Cuántos dormitorios?', q: () => '¿Cuántos dormitorios tiene?', op: () => [{ t: 'Monoambiente', v: 'Monoambiente' }, ...ops('1', '2', '3', '4')] },
-  { k: 'banos', pr: 3, f: 'banos', fis: true, use: 'Datos generales', app: isViv, miss: (o) => gVacio(o.d.banos), lt: '¿Cuántos baños?', q: () => '¿Cuántos baños tiene?', op: () => ops('1', '2', '3', '4') },
-  { k: 'antig', pr: 3, f: 'antiguedad', fis: true, use: 'Datos generales', app: (o) => o.op === 'Venta' && !isLote(o), miss: (o) => gVacio(o.d.antiguedad) && !dice(o, /antig[uü]edad|a estrenar/i), lt: '¿Qué antigüedad tienen?', q: () => '¿Cuántos años tiene?', op: () => [{ t: 'A estrenar', v: 'A estrenar' }, { t: 'Poner los años', num: 'años', fmt: String }] },
+  { k: 'pago', n: 'forma de pago', pr: 2, multi: true, app: (o) => o.op === 'Venta', re: /contado|permuta|financia|cuotas|propuestas|forma de pago/i, wa: true, ds: true, sec: 'cond', fr: (v) => 'Forma de pago: ' + wrLow(lista(v)), lt: '¿Cómo se puede pagar?', q: () => '¿Cómo se puede pagar?', op: () => [...ops('Contado', 'Permuta', 'Financiación', 'Se escuchan propuestas')] },
+  { k: 'estadia', n: 'estadía mínima', pr: 2, app: isTemp, miss: (o) => wrMiss(o, 'estadia'), lt: '¿Cuál es la estadía mínima?', q: () => '¿Cuántas noches como mínimo?', op: () => [...ops('2 noches', '3 noches', '7 noches'), { t: 'Otra', txt: true }] },
+  { k: 'rubro', n: 'para qué rubros sirve', pr: 2, app: isLocal, re: /rubro|\bapto\b|gastron/i, wa: true, ds: true, fr: (v) => v, lt: '¿Para qué rubros sirven?', q: () => '¿Para qué rubros sirve?', op: () => [...ops('Apto para cualquier rubro', 'Apto para todo menos gastronomía', 'Apto para oficina o consultorio'), { t: 'Otro', txt: true }] },
+  { k: 'altura', n: 'altura', pr: 2, fis: true, app: isNave, re: /altura|m de alto/i, ds: true, fr: (v) => 'Altura libre: ' + v, lt: '¿Qué altura tienen?', q: () => '¿Qué altura libre tiene?', op: () => [...ops('6 m', '7 m', '8 m', '10 m'), { t: 'Otra', txt: true }] },
+  { k: 'fuerza', n: 'qué luz tiene', pr: 2, fis: true, app: isNave, re: /trif[aá]sic|monof[aá]sic|\bkva\b|\bkw\b/i, ds: true, fr: (v) => v, lt: '¿Qué luz tienen?', q: () => '¿Tiene luz trifásica?', op: () => [{ t: 'Sí, trifásica', v: 'Luz trifásica' }, { t: 'No, común', v: 'Luz monofásica' }, { t: 'Hay que pedirla', v: 'Luz trifásica a gestionar' }] },
+  { k: 'lmed', n: 'frente y fondo', pr: 2, app: isLote, re: /\d\s*(?:m\s*)?[x×]\s*\d|metros de frente/i, ds: true, fr: () => '', lt: '¿Cuánto miden de frente y fondo?', q: () => '¿Cuánto mide de frente y de fondo?', op: () => [{ t: 'Poner las medidas', txt: true }] },
+  { k: 'antig', n: 'antigüedad', pr: 2, f: 'antiguedad', fis: true, app: (o) => o.op === 'Venta' && !isLote(o), re: /antig[uü]edad|a estrenar|\baños\b/i, ds: true, fr: (v) => /^\d+$/.test(v) ? 'Antigüedad: ' + plural(v, 'año', 'años') : v, miss: (o) => gVacio(o.d.antiguedad) && !dice(o, /antig[uü]edad|a estrenar|\baños\b/i), lt: '¿Qué antigüedad tienen?', q: () => '¿Cuántos años tiene?', op: () => [{ t: 'A estrenar', v: 'A estrenar' }, { t: 'Poner los años', num: 'años', fmt: String }] },
+  { k: 'orient', n: 'frente o contrafrente', pr: 3, fis: true, app: (o) => o.d.tipo === 'Departamento', re: /al frente|contrafrente|lateral|intern[oa]s?\b|vistas?\b/i, ds: true, fr: (v) => v, lt: '¿Frente o contrafrente?', q: () => '¿Da al frente o al contrafrente?', op: () => [{ t: 'Al frente', v: 'Ubicado al frente' }, { t: 'Contrafrente', v: 'Ubicado al contrafrente' }, { t: 'Interno', v: 'Departamento interno' }] },
+  { k: 'estado', n: 'en qué estado está', pr: 3, fis: true, app: (o) => (isViv(o) && !isTemp(o)) || isLocal(o), re: /a estrenar|reciclad|refaccion|\bestado\b|poco uso|nunca habitad|categor[ií]a|modern|calidad/i, no: /estado jur/i, ds: true, fr: (v) => v, lt: '¿En qué estado están?', q: () => '¿En qué estado está?', op: () => ops('A estrenar', 'Reciclado a nuevo', 'Excelente estado', 'Muy buen estado', 'Para refaccionar') },
+  { k: 'dest', n: 'lo mejor que tiene', pr: 3, fis: true, multi: true, app: (o) => isViv(o) || isLocal(o), re: /lumino|vista|tranquil|silencios|amplio|amplia|pr[oó]xim|cerca|a metros|pleno centro/i, ds: true, fr: lista, lt: '¿Qué es lo mejor que tienen?', q: () => '¿Qué es lo mejor que tiene?', op: () => [...ops('Muy luminoso', 'Linda vista', 'Tranquilo', 'Ambientes amplios', 'Cerca de comercios y transporte'), { t: 'Contarlo', txt: true }] },
 ];
+/* ---------- Textos: qué dice y qué le falta a cada uno ----------
+   Un dato se pregunta solo si no está en ningún lado. Si está en la ficha o en un texto pero falta en el otro, se pasa solo (txSync). */
+const wrap = (x) => typeof x === 'function' ? x : () => !!x;
+const CONS = /consultar|a confirmar/i, PROX = /\s*(?:informaci[oó]n adicional|m[aá]s informaci[oó]n) pr[oó]ximamente\.?/ig, sinPar = (l) => l.replace(/\([^)]*\)/g, '');
+const txLines = (g, t) => String(t || '').replace(PROX, '').split('\n').filter((l) => g.re.test(l) && !(g.no && g.no.test(l)) && !CONS.test(sinPar(l)));
+const txIn = (g, t) => !g.re || txLines(g, t).length > 0;
+const sibsOf = (o) => pubOffers().filter((x) => x.pid === o.pid && x !== o);
+const sabe = (o, k) => { const g = GAPS.find((x) => x.k === k); return [o, ...(g.fis ? sibsOf(o) : [])].some((x) => txIn(g, wrText(x)) || txIn(g, x.desc)); };
+for (const g of GAPS) if (!g.miss) g.miss = (o) => !sabe(o, g.k);
+const gUse = (g) => { const a = [g.wa || !g.ds ? 'WhatsApp' : '', ...(g.ds || g.w === 'o' ? ['descripción', 'web'] : [])].filter(Boolean); return 'Va a ' + (a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : a[0]); };
+// Ya contestada con algo que cierra el tema ("No tiene", o ya aplicada por Claude): no se vuelve a pedir en los textos.
+const gRow = (o, g) => (S.pregBy.get(o.key) || []).find((r) => r.estado !== 'pendiente' && r.pregunta === g.q(o) && r.respuesta !== 'No sé');
+const gCerrado = (o, g) => { const r = gRow(o, g); return !!r && (r.estado === 'aplicada' || /^(no tiene|nada de eso|sin cochera)/i.test(r.respuesta || '')) || (g.k === 'pago' && wrDejado(o, wrLineaQ('forma de pago'))); };
+const dsFalta = (o) => GAPS.filter((g) => g.ds && g.pr !== 3 && g.app(o) && !txIn(g, o.desc) && !gCerrado(o, g) && !(g.f && !gVacio(o.d[g.f]) && !g.fr(String(o.d[g.f]), o)));
+// El valor de un dato que ya se sabe: el campo de la ficha o el renglón del otro texto (o de la otra operación de la misma propiedad).
+function txVal(o, g) {
+  if (g.f) { const v = g.w === 'o' ? o.price : o.d[g.f]; if (!gVacio(v)) return g.fr ? g.fr(String(v).trim(), o) : ''; }
+  for (const x of [o, ...(g.fis ? sibsOf(o) : [])]) for (const t of [x.desc, wrText(x)]) {
+    const l = txLines(g, t).filter((y) => /^\s*[•.]/.test(y)).map((y) => qrLead(y).replace(/\s+/g, ' ').replace(/\.$/, '')).find((y) => y.length <= 90 && !/\$|usd/i.test(y)); if (l) return l; }
+  return '';
+}
+// Otro departamento del mismo edificio que ya lo tiene escrito: se ofrece copiarlo con un toque.
+const edificio = (o) => normTxt(String(o.loc || '').split('·')[0]).replace(/\W+/g, ' ').trim();
+function txVecino(o, g) {
+  const e = edificio(o); if (e.length < 6) return null;
+  for (const x of pubOffers()) if (x.pid !== o.pid && edificio(x) === e) {
+    const l = txLines(g, x.desc).filter((y) => /^\s*•/.test(y) && !/piso/i.test(y)).map((y) => qrLead(y).replace(/\.$/, '')).filter((y) => y.length <= 60).sort((a, b) => b.length - a.length)[0]; if (l) return l; }
+  return null;
+}
+const DS_SEC = { car: [/^CARACTER/, () => 'CARACTERÍSTICAS DE LA PROPIEDAD'], ame: [/^AMENIT/, () => 'AMENITIES Y SEGURIDAD'], cond: [/^(CONDICIONES|PRECIO Y COND)/, (o) => 'CONDICIONES DE ' + (o.op === 'Venta' ? 'VENTA' : 'ALQUILER')] };
+const dsHead = (l) => { const b = qrLead(String(l).trim()); return b.length >= 4 && /^[A-ZÁÉÍÓÚÑ0-9 ,.\-–/|()º]+$/.test(b) && /[A-ZÁÉÍÓÚÑ]{3}/.test(b) ? b : ''; };
+// Agrega un renglón a la descripción, en su sección, sin tocar el resto. Si no hay descripción, arranca una con lo que dice la ficha.
+function dsPatch(o, g, txt) {
+  let t = String(o.desc || '').replace(PROX, '').trim(); if (!txt) return o.desc;
+  if (!t) t = `${o.d.tipo || 'Propiedad'} en ${o.op === 'Venta' ? 'venta' : o.op === 'Temporal' ? 'alquiler temporario' : 'alquiler'}${gVacio(o.d.zona) ? '' : ' en ' + o.d.zona}.`;
+  const L = t.split('\n'), con = { mascotas: /^\W*mascotas:\s*consultar/i, escritura: /^\W*escritura[^:]*:\s*consultar/i, pago: /^\W*forma de pago:\s*consultar/i }[g.k];
+  if (con) { const j = L.findIndex((x) => con.test(x)); if (j >= 0) { const pl = /planos/i.test(L[j]); L.splice(j, 1, '• ' + txt + '.', ...(pl ? ['• Planos: consultar.'] : [])); return L.join('\n'); } } if (g.k === 'mascotas') return o.desc;
+  const [re, head] = DS_SEC[g.sec || 'car']; let j = L.findIndex((x) => re.test(dsHead(x)));
+  if (j < 0) { // la sección no está: se crea en su lugar
+    const n = L.findIndex((x) => dsHead(x)), k = g.sec === 'cond' ? -1 : g.sec === 'ame' ? L.findIndex((x, i) => i > n && /^(CONDICIONES|GASTOS|PRECIO|SERVICIOS)/.test(dsHead(x))) : n;
+    const b = [head(o), '• ' + txt + '.'], p = L.findIndex((x) => !x.trim()); if (n < 0 && !g.sec && p > 0) { L.splice(p, 0, '', ...b); return L.join('\n'); } if (k < 0) return t + '\n\n' + b.join('\n'); L.splice(k, 0, ...b, ''); return L.join('\n');
+  }
+  let e = L.findIndex((x, i) => i > j && dsHead(x)); if (e < 0) e = L.length; while (e > j + 1 && !L[e - 1].trim()) e--;
+  const blt = L.slice(j + 1, e).filter((x) => /^\s*•/.test(x)), fin = !blt.length || /\.\s*$/.test(blt[blt.length - 1]) ? '.' : '';
+  const f = L.findIndex((x, i) => i > j && i < e && /^\s*•/.test(x)), a = g.k === 'dorm' ? f : g.k === 'banos' ? L.findIndex((x, i) => i > j && i < e && /dormitorio/i.test(x)) + 1 : 0;
+  L.splice(a > 0 ? a : e, 0, '• ' + txt + fin); return L.join('\n');
+}
+/* Pone al día los dos textos con lo que ya se sabe. k/v: lo que se acaba de contestar (va aunque no sea obligatorio).
+   Solo agrega lo que falta o completa un "consultar": nunca pisa lo escrito a mano. Devuelve { wa, ds } solo con lo que cambió. */
+function txSync(o0, pat = {}, k, v) {
+  const o = { ...o0, d: { ...o0.d, ...pat }, price: pat.price_label || o0.price }; o.p = o0.p;
+  const wa0 = wrText(o), ds0 = String(o.desc || '').trim();
+  for (const g of GAPS) {
+    if (!g.app(o)) continue; const mio = g.k === k, raw = g.w === 'o' ? o.price : g.f ? o.d[g.f] : '', fr = mio && v && g.fr ? g.fr(v, o) : g.re || g.k === 'mascotas' ? (g.k === 'mascotas' ? (gVacio(raw) ? '' : 'Mascotas: ' + wrLow(raw)) : txVal(o, g)) : '';
+    if ((g.ds || g.k === 'mascotas') && fr && (g.k === 'mascotas' || !txIn(g, o.desc))) o.desc = dsPatch(o, g, fr);
+    if (wrText(o).length < 40) continue;
+    const t = g.re && g.k !== 'escritura' ? ((g.wa || mio) && fr && !txIn(g, wrText(o)) ? wrPatch(o, g.k, mio && v ? v : g.f ? String(raw) : '', fr) : null) : mio && v ? wrPatch(o, g.k, v) : g.f && !gVacio(raw) && !(g.k === 'fecha' && /^📅|disponible/im.test(wrText(o))) ? wrPatch(o, g.k, String(raw)) : null;
+    if (t) o.d.condiciones_requisitos = t;
+  }
+  // Sin respuesta de WhatsApp todavía: se arma sola cuando ya hay precio y lo básico de la propiedad.
+  if (wrText(o).length < 40 && (/\d/.test(o.price || '') || wrDejado(o, wrGapF('precio').q(o))) && GAPS.filter((g) => g.re && g.wa && g.app(o) && (txIn(g, o.desc) || (g.f && !gVacio(o.d[g.f])))).length >= 2) o.d.condiciones_requisitos = qrText(o);
+  const out = {}; if (wrText(o) !== wa0) out.wa = wrText(o); if (String(o.desc || '').trim() !== ds0) out.ds = o.desc; return out;
+}
 // De qué habla una pregunta de Claude: sirve para la prioridad y para no preguntar dos veces lo mismo.
 const PQ_TEMAS = [['stock', /qu[eé] (departamentos|unidades) hay|sigue disponible/i, 1], ['precio', /precio|alquiler es|\bgesti[oó]n\b|importe/i, 1], ['requisitos', /requisit|garant/i, 1], ['fecha', /disponible desde|cu[aá]ndo se (puede|libera)/i, 1], ['expensas', /expensas/i, 1],
-  ['mascotas', /mascota/i, 2], ['dorm', /ambientes|cu[aá]ntos dormitorios/i, 3], ['banos', /cu[aá]ntos baños/i, 3], ['cochera', /cochera/i, 3], ['antig', /antig[uü]edad/i, 3]];
+  ['mascotas', /mascota/i, 2], ['dorm', /ambientes|cu[aá]ntos dormitorios/i, 2], ['banos', /cu[aá]ntos baños/i, 2], ['cochera', /cochera/i, 2], ['antig', /antig[uü]edad/i, 2]];
 function pqTemas(t) { const l = PQ_TEMAS.filter((x) => x[1].test(t)); return l[0] && l[0][0] === 'stock' ? [l[0]] : l; }
 const pqPri = (o, p) => Math.min(3, p + (o.status === 'Reservada' ? 1 : 0));
 const gapPregunta = (g, o) => g.q(o);
@@ -889,16 +981,17 @@ const pqYa = (rows, t) => rows.some((r) => r.pregunta === t && r.estado !== 'pen
 function gapsOf(o) {
   const rows = S.pregBy.get(o.key) || [], abiertas = rows.filter((r) => r.estado === 'pendiente' || (r.estado === 'respondida' && r.respuesta !== 'No sé'));
   const temas = new Set(abiertas.filter((r) => r.created_by !== 'app' ).flatMap((r) => pqTemas(r.pregunta).map((x) => x[0])));
-  const sib = pubOffers().filter((x) => x.pid === o.pid && x !== o), out = [];
+  const sib = sibsOf(o), out = [];
   for (const g of GAPS) {
-    if (!g.app(o) || !g.miss(o) || temas.has(g.k)) continue;
+    if (!g.app(o) || !g.miss(o) || temas.has(g.k) || gCerrado(o, g)) continue;
     const t = gapPregunta(g, o); if (pqYa(rows, t)) continue;
     let opts = g.op(o); const also = [];
     if (g.k === 'expensas') { const x = sib.find((y) => !gVacio(y.d.expensas) && String(y.d.expensas).length < 40); if (x) opts = [{ t: `Igual que en ${x.op.toLowerCase()}: ${money(x.d.expensas)}`, v: x.d.expensas }, ...opts]; }
+    if (g.edi) { const l = txVecino(o, g); if (l) opts = [{ t: 'Igual que el resto: ' + wrLow(l), v: '=' + l, dir: true }, ...opts]; }
     if (g.fis) { const lleno = sib.find((x) => g.app(x) && !g.miss(x)), vacios = sib.filter((x) => g.app(x) && g.miss(x));
       if (vacios.some((x) => S.offers.indexOf(x) < S.offers.indexOf(o))) continue; // la misma propiedad se pregunta una sola vez
-      also.push(...vacios); if (lleno) opts = [{ t: `Igual que en ${lleno.op.toLowerCase()}: ${lleno.d[g.f]}`, v: lleno.d[g.f] }, ...opts]; }
-    out.push({ id: 'gap~' + g.k + '~' + o.key, gap: g, also, property_id: o.pid, operation: o.op, pregunta: t, os: opts, pri: pqPri(o, typeof g.pr === 'function' ? g.pr(o) : g.pr), use: g.use });
+      also.push(...vacios); if (lleno && g.f) opts = [{ t: `Igual que en ${lleno.op.toLowerCase()}: ${lleno.d[g.f]}`, v: lleno.d[g.f] }, ...opts]; }
+    out.push({ id: 'gap~' + g.k + '~' + o.key, gap: g, also, property_id: o.pid, operation: o.op, pregunta: t, os: opts, multi: g.multi, pri: pqPri(o, typeof g.pr === 'function' ? g.pr(o) : g.pr), use: gUse(g) });
   }
   return [...out, ...wrExtras(o)];
 }
@@ -913,7 +1006,7 @@ function pqPending() {
 }
 const pqFind = (id) => S.preg.find((x) => x.id === id) || (String(id).startsWith('gap~') ? gapsOf(S.byKey.get(id.split('~').slice(2).join('~')) || {}).find((q) => q.id === id) : null);
 // Qué tan completa está cada ficha (datos que le corresponden y ya están).
-function pqComp(o) { const l = GAPS.filter((g) => g.app(o)), rows = S.pregBy.get(o.key) || [], ok = l.filter((g) => !g.miss(o) || rows.some((r) => r.estado !== 'pendiente' && r.respuesta !== 'No sé' && r.pregunta === gapPregunta(g, o))).length, n = l.length + wrExtras(o).length; return { ok, n, pc: Math.floor(ok / n * 100) }; }
+function pqComp(o) { const l = GAPS.filter((g) => g.app(o)), rows = S.pregBy.get(o.key) || [], ok = l.filter((g) => !g.miss(o) || gCerrado(o, g) || rows.some((r) => r.estado !== 'pendiente' && r.respuesta !== 'No sé' && r.pregunta === gapPregunta(g, o))).length, n = l.length + wrExtras(o).length; return { ok, n, pc: Math.floor(ok / n * 100) }; }
 function pqTotal() { const l = pubOffers(), c = l.map(pqComp), s = (k) => c.reduce((a, x) => a + x[k], 0); return { pc: Math.floor(s('ok') / (s('n') || 1) * 100), full: c.filter((x) => x.pc === 100).length, n: l.length }; }
 const pqBar = (pc) => `<span class="pqbar" role="img" aria-label="${pc}% completo"><i style="width:${pc}%"></i></span>`;
 document.addEventListener('input', (e) => { const t = e.target; if (t && t.matches && t.matches('.pqnum input')) t.value = t.value.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); });
@@ -924,10 +1017,15 @@ function pqSplit(list) {
 }
 const pqLoteTitle = (l) => (l.find((q) => q.gap) || {}).gap?.lt || (l.every((q) => q.tema === 'expensas') ? '¿Pagan expensas?' : 'Preguntas parecidas');
 function pqBtns(q) {
-  const on = S.pqNum && S.pqNum.id === q.id ? S.pqNum.i : -1;
-  return pqOpts(q).map((x, i) => `<button class="popt ${x.dim ? 'dim' : x.txt ? 'wri' : ''} ${on === i ? 'sel' : ''}" data-act="pregAns" data-id="${esc(q.id)}" data-i="${i}">${esc(x.t)}${x.num && x.num !== 'años' && x.num !== 'm²' ? ` <span aria-hidden="true">${x.num === 'USD' ? 'U$S' : '$'}</span>` : x.txt ? '…' : ''}</button>`).join('');
+  const on = S.pqNum && S.pqNum.id === q.id ? S.pqNum.i : -1, mul = q.multi && S.pqMul && S.pqMul.id === q.id ? S.pqMul.set : new Set();
+  return pqOpts(q).map((x, i) => { const m = q.multi && x.v && !x.no && !x.dir; return `<button class="popt ${x.dim || x.no ? 'dim' : x.txt ? 'wri' : m ? 'mul' : ''} ${on === i || mul.has(i) ? 'sel' : ''}" ${m ? `aria-pressed="${mul.has(i)}"` : ''} data-act="pregAns" data-id="${esc(q.id)}" data-i="${i}">${mul.has(i) ? '✓ ' : ''}${esc(x.t)}${x.num && x.num !== 'años' && x.num !== 'm²' ? ` <span aria-hidden="true">${x.num === 'USD' ? 'U$S' : '$'}</span>` : x.txt ? '…' : ''}</button>`; }).join('');
+}
+function pqMulRow(q) {
+  if (!q.multi) return ''; const n = S.pqMul && S.pqMul.id === q.id ? S.pqMul.set.size : 0;
+  return n ? `<button class="popt pqok" data-act="pregMul" data-id="${esc(q.id)}">Guardar ${n === 1 ? 'la elegida' : 'las ' + n + ' elegidas'}</button>` : '<span class="pqs">Podés elegir varias.</span>';
 }
 function pqNumRow(q) {
+  if (q.multi) return pqMulRow(q);
   if (!S.pqNum || S.pqNum.id !== q.id) return '';
   const u = (pqOpts(q)[S.pqNum.i] || {}).num || '$', post = u === 'm²' || u === 'años';
   return `<div class="pqnum">${post ? '' : `<span>${u}</span>`}<input data-pqn="${esc(q.id)}" inputmode="numeric" pattern="[0-9]*" placeholder="${post ? 'Número' : 'Monto'}" aria-label="${post ? u : 'Monto'}">${post ? `<span>${u}</span>` : ''}<button class="popt" data-act="pregNum" data-id="${esc(q.id)}" data-i="${S.pqNum.i}">Listo</button></div>`;
@@ -945,17 +1043,23 @@ function pqLoteCard(l) {
     ${show.map((q) => `<div class="pqr">${pqFicha(q)}<div class="popts sm">${pqBtns(q)}</div>${pqNumRow(q)}</div>`).join('')}
     ${all ? '' : l.length > 4 ? `<button class="scall" data-act="pqOpen" data-v="${esc(k)}">Ver las ${l.length} ›</button>` : ''}</div>`;
 }
-// Estado de los dos textos que salen para afuera.
+// Qué le falta a cada uno de los dos textos que salen para afuera (la descripción es la que se ve en la web).
+const pqNom = (l) => l.length > 4 ? l.slice(0, 3).join(', ') + ' y ' + (l.length - 3) + ' más' : l.join(', ');
 function pqTextos(o) {
-  const r = String(o.d.condiciones_requisitos || '').trim(), n = (r.match(/consultar/gi) || []).length, d = String(o.desc || '').trim().length;
-  const it = (ok, t) => `<span class="pqtx ${ok ? 'ok' : ''}">${ok ? '✓' : '○'} ${t}</span>`;
-  return `<div class="pqts">${it(r && !n, 'Respuesta: ' + (!r ? 'falta' : n ? 'con ' + n + ' "consultar"' : 'lista'))}${it(d >= DESC_MIN, 'Descripción: ' + (!d ? 'falta' : d < DESC_MIN ? 'corta' : 'lista'))}</div>`;
+  const a = wrAudit(o), d = dsFalta(o).map((g) => g.n), it = (ok, t, f) => `<span class="pqtx ${ok ? 'ok' : ''}">${ok ? '✓' : '○'} <b>${t}:</b> ${esc(ok ? 'completa' : f)}</span>`;
+  return `<div class="pqts">${it(a.st === 'ok', 'WhatsApp', a.st === 'falta' ? 'todavía sin armar' : 'falta ' + pqNom(a.l.map((x) => x.t)))}${it(!d.length, 'Descripción y web', (String(o.desc || '').trim() ? 'falta ' : 'sin armar; falta ') + pqNom(d))}</div>`;
 }
-function pqProps(pend) {
+// Las propiedades en el orden en que conviene completarlas: disponibles, las más consultadas y las que más urgente tienen algo.
+function pqCola(pend = pqPending()) {
   const by = new Map(); for (const q of pend) { const k = pqKey(q); if (!by.has(k)) by.set(k, []); by.get(k).push(q); }
-  return [...by].map(([k, l]) => { const o = S.byKey.get(k), c = pqComp(o), n1 = l.filter((q) => q.pri === 1).length, op = S.pqOpen.has(k);
-    return `<div class="g pqc ${PQ_P[l[0].pri].c}"><button class="pqh" data-act="pqOpen" data-v="${esc(k)}" aria-expanded="${op}"><span><b>${esc(o.name)}</b><small>${esc(o.op)} · ${l.length === 1 ? 'falta 1 dato' : 'faltan ' + l.length + ' datos'}${n1 ? ` · <em>${n1} urgente${n1 > 1 ? 's' : ''}</em>` : ''}</small></span><i>${c.pc}% ${op ? '▴' : '▾'}</i></button>
-      ${pqBar(c.pc)}${pqTextos(o)}${op ? l.map((q) => pqCard(q, { name: false })).join('') : ''}</div>`; }).join('');
+  return [...by].map(([k, l]) => ({ k, l: l.sort((a, b) => a.pri - b.pri), o: S.byKey.get(k) })).filter((x) => x.o).map((x) => ({ ...x, n: clientsOf(x.o).length, u: x.l.filter((q) => q.pri === 1).length }))
+    .sort((a, b) => (a.o.status === 'Reservada') - (b.o.status === 'Reservada') || !!b.u - !!a.u || b.n - a.n || b.u - a.u);
+}
+const pqFuera = (o) => `<button class="link" data-act="pqEstado" data-k="${esc(o.key)}">¿Ya no está disponible?</button>`;
+function pqProps(pend) {
+  return pqCola(pend).map(({ k, l, o, n, u }) => { const c = pqComp(o), op = S.pqOpen.has(k);
+    return `<div class="g pqc ${PQ_P[l[0].pri].c}"><button class="pqh" data-act="pqOpen" data-v="${esc(k)}" aria-expanded="${op}"><span><b>${esc(o.name)}</b><small>${esc(o.op)}${n ? ` · ${n} interesado${n > 1 ? 's' : ''}` : ''} · ${l.length === 1 ? 'falta 1 dato' : 'faltan ' + l.length + ' datos'}${u ? ` · <em>${u} urgente${u > 1 ? 's' : ''}</em>` : ''}</small></span><i>${c.pc}% ${op ? '▴' : '▾'}</i></button>
+      ${pqBar(c.pc)}${pqTextos(o)}${op ? l.map((q) => pqCard(q, { name: false, pill: true })).join('') + pqFuera(o) : ''}</div>`; }).join('');
 }
 function vPreguntas() {
   const f = S.pqF, pend = pqPending(), done = S.preg.filter((q) => q.estado !== 'pendiente').sort((a, b) => new Date(b.respondida_at || b.created_at) - new Date(a.respondida_at || a.created_at)), tot = pqTotal();
@@ -982,42 +1086,71 @@ function vPreguntas() {
 }
 const qWa = (q) => !q.gap || /WhatsApp/.test(q.use || ''); // las que destraban la Respuesta para clientes van primero
 const pregPend = (o) => (S.pregBy.get(o.pid + '|' + o.op) || []).filter((x) => x.estado === 'pendiente');
-// val: lo que se guarda en la ficha (solo en las que arma la app). Sin val queda anotada y Claude la ordena después.
+// Lo que cambia en los textos al contestar: la respuesta de WhatsApp (ficha) y la descripción (oferta, sale en la web).
+async function txSave(y, pat, k, v) {
+  const s = txSync(y, pat, k, v); if (s.wa) pat.condiciones_requisitos = s.wa;
+  if (Object.keys(pat).length) await saveDetail(y, pat);
+  if (s.ds) await saveOffer(y, { description: s.ds });
+  return s;
+}
+const txMsg = (f, s) => { const l = [f ? 'ficha' : '', s.wa ? 'WhatsApp' : '', s.ds ? 'descripción y web' : ''].filter(Boolean); return l.length ? 'Listo. Se actualizó: ' + l.join(', ') : 'Respuesta anotada. ¡Gracias!'; };
+// "Ya se alquiló", "Se vendió", "Reservado": no es un dato del texto, es el estado de la propiedad.
+function estadoDe(t, op) {
+  t = normTxt(t); if (t.length > 60 || /\bno\b/.test(t)) return '';
+  if (/reservad[oa]|se reservo/.test(t)) return 'Reservada';
+  if (op === 'Venta') return /se vendio|vendid[oa]/.test(t) ? 'Vendida' : '';
+  return /se alquilo|alquilad[oa]/.test(t) ? 'Alquilada' : '';
+}
+async function estadoResp(o, resp) {
+  const e = o && estadoDe(resp, o.op); if (!e || e === o.status || !PUB_OK.includes(o.status)) return;
+  if (confirm(`¿Paso "${o.name}" (${o.op}) a ${e}? Cambia también en la web.`)) await run(() => saveOffer(o, { commercial_status: e }), `Quedó como ${e}`);
+}
+// val: lo que se guarda en la ficha y en los textos (solo en las que arma la app). Sin val queda anotada y Claude la ordena después.
 async function answerPregunta(q, resp, val, tap) {
-  if (q.gap) return answerGap(q, resp, val, tap);
-  const o = S.byKey.get(q.property_id + '|' + q.operation); let ya = false;
+  const o = S.byKey.get(pqKey(q)), ok = await (q.gap ? answerGap(q, resp, val, tap) : answerClaude(q, resp, tap));
+  if (ok && !tap) await estadoResp(o, resp);
+  return ok;
+}
+async function answerClaude(q, resp, tap) {
+  const o = S.byKey.get(pqKey(q)); let r = {}, f = false;
   return run(async () => {
     const { error } = await sb.from('crm_preguntas').update({ estado: 'respondida', respuesta: resp, respondida_por: viewer(), respondida_at: new Date().toISOString() }).eq('id', q.id).eq('estado', 'pendiente');
     if (error) throw error;
     // Aviso a la otra persona (mismo mecanismo de siempre)
     await sb.from('crm_changes').insert({ property_id: q.property_id, operation: q.operation, bp_offer_id: o?.d.bp_offer_id || '', categoria: 'Respuesta', concepto: 'Respondió una pregunta',
       valor_anterior: short(q.pregunta, 200), valor_nuevo: short(resp, 80), observaciones: q.pregunta + ' → ' + resp, created_by: S.user?.email || '' });
-    // Si la respuesta es un dato claro, pasa ya a la ficha y al texto. Lo demás lo redacta Claude en la próxima pasada.
-    if (o && tap) { const pat = wrDeClaude(o, q, resp); if (pat) { await saveDetail(o, pat); ya = true; } }
-  }, () => ya ? 'Guardado en la ficha y en la respuesta de WhatsApp' : 'Respuesta enviada. ¡Gracias!');
+    // Si la respuesta es un dato claro, pasa ya a la ficha y a los textos. Lo demás lo redacta Claude en la próxima pasada.
+    if (o && tap) { const pat = wrDeClaude(o, q, resp); if (pat) { f = true; r = await txSave(o, pat); r.wa = r.wa || pat.condiciones_requisitos; } }
+  }, () => f ? txMsg(true, r) : 'Respuesta enviada. ¡Gracias!');
 }
 async function answerGap(q, resp, val, tap) {
-  const g = q.gap, o = S.byKey.get(pqKey(q)), all = [o, ...q.also], hoy = new Date().toISOString(); let txt = false;
+  const g = q.gap, o = S.byKey.get(pqKey(q)), all = [o, ...q.also], hoy = new Date().toISOString(), hecho = {};
   return run(async () => {
     if (val != null) {
       await loadAll(); // por si la otra persona lo cargó recién: no se pisa
       for (const x of all) { const y = S.byKey.get(x.key); if (!y || !g.miss(y)) { if (x === o) throw new Error('Ese dato ya lo cargaron recién. Actualicé la pantalla.'); continue; }
         const f = g.f, pat = {}, igual = f && String((g.w === 'o' ? y.price : y.d[f]) || '') === val;
-        if (f && !igual) { if (g.w === 'o') await saveOffer(y, { [f]: val }); else pat[f] = val; }
-        const t = tap ? (g.patch ? g.patch(y, val) : wrPatch(y, g.k, val)) : null; // lo escrito o dictado lo redacta Claude
-        if (t) { pat.condiciones_requisitos = t; txt = true; }
-        if (Object.keys(pat).length) await saveDetail(y, pat); }
+        if (f && !igual) { if (g.w === 'o') { await saveOffer(y, { [f]: val }); y.price = val; } else pat[f] = val; }
+        let s; if (g.patch) { const t = tap ? g.patch(y, val) : null; if (t) pat.condiciones_requisitos = t; s = { wa: t }; if (Object.keys(pat).length) await saveDetail(y, pat); }
+        else s = await txSave(y, pat, tap ? g.k : '', tap ? val : ''); // lo escrito o dictado lo redacta Claude
+        if (s.wa) hecho.wa = 1; if (s.ds) hecho.ds = 1; }
     }
     const { error } = await sb.from('crm_preguntas').insert(all.map((x) => ({ property_id: x.pid, operation: x.op, pregunta: gapPregunta(g, x), opciones: q.os.map((y) => y.t), para: viewer() || 'uriel', estado: 'respondida', respuesta: resp, respondida_por: viewer(), respondida_at: hoy, created_by: 'app' })));
     if (error) throw error;
-  }, () => txt ? (g.f ? 'Guardado en la ficha y en la respuesta de WhatsApp' : 'Guardado en la respuesta de WhatsApp') : val != null && g.f ? 'Guardado en la ficha' : 'Respuesta anotada. ¡Gracias!');
+  }, () => txMsg(val != null && g.f, hecho));
 }
 function pregTap(q, i) {
   const x = pqOpts(q)[i], con = (fn) => { if (!viewer()) askViewer(fn); else fn(); };
   if (x.num) { S.pqNum = { id: q.id, i }; const y = window.scrollY; render(); window.scrollTo(0, y); setTimeout(() => document.querySelector('[data-pqn]')?.focus(), 60); return; }
   S.pqNum = null;
+  if (q.multi && x.v && !x.no && !x.dir) { if (!S.pqMul || S.pqMul.id !== q.id) S.pqMul = { id: q.id, set: new Set() }; const m = S.pqMul.set; m.has(i) ? m.delete(i) : m.add(i); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+  S.pqMul = null;
   if (x.txt) { con(() => pregWrite(q, x)); return; }
   con(() => answerPregunta(q, x.t, x.v, true));
+}
+function pregMulOk(q) {
+  const os = pqOpts(q), v = S.pqMul && S.pqMul.id === q.id ? [...S.pqMul.set].sort((a, b) => a - b).map((i) => os[i].t).join(', ') : ''; if (!v) return;
+  S.pqMul = null; const go = () => answerPregunta(q, v, v, true); if (!viewer()) askViewer(go); else go();
 }
 function pregWrite(q, x) {
   openEdit({ title: x ? x.t : 'Tu respuesta', multi: true, hint: pqName(q) + ' · ' + pqText(q.pregunta), placeholder: 'Escribí o dictá', onSave: (v) => v ? answerPregunta(q, x && !q.gap ? x.t + ': ' + v : v, x && x.save ? v : undefined) : false });
@@ -1030,7 +1163,7 @@ function pregNumOk(q, i) {
 function pregBox(o) {
   const ps = pqOf(o); if (!ps.length) return '';
   const all = S.pqOpen.has('f|' + o.key), c = pqComp(o);
-  return `<div class="g pregbox"><p class="lbl">❓ Falta confirmar (${ps.length})</p><div class="pqtot in"><p><b>${c.pc}%</b> de la ficha completa</p>${pqBar(c.pc)}</div>${(all ? ps : ps.slice(0, 2)).map((q) => pqCard(q, { name: false, pill: true })).join('')}
+  return `<div class="g pregbox"><p class="lbl">✍️ Para completarla (${ps.length})</p><div class="pqtot in"><p><b>${c.pc}%</b> de los datos completos</p>${pqBar(c.pc)}</div>${pqTextos(o)}${(all ? ps : ps.slice(0, 2)).map((q) => pqCard(q, { name: false, pill: true })).join('')}
     ${!all && ps.length > 2 ? `<button class="scall" data-act="pqOpen" data-v="f|${esc(o.key)}">Ver las ${ps.length} ›</button>` : ''}</div>`;
 }
 function openStatusPick(o) {
@@ -1207,7 +1340,7 @@ function qrBuild(o, lvl) {
   if (lvl >= 2) props = props.filter((x) => !/consultar/i.test(x));
   const N = lvl >= 4 ? 3 : lvl >= 3 ? 5 : lvl >= 2 ? 7 : lvl >= 1 ? 9 : 12;
   if (props.length > N) { const key = [/cochera|garage/i, /ba[ñn]o/i, /terraza|patio|jard[ií]n|balc[oó]n|pileta|parrilla/i].map((re) => props.findIndex((t) => re.test(t))).filter((i, k, a) => i >= 0 && a.indexOf(i) === k); const keep = new Set([...key, ...props.map((_, i) => i).filter((i) => !key.includes(i)).slice(0, N - key.length)]); props = props.filter((_, i) => keep.has(i)); }
-  if (rent) {
+  if (rent && (isViv(o) || !gVacio(d.mascotas))) {
     const mi = all.find((t) => /^mascotas?\s*:/i.test(t));
     let m = mi ? mi.replace(/^mascotas?\s*:\s*/i, '') : String(d.mascotas || 'Consultar');
     m = cut(m); if (/^consultar/i.test(m)) m = m.charAt(0).toLowerCase() + m.slice(1);
@@ -1220,7 +1353,7 @@ function qrBuild(o, lvl) {
   const lst = (a, max) => a.slice(0, max).map((t) => '• ' + t).join('\n');
   const lim = lvl >= 4 ? 3 : lvl >= 3 ? 4 : 99;
   let reqs = [...sec('reqs'), ...sec('cond')].filter((t) => !/^mascotas?\b/i.test(t) && !gasIt.includes(t)).map(cut);
-  if (!reqs.length) reqs = [d.requisitos, [d.contrato && 'Contrato de ' + d.contrato, d.ajuste && 'Ajuste ' + d.ajuste].filter(Boolean).join(', ')].filter(Boolean).map(cut);
+  if (!reqs.length) reqs = [d.requisitos, [d.contrato && (/convenir/i.test(d.contrato) ? 'Contrato: plazo a convenir' : 'Contrato de ' + wrLow(d.contrato)), d.ajuste && (d.contrato ? 'ajuste ' : 'Ajuste ') + wrLow(d.ajuste)].filter(Boolean).join(', ')].filter(Boolean).map(cut);
   let ingr = sec('ingr').filter((t) => !/^mascotas?\b/i.test(t) && !gasIt.includes(t)).map(cut);
   if (!ingr.length && d.gastos_ingreso) ingr = [cut(d.gastos_ingreso)];
   // Varias unidades (ej. un edificio con deptos de distinto precio)
@@ -1260,7 +1393,7 @@ const wrText = (o) => String(o.d.condiciones_requisitos || '').trim();
 const wrLen = (t) => [...String(t)].reduce((a, c) => a + (c.codePointAt(0) > 0xFFFF ? 2 : 1), 0);
 const wrRow = (o) => S.wr.get(o.key) || {};
 // Qué le falta al texto para que un cliente no tenga que volver a preguntar. Cada cosa lleva su clave (k): con eso se busca o se arma la pregunta.
-const WR_K = [[/requisit|garant/i, 'requisitos'], [/contrato/i, 'contrato'], [/ajuste|actualizaci/i, 'ajuste'], [/para ingresar|gastos de ingreso/i, 'ingreso'], [/escritura/i, 'escritura'], [/^expensas/i, 'expensas']];
+const WR_K = [[/requisit|garant/i, 'requisitos'], [/contrato/i, 'contrato'], [/ajuste|actualizaci/i, 'ajuste'], [/para ingresar|gastos de ingreso/i, 'ingreso'], [/escritura/i, 'escritura'], [/^expensas/i, 'expensas'], [/forma de pago/i, 'pago'], [/^servicios/i, 'serv']];
 const wrRows = (o) => S.pregBy.get(o.key) || [];
 const wrGapF = (k) => GAPS.find((g) => g.k === k);
 const wrVacio = (o, k) => { const g = wrGapF(k); return g && g.f ? gVacio(g.w === 'o' ? o.price : o.d[g.f]) || (k === 'contrato' && /consultar/i.test(o.d.contrato || '')) : true; };
@@ -1275,9 +1408,8 @@ function wrAudit(o) {
   if (!/\d/.test(pl)) { if (gVacio(o.price) && wrDejado(o, wrGapF('precio').q(o))) note = 'El precio está en "consultar" a propósito.'; else add('precio', 'precio'); }
   if (o.op !== 'Temporal' && !has(/expensas/i)) add('expensas', 'expensas');
   if (!has(/^📍/m)) add('ubicacion', 'ubicación');
-  if (viv && !has(/dormitorio|monoambiente/i)) add('dorm', 'dormitorios');
   if (rent) {
-    if (o.status !== 'Reservada' && !has(/disponible/i)) add('fecha', 'desde cuándo se puede entrar');
+    if (o.status !== 'Reservada' && !has(/^📅|disponible/im)) add('fecha', 'desde cuándo se puede entrar');
     if (!has(/garant|requisito|condiciones/i)) add('requisitos', 'requisitos');
     if (!has(/contrato/i)) add('contrato', 'contrato');
     else if (!has(/ajust|actualizaci/i) && !has(/contrato[^\n]*consultar/i)) add('ajuste', 'cada cuánto se ajusta');
@@ -1294,13 +1426,16 @@ function wrAudit(o) {
     let lab = (/garant/i.test(x) ? 'requisitos' : pc ? pc[1].replace(/[,\s]+$/, '') : m ? m[1] : short(x, 42)).trim(); lab = lab.charAt(0).toLowerCase() + lab.slice(1);
     if (wrDejado(o, wrLineaQ(lab))) continue;
     // Si ese dato tiene su lugar en la ficha y está vacío, se pregunta como siempre; si no, se pregunta por el renglón.
-    const ks = WR_K.filter(([re, k]) => re.test(lab) && wrGapF(k).app(o) && (k === 'escritura' ? !/forma de pago,/.test(lab) : wrVacio(o, k)));
-    if (ks.length) for (const [, k] of ks) { if (!l.some((y) => y.k === k)) add(k, { ingreso: 'gastos de ingreso' }[k] || k, { raw }); } else add('linea', lab, { raw });
+    const ks = WR_K.filter(([re, k]) => re.test(lab) && wrGapF(k).app(o) && (k === 'escritura' ? !/forma de pago,/i.test(lab) : wrVacio(o, k)));
+    if (ks.length) for (const [, k] of ks) { if (!l.some((y) => y.k === k)) add(k, wrGapF(k).n, { raw }); } else add('linea', lab, { raw });
   }
+  // Lo que tiene que decir según el tipo de propiedad (catálogo). Si el texto ya está casi en el límite de WhatsApp, solo lo básico.
+  for (const g of GAPS) if (g.wa && g.app(o) && (g.pr === 1 || wrLen(t) < QR_MAX - 60) && !l.some((y) => y.k === g.k) && !txIn(g, t) && !gCerrado(o, g)) add(g.k, g.n);
+  if (/^•\s*mascotas:\s*consultar\s*$/im.test(t) && !gVacio(o.d.mascotas)) add('mascotas', 'mascotas (ya está en la ficha)');
   for (const w of numCheck(o)) if (!wrDejado(o, w.q) && !S.preg.some((r) => r.estado !== 'pendiente' && wrMatch({ k: 'num', w }, r) && String(r.respuesta).includes(pqMiles(w.n[0])))) add('num', 'revisar: ' + w.s.charAt(0).toLowerCase() + w.s.slice(1), { w });
   if (wrLen(t) > QR_MAX) add('largo', 'es muy larga');
   for (const r of wrRows(o)) if (r.created_by !== 'app' && (r.estado === 'pendiente' || (r.estado === 'respondida' && r.respuesta !== 'No sé'))) { const te = pqTemas(r.pregunta);
-    if (te.length && te.every((x) => x[2] === 3)) continue; // datos generales: no frenan la respuesta
+    if (te.length && te.every((x) => ['dorm', 'banos', 'cochera', 'antig'].includes(x[0]))) continue; // datos generales: no frenan la respuesta
     if (r.estado === 'respondida' && wrYaEsta(t, r.respuesta)) continue; // ya quedó en el texto al contestar
     if (!l.some((i) => wrMatch(i, r))) add('duda', te.length === 1 && te[0][0] !== 'stock' ? 'confirmar ' + ({ fecha: 'fecha de ingreso', precio: /gesti[oó]n/i.test(r.pregunta) ? 'gestión' : 'precio' }[te[0][0]] || te[0][0]) : 'confirmar un dato', { r }); }
   return { st: l.length ? 'inc' : 'ok', l, note };
@@ -1344,7 +1479,7 @@ function wrFalta(o) {
   return a.l.map((i) => {
     const cl = i.r || S.preg.find((r) => r.created_by !== 'app' && r.estado !== 'aplicada' && (r.property_id === o.pid || i.k === 'num') && wrMatch(i, r));
     if (cl) return { ...i, est: cl.estado === 'pendiente' ? 'preg' : cl.respuesta === 'No sé' ? 'nose' : 'resp', q: cl.estado === 'pendiente' ? pqDeco(cl, S.byKey.get(pqKey(cl)) || o) : null };
-    const g = wrGapF(i.k); if (g && g.f && !wrVacio(o, i.k)) { const v = g.w === 'o' ? o.price : o.d[g.f]; return { ...i, est: 'ficha', v, ok: !!wrPatch(o, i.k, v) }; }
+    const g = wrGapF(i.k), fr = g && g.re ? txVal(o, g) : ''; if (g && (g.f ? !wrVacio(o, i.k) : fr)) { const v = !g.f ? fr : g.w === 'o' ? o.price : o.d[g.f]; return { ...i, est: 'ficha', v, ok: !!wrPatch(o, i.k, g.f ? v : '', fr) }; }
     const id = i.k === 'num' ? 'num-' + i.w.k : i.k === 'linea' ? 'linea-' + normTxt(i.t).replace(/[^a-z0-9]+/g, '-') : i.k, q = qs.find((x) => x.gap && x.gap.k === id);
     if (q) return { ...i, est: 'preg', q };
     const preg = i.k === 'num' ? i.w.q : i.k === 'linea' ? wrLineaQ(i.t) : i.k === 'dia' ? wrDiaQ(o) : g ? g.q(o) : '', r = rows.find((x) => x.pregunta === preg && x.estado !== 'pendiente');
@@ -1358,15 +1493,26 @@ function wrLinea(o, lab, v) {
   const L = wrText(o).split('\n'), e = lab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), re = new RegExp('(' + e + ':\\*?\\s*)(?:a confirmar|consultar(?: importes?| medida)?)', 'i'), j = L.findIndex((x) => re.test(x));
   if (j < 0) return null; L[j] = L[j].replace(re, (_, p) => p + wrLow(v)); return wrFin(o, L);
 }
-function wrPatch(o, k, v) {
-  const t = wrText(o); v = String(v || '').trim(); if (t.length < 40 || !v || /consultar/i.test(v) || v.length > 90) return null;
+function wrPatch(o, k, v, fr) {
+  const t = wrText(o), g = wrGapF(k); v = String(v || '').trim(); if (fr == null) fr = g && g.fr && v ? g.fr(v, o) : ''; if (t.length < 40 || !(v || fr) || /consultar/i.test(v + fr) || v.length > 90 || fr.length > 90) return null;
   const L = t.split('\n'), idx = (re) => L.findIndex((x) => re.test(x)), CON = /:\*?\s*consultar/i, out = () => wrFin(o, L);
   const set = (j, x) => { L[j] = L[j].replace(/consultar/i, () => x); return out(); };
   // Un renglón suelto que pasa a ser bloque: queda separado del que sigue.
   const exp = (j, ...x) => { L.splice(j, 1, ...(j && L[j - 1].trim() ? [''] : []), ...x, ...(L[j + 1] && L[j + 1].trim() ? [''] : [])); return out(); };
   // Bloque con título (📑, 💰): si está, agrega la viñeta al final; si no, lo crea antes del cierre.
   const bullet = (re, head, txt) => { let j = idx(re); if (j >= 0) { while (L[j + 1] && L[j + 1].trim()) j++; L.splice(j + 1, 0, '• ' + txt); } else { const p = /^📑/u.test(head) ? idx(/^💰/u) : -1; L.splice(p >= 0 ? p : L.length - 1, 0, head, '• ' + txt, ''); } return out(); };
-  const prop = (txt) => { const j = idx(/^\*La propiedad\*|^\*La casa\*/); if (j < 0) return null; L.splice(j + 1, 0, '• ' + txt); return out(); };
+  // Viñeta en "La propiedad": dormitorios, baños y m² arriba; lo demás al final, antes de mascotas. Si el bloque no está, se crea.
+  const prop = (txt) => {
+    if (!txt) return null; let j = idx(/^\*(La propiedad|La casa|El terreno)\*/);
+    if (j < 0) { const u = idx(/^📍/u), p = u >= 0 ? u + 1 : idx(/^💵/u); if (p < 0) return null; L.splice(p, 0, '', '*La propiedad*', '• ' + txt, ...(L[p] && L[p].trim() ? [''] : [])); return out(); }
+    let e = j; while (L[e + 1] && L[e + 1].trim()) e++;
+    const at = (re) => { const i = L.findIndex((x, n) => n > j && n <= e && re.test(x)); return i; }, d = at(/dormitorio|monoambiente/i), b = at(/ba[ñn]o/i);
+    if (k === 'dorm') { if (/^• \d+ baños?$/.test(L[j + 1] || '')) L[j + 1] = '• ' + txt + ' y ' + L[j + 1].slice(2); else L.splice(j + 1, 0, '• ' + txt); }
+    else if (k === 'banos') { if (d >= 0 && /^• (\d+ dormitorios?|monoambiente)$/i.test(L[d])) L[d] += ' y ' + txt; else L.splice(d >= 0 ? d + 1 : j + 1, 0, '• ' + txt); }
+    else if (k === 'm2' || k === 'terreno') L.splice(Math.max(d, b, j) + 1, 0, '• ' + txt);
+    else { const m = at(/^•\s*mascotas/i); L.splice(m >= 0 ? m : e + 1, 0, '• ' + txt); }
+    return out();
+  };
   const iP = idx(/^💵/);
   switch (k) {
     case 'precio': return iP >= 0 && !/\d/.test(L[iP]) && /consultar/i.test(L[iP]) ? set(iP, v) : null;
@@ -1374,17 +1520,17 @@ function wrPatch(o, k, v) {
     case 'fecha': { const x = '📅 *' + (/inmediat/i.test(v) ? 'Disponible de inmediato' : 'Disponible desde ' + (/^\d/.test(v) ? 'el ' + v : wrLow(v))) + '*', j = idx(/disponible/i); if (j >= 0 && !/^📅/u.test(L[j])) return null; if (j >= 0) L[j] = x; else L.splice(1, 0, x); return out(); }
     case 'mascotas': { const j = idx(/^•\s*mascotas:\s*consultar/i); return j >= 0 ? set(j, wrLow(v)) : null; }
     case 'requisitos': { let j = idx(/^📑 \*Requisitos[^*]*\*\s*consultar/iu); if (j >= 0) { const c = /contrato/i.test(L[j]); return exp(j, '📑 *Requisitos*', '• ' + v, ...(c ? ['• Contrato: consultar'] : [])); } j = idx(/^•\s*Requisitos:\s*consultar/i); if (j >= 0) { L[j] = '• ' + v; return out(); } return idx(/garant|requisito/i) >= 0 ? null : bullet(/^📑/u, '📑 *Requisitos*', v); }
-    case 'contrato': { const aj = o.d.ajuste && !gVacio(o.d.ajuste) ? ', ajuste ' + wrLow(o.d.ajuste) : '', x = 'Contrato de ' + v + aj, j = idx(/^•\s*(?:Duración del )?contrato(?: y (?:actualización|ajuste))?:\s*(consultar|a confirmar)/i); if (j >= 0) { L[j] = '• ' + x; return out(); } if (idx(/^📑 \*Requisitos[^*]*\*\s*consultar/iu) >= 0) { return exp(idx(/^📑/u), '📑 *Requisitos*', '• Requisitos: consultar', '• ' + x); } return idx(/contrato/i) >= 0 ? null : bullet(/^📑/u, '📑 *Requisitos*', x); }
+    case 'contrato': { const aj = o.d.ajuste && !gVacio(o.d.ajuste) ? ', ajuste ' + wrLow(o.d.ajuste) : '', x = (/convenir/i.test(v) ? 'Contrato: plazo a convenir' : 'Contrato de ' + wrLow(v)) + aj, j = idx(/^•\s*(?:Duración del )?contrato(?: y (?:actualización|ajuste))?:\s*(consultar|a confirmar)/i); if (j >= 0) { L[j] = '• ' + x; return out(); } if (idx(/^📑 \*Requisitos[^*]*\*\s*consultar/iu) >= 0) { return exp(idx(/^📑/u), '📑 *Requisitos*', '• Requisitos: consultar', '• ' + x); } return idx(/contrato/i) >= 0 ? null : bullet(/^📑/u, '📑 *Requisitos*', x); }
     case 'ajuste': { const j = idx(/^•\s*Contrato de (?!.*ajust)/i); if (j < 0 || /ajust|actualiz/i.test(t)) return null; L[j] = L[j].replace(/\.?\s*$/, '') + ', ajuste ' + wrLow(v); return out(); }
     case 'ingreso': { const j = idx(/^💰[^\n]*consultar/u); if (j >= 0) return exp(j, '💰 *Para ingresar*', '• ' + v); return idx(/para ingresar|gesti[oó]n/i) >= 0 ? null : bullet(/^💰/u, '💰 *Para ingresar*', v); }
     case 'escritura': { let j = idx(/^📑 \*Escritura y forma de pago:\*\s*consultar/iu); if (j >= 0) return exp(j, '📑 *Condiciones*', '• ' + v, '• Forma de pago: consultar');
       j = idx(/^•\s*Escritura(?: y (forma de pago|planos))?:\s*consultar/i); if (j >= 0) { const m = /y (forma de pago|planos)/i.exec(L[j]); L.splice(j, 1, '• ' + v, ...(m ? ['• ' + cap(m[1]) + ': consultar'] : [])); return out(); } return idx(/escritura|boleto/i) >= 0 ? null : bullet(/^📑/u, '📑 *Condiciones*', v); }
     case 'estadia': if (iP < 0) return null; L.splice(iP + 1, 0, '🗓️ *Estadía mínima:* ' + v); return out();
-    case 'dorm': return /dormitorio|monoambiente/i.test(t) ? null : prop(/^\d+$/.test(v) ? v + (v === '1' ? ' dormitorio' : ' dormitorios') : v);
-    case 'banos': return /ba[ñn]o/i.test(t) ? null : prop(v + (v === '1' ? ' baño' : ' baños'));
-    case 'm2': return /\d\s*m²/.test(t) ? null : prop(v.replace(/\s*m²?$/, '') + ' m² cubiertos');
-    case 'cochera': return /cochera|garage/i.test(t) || !/^\d/.test(v) ? null : prop('Cochera: ' + v);
-    default: return null;
+    case 'serv': { const j = idx(/^💧[^\n]*consultar/iu), x = '💧 *Servicios a cargo del inquilino:* ' + wrLow(fr) + '.'; if (j >= 0) { L[j] = x; return out(); } if (iP < 0) return null; const e = idx(/^🧾/u); L.splice((e >= 0 ? e : iP) + 1, 0, x); return out(); }
+    case 'pago': { const x = /forma de pago/i.test(fr) ? fr : 'Forma de pago: ' + wrLow(fr); let j = idx(/^•\s*Forma de pago:\s*consultar/i); if (j >= 0) { L[j] = '• ' + x; return out(); }
+      j = idx(/^•\s*Forma de pago, [^:]*:\s*consultar/i); if (j >= 0) { const r = L[j].replace(/^•\s*Forma de pago, /i, ''); L.splice(j, 1, '• ' + x, '• ' + cap(r)); return out(); }
+      if (idx(/^📑 \*Escritura y forma de pago/iu) >= 0) return exp(idx(/^📑/u), '📑 *Condiciones*', '• Escritura: consultar', '• ' + x); return bullet(/^📑/u, '📑 *Condiciones*', x); }
+    default: return g && g.re && !txIn(g, t) ? prop(fr) : null;
   }
 }
 // Respuesta de un toque a una pregunta de Claude: qué se puede guardar en el momento sin riesgo de interpretar mal.
@@ -1432,7 +1578,7 @@ function wrCompletar(o) {
   const fi = l.filter((x) => x.est === 'ficha' && x.ok), ln = (c, t) => `<p class="wrf ${c}">${t}</p>`;
   const otros = l.filter((x) => !x.q && !fi.includes(x)).map((x) => x.est === 'resp' ? ln('ok', `✓ ${esc(cap(x.t))}: ya contestada, se pasa al texto en la próxima pasada.`) : x.est === 'nose' ? ln('', `${esc(cap(x.t))}: contestaron "No sé".`) : ln('', `${esc(cap(x.t))}: se completa con Editar o Pedir un cambio.`)).join('');
   return `<div class="g pregbox wrfal"><p class="lbl">Para completarla</p>
-    ${fi.length ? `<div class="wrfi">${ln('ok', `Ya está en la ficha: ${esc(fi.map((x) => x.t).join(', '))}.`)}<button class="btn2" data-act="wrFill" data-k="${esc(o.key)}">Pasarlo al texto</button></div>` : ''}
+    ${fi.length ? `<div class="wrfi">${ln('ok', `Ya está cargado: ${esc(fi.map((x) => x.t).join(', '))}.`)}<button class="btn2" data-act="wrFill" data-k="${esc(o.key)}">Pasarlo a los textos</button></div>` : ''}
     ${(all ? qs : qs.slice(0, 3)).map((q) => pqCard(q, { name: false, pill: true })).join('')}${!all && qs.length > 3 ? `<button class="scall" data-act="pqOpen" data-v="w|${esc(o.key)}">Ver las ${qs.length} ›</button>` : ''}${otros}</div>`;
 }
 // Renglón en Inicio y en Preguntas: cómo vienen las respuestas de WhatsApp.
@@ -1504,9 +1650,7 @@ async function wrAct(act, key) {
   if (act === 'wrDel') { const [pid, op] = key.split('|'); await run(async () => { const { error } = await sb.from('crm_respuestas_rapidas').update({ cargada_at: null, cargada_texto: null, updated_at: new Date().toISOString() }).eq('property_id', pid).eq('operation', op); if (error) throw error; }, 'Listo'); return; }
   if (!o) return;
   const t = wrText(o), now = new Date().toISOString();
-  if (act === 'wrFill') return run(async () => { await loadAll(); let y = S.byKey.get(key), n = 0; const orig = y.d.condiciones_requisitos;
-    for (const x of wrFalta(y).filter((z) => z.est === 'ficha' && z.ok)) { const nt = wrPatch(y, x.k, x.v); if (nt) { y.d.condiciones_requisitos = nt; n++; } }
-    const nt = y.d.condiciones_requisitos; y.d.condiciones_requisitos = orig; if (n) await saveDetail(y, { condiciones_requisitos: nt }); }, 'Texto completado con lo de la ficha');
+  if (act === 'wrFill') return run(async () => { await loadAll(); const y = S.byKey.get(key); if (y) await txSave(y, {}); }, 'Textos completados con lo que ya estaba cargado');
   if (act === 'wrCopy') return copyText(t);
   if (act === 'wrCopyAt') return copyText(wrAtajo(o));
   if (act === 'wrOk') { if (await wrSave(o, { revisada_at: now, revisada_por: viewer(), revisada_texto: t }, 'Lista para copiar')) wrNext(o, 'revisar'); return; }
@@ -2807,6 +2951,9 @@ document.addEventListener('click', async (e) => {
     case 'statusPick': if (o) openStatusPick(o); break;
     case 'pregAns': { const q = pqFind(b.dataset.id); if (q) pregTap(q, +b.dataset.i); break; }
     case 'pregNum': { const q = pqFind(b.dataset.id); if (q) pregNumOk(q, +b.dataset.i); break; }
+    case 'pregMul': { const q = pqFind(b.dataset.id); if (q) pregMulOk(q); break; }
+    case 'pqSkip': S.pqSkip.add(b.dataset.v); S.pqNum = S.pqMul = null; { const y = window.scrollY; render(); const h = document.querySelector('.pqprop'); if (h) window.scrollTo(0, window.scrollY + h.getBoundingClientRect().top - 140); else window.scrollTo(0, y); } break;
+    case 'pqEstado': { const o = S.byKey.get(b.dataset.k); if (o) openStatusPick(o); break; }
     case 'pregOtra': { const q = pqFind(b.dataset.id); if (!q) break; S.pqNum = null; const go = () => pregWrite(q); if (!viewer()) askViewer(go); else go(); break; }
     case 'goPreg': location.hash = '#preguntas'; break;
     case 'wrQ': S.wrF.q = S.wrF.q === b.dataset.v ? null : b.dataset.v; render(); break;
