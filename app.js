@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.62.0';
+const VERSION = '1.63.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -666,8 +666,12 @@ async function pubTap(key, lugar) {
   await pubSave(o, lugar, estado, prev?.cuenta || null);
 }
 async function pubSave(o, lugar, estado, cuenta) {
-  const mk = o.key + '|' + lugar, prev = S.pubs.get(mk), hoy = new Date().toISOString();
+  const hoy = new Date().toISOString();
   const row = { property_id: o.pid, operation: o.op, lugar, estado, cuenta, revisado_at: estado === 'falta' ? null : hoy, updated_by: S.user?.email || '', updated_at: hoy };
+  return pubPut(o, row);
+}
+async function pubPut(o, row) {
+  const mk = o.key + '|' + row.lugar, prev = S.pubs.get(mk);
   S.pubs.set(mk, row); pubRefresh();
   const { error } = await sb.from('crm_publications').upsert(row, { onConflict: 'property_id,operation,lugar' });
   if (error) { console.warn(error); prev ? S.pubs.set(mk, prev) : S.pubs.delete(mk); pubRefresh(); toast(errMsg(error), true); return false; }
@@ -679,6 +683,7 @@ function pubRefresh() { const y = window.scrollY, x = $('.pubs-wrap')?.scrollLef
    La cuenta de cada aviso está en crm_publications.cuenta ("a + b" si está en dos). Las consultas se
    cuentan por la casilla que las trajo (crm_people.created_by = 'script:<cuenta>@…'). No se guardan nombres acá. */
 const zpCta = (c) => /uriel/i.test(c || '') ? 'Uriel' : String(c || '').trim();
+const zpNom = (c) => c === 'Uriel' ? (S.zpRaw || c) : c; // la cuenta personal se muestra con el nombre de su casilla
 const zpRow = (o) => S.pubs.get(o.key + '|zonaprop') || { estado: 'falta' };
 const zpOn = (o) => zpRow(o).estado !== 'falta';
 const zpCtas = (o) => zpOn(o) ? [...new Set(String(zpRow(o).cuenta || '').split('+').map(zpCta).filter(Boolean))] : [];
@@ -687,7 +692,7 @@ const zpBaja = (o) => o.p.catalog_archived || !PUB_OK.includes(o.status); // pub
 function zpLeads() {
   const add = (m, k, at) => { const x = m.get(k) || { n: 0, last: '' }; x.n++; if (at > x.last) x.last = at; m.set(k, x); };
   const by = new Map(), tot = new Map(), quien = new Map();
-  for (const p of S.people) { const m = /^script:([^@]+)@/.exec(p.created_by || ''); if (m) { const c = zpCta(m[1]); quien.set(p.id, [c, p.created_at]); add(tot, c, p.created_at); } }
+  for (const p of S.people) { const m = /^script:([^@]+)@/.exec(p.created_by || ''); if (m) { const c = zpCta(m[1]); if (c === 'Uriel') S.zpRaw = m[1]; quien.set(p.id, [c, p.created_at]); add(tot, c, p.created_at); } }
   for (const l of S.links) { const q = quien.get(l.person_id); if (q) add(by, l.property_id + '|' + l.operation + '|' + q[0], q[1]); }
   return { by, tot };
 }
@@ -703,16 +708,47 @@ function zpView() {
     const r = zpRow(o), x = c && L.by.get(o.key + '|' + c), mas = zpCtas(o).filter((k) => k !== c), al = [];
     if (zpOn(o) && zpBaja(o)) al.push(`Figura ${(o.p.catalog_archived ? 'archivada' : o.status).toLowerCase()}: conviene bajar el aviso`);
     else if (r.estado === 'desactualizado') al.push('El aviso está desactualizado');
-    if (c && mas.length) al.push('También en ' + mas.join(' y '));
-    return `<button class="zpr" data-act="zpEdit" data-key="${esc(o.key)}"><i class="zpd ${zpOn(o) && zpBaja(o) ? 'baja' : r.estado}"></i><span class="zpt"><b>${esc(o.name)}</b><small><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span>${zpOn(o) ? (r.revisado_at ? 'Rev. ' + fmtShort(r.revisado_at) : '') : 'Sin publicar'}</small>${al.map((a) => `<small class="zpa">${esc(a)}</small>`).join('')}</span>${c ? `<span class="zpn"><b>${x ? x.n : 0}</b><small>${x && x.n === 1 ? 'consulta' : 'consultas'}</small></span>` : ''}<span class="zpch" aria-hidden="true">›</span></button>`;
+    if (c && mas.length) al.push('También en ' + mas.map(zpNom).join(' y '));
+    const sub = c ? zpN(x ? x.n : 0) : zpOn(o) ? zpCtas(o).map(zpNom).join(' y ') : 'Sin publicar';
+    return `<div class="zpr"><button class="zpgo" data-act="zpEdit" data-key="${esc(o.key)}"><i class="zpd ${zpOn(o) && zpBaja(o) ? 'baja' : r.estado}"></i><span class="zpt"><b>${esc(o.name)}</b><small><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span>${esc(sub)}</small>${al.map((a) => `<small class="zpa">${esc(a)}</small>`).join('')}</span></button>${zpOn(o)
+      ? `<button class="zpx" data-act="zpFin" data-key="${esc(o.key)}" data-c="${esc(c || '')}" aria-label="Finalicé el aviso de ${esc(o.name)}">Finalicé</button>`
+      : `<button class="zpx mas" data-act="zpEdit" data-key="${esc(o.key)}" aria-label="Publiqué ${esc(o.name)}">Publiqué</button>`}</div>`;
   };
-  const caja = (t, sub, os, c) => `<section class="g zpg"><div class="zph"><b>${esc(t)}</b><small class="mu">${sub}</small></div>${os.map((o) => fila(o, c)).join('') || '<p class="mu" style="margin:0;padding:10px 0 4px;font-size:13px">Ningún aviso cargado en esta cuenta.</p>'}</section>`;
-  const cta = (c) => { const os = of(c), t = L.tot.get(c); return caja(c, `${zpP(os.length, 'aviso', 'avisos')} · ${zpN(t?.n || 0)}${t ? ' en total, la última ' + esc(agoText(minsAgo(t.last))) : ''}`, os.sort((a, b) => (L.by.get(b.key + '|' + c)?.n || 0) - (L.by.get(a.key + '|' + c)?.n || 0)), c); };
+  const caja = (t, sub, os, c) => `<section class="g zpg"><div class="zph"><span><b>${esc(t)}</b><small class="mu">${sub}</small></span>${c ? `<button class="zpadd" data-act="zpAdd" data-c="${esc(c)}">+ Agregar</button>` : ''}</div>${os.map((o) => fila(o, c)).join('') || '<p class="mu" style="margin:0;padding:10px 0 4px;font-size:13px">Ningún aviso cargado en esta cuenta.</p>'}</section>`;
+  const cta = (c) => { const os = of(c), t = L.tot.get(c); return caja(zpNom(c), `${zpP(os.length, 'aviso', 'avisos')} · ${zpN(t?.n || 0)}${t ? ' en total, la última ' + esc(agoText(minsAgo(t.last))) : ''}`, os.sort((a, b) => (L.by.get(b.key + '|' + c)?.n || 0) - (L.by.get(a.key + '|' + c)?.n || 0)), c); };
   const cNn = () => caja('Sin cuenta cargada', 'Tocá para poner en qué cuenta está', nn), cBaja = () => caja('Para bajar', 'Siguen marcadas como publicadas', bajar), cSin = () => caja('Sin publicar en Zona Prop', zpP(sin.length, 'propiedad', 'propiedades') + ' Disponibles o Reservadas', sin);
   const cuerpo = F.cta === 'sin' ? cSin() : F.cta === 'baja' ? cBaja() : F.cta === 'nn' ? cNn() : F.cta ? cta(F.cta) : (nn.length ? cNn() : '') + ctas.map(cta).join('');
-  return `<div class="chips" style="flex-wrap:wrap">${ch('', 'Todas las cuentas', '')}${ctas.map((c) => ch(c, c, of(c).length)).join('')}${nn.length ? ch('nn', 'Sin cuenta', nn.length, 'zpw') : ''}${bajar.length ? ch('baja', 'Para bajar', bajar.length, 'zpw') : ''}${ch('sin', 'Sin publicar', sin.length)}</div>
-    <p class="mu" style="margin:-4px 0 0;font-size:13px">Tocá una propiedad para cambiarle la cuenta o el estado.</p>${cuerpo}
-    <p class="mu" style="margin:0;font-size:12px">Las consultas son las que entraron solas al CRM desde cada cuenta de Zona Prop.</p>`;
+  return `<div class="chips" style="flex-wrap:wrap">${ch('', 'Todas las cuentas', '')}${ctas.map((c) => ch(c, zpNom(c), of(c).length)).join('')}${nn.length ? ch('nn', 'Sin cuenta', nn.length, 'zpw') : ''}${bajar.length ? ch('baja', 'Para bajar', bajar.length, 'zpw') : ''}${ch('sin', 'Sin publicar', sin.length)}<button class="chip" data-act="zpNew">+ Otra cuenta</button></div>
+    <p class="mu" style="margin:-4px 0 0;font-size:13px">¿Bajaste un aviso? <b>Finalicé</b>. ¿Subiste uno? <b>+ Agregar</b> en esa cuenta. Tocá el nombre para cambiar todo lo demás.</p>${cuerpo}
+    <p class="mu" style="margin:0;font-size:12px">Las consultas son las que entraron solas al CRM desde cada cuenta de Zona Prop. Esto anota lo que hiciste: el aviso lo subís o bajás vos en Zona Prop.</p>${S.zpUndo ? `<div class="zpundo" role="status"><span>${esc(S.zpUndo.t)}</span><button data-act="zpUndo">Deshacer</button></div>` : ''}`;
+}
+const zpPide = () => zpCta((prompt('Nombre de la cuenta de Zona Prop') || '').replace(/@.*$/, '').replace(/\+/g, ' '));
+// Un toque: anota el cambio y deja "Deshacer" unos segundos (vuelve a la fila tal cual estaba).
+let zpUndoT;
+async function zpGuardar(o, ctas, est, t) {
+  const antes = S.pubs.get(o.key + '|zonaprop') || { property_id: o.pid, operation: o.op, lugar: 'zonaprop', estado: 'falta', cuenta: null, revisado_at: null, updated_by: S.user?.email || '', updated_at: new Date().toISOString() };
+  S.zpUndo = { o, antes, t }; clearTimeout(zpUndoT); zpUndoT = setTimeout(() => { S.zpUndo = null; $('.zpundo')?.remove(); }, 9000);
+  const cs = [...new Set(ctas)].sort(zpSort);
+  const ok = await pubSave(o, 'zonaprop', cs.length ? est : 'falta', cs.join(' + ') || null);
+  if (!ok) { S.zpUndo = null; $('.zpundo')?.remove(); }
+  return ok;
+}
+function zpFin(o, c) { zpGuardar(o, c ? zpCtas(o).filter((k) => k !== c) : [], zpRow(o).estado, `${c ? 'Quitado de ' + zpNom(c) : 'Sin publicar'}: ${o.name}`); }
+async function zpDeshacer() { const u = S.zpUndo; if (!u) return; S.zpUndo = null; clearTimeout(zpUndoT); if (await pubPut(u.o, { ...u.antes })) toast('Quedó como estaba'); }
+// Agregar avisos a una cuenta: lista con buscador; si ya está en otra cuenta pregunta si la pasó o está en las dos.
+function zpAdd(c) {
+  let q = '', dudo = null;
+  const os = () => pubOffers().filter((o) => !zpCtas(o).includes(c) && (!q || normTxt(o.name + ' ' + (o.d.zona || '') + ' ' + o.op).includes(normTxt(q)))).sort((a, b) => zpOn(a) - zpOn(b) || a.name.localeCompare(b.name, 'es', { numeric: true }));
+  const pon = (o, ctas) => { closeSheet(); zpGuardar(o, ctas, 'publicado', `Agregado a ${zpNom(c)}: ${o.name}`); };
+  const lista = () => {
+    const l = os();
+    $('#zal').innerHTML = l.map((o) => `<div class="zpr"><button class="zpgo" data-za="${esc(o.key)}"><span class="zpt"><b>${esc(o.name)}</b><small><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span>${zpOn(o) ? 'Está en ' + esc(zpCtas(o).map(zpNom).join(' y ') || 'una cuenta sin cargar') : 'Sin publicar'}</small></span>${dudo === o.key ? '' : '<span class="zpx mas">Agregar</span>'}</button></div>${dudo === o.key ? `<div class="opts c2 zpd2"><button class="opt" data-zm="pasa">La pasé de ${esc(zpCtas(o).map(zpNom).join(' y '))}</button><button class="opt" data-zm="dos">Está en las dos</button></div>` : ''}`).join('') || '<p class="empty">No hay propiedades con ese nombre.</p>';
+    $('#zal').querySelectorAll('[data-za]').forEach((b) => { b.onclick = () => { const o = S.byKey.get(b.dataset.za); if (zpCtas(o).length) { dudo = dudo === o.key ? null : o.key; lista(); } else pon(o, [c]); }; });
+    $('#zal').querySelectorAll('[data-zm]').forEach((b) => { b.onclick = () => { const o = S.byKey.get(dudo); pon(o, b.dataset.zm === 'pasa' ? [c] : [...zpCtas(o), c]); }; });
+  };
+  openSheet(`<div class="grab"></div><h3>Agregar a ${esc(zpNom(c))}</h3><p class="mu" style="margin:-8px 0 0;font-size:14px">¿Qué propiedad publicaste en esta cuenta?</p><label class="search g">${ICON.search}<input id="zaq" placeholder="Buscar propiedad" aria-label="Buscar propiedad"></label><div id="zal"></div>`);
+  $('#zaq').oninput = (e) => { q = e.target.value; dudo = null; lista(); };
+  lista();
 }
 function zpEdit(o) {
   const r = zpRow(o), sel = new Set(zpCtas(o)), nom = zpAll(zpLeads().tot); let est = r.estado === 'falta' ? 'publicado' : r.estado;
@@ -720,11 +756,11 @@ function zpEdit(o) {
     openSheet(`<div class="grab"></div><h3>Zona Prop</h3><p class="mu" style="margin:-8px 0 0;font-size:14px">${esc(o.name)} · ${esc(o.op)}</p>
       <div class="opts c3 zpe">${[['publicado', 'Publicado'], ['desactualizado', 'Desactualizado'], ['falta', 'Sin publicar']].map(([k, t]) => `<button class="opt ${est === k ? 'on' : ''}" aria-pressed="${est === k}" data-ze="${k}">${t}</button>`).join('')}</div>
       ${est === 'falta' ? '' : `<p class="lbl" style="margin:0">¿En qué cuenta está? Podés elegir más de una.</p>
-      <div class="chips" style="flex-wrap:wrap">${nom.map((c) => `<button class="chip ${sel.has(c) ? 'on' : ''}" aria-pressed="${sel.has(c)}" data-zc="${esc(c)}">${sel.has(c) ? '✓ ' : ''}${esc(c)}</button>`).join('')}<button class="chip" id="zpo">+ Otra cuenta</button></div>`}
+      <div class="chips" style="flex-wrap:wrap">${nom.map((c) => `<button class="chip ${sel.has(c) ? 'on' : ''}" aria-pressed="${sel.has(c)}" data-zc="${esc(c)}">${sel.has(c) ? '✓ ' : ''}${esc(zpNom(c))}</button>`).join('')}<button class="chip" id="zpo">+ Otra cuenta</button></div>`}
       <button class="btn" id="zps">Guardar</button><a class="btn2" href="#ficha/${encodeURIComponent(o.key)}">Abrir la ficha</a>`);
     document.querySelectorAll('[data-ze]').forEach((b) => { b.onclick = () => { est = b.dataset.ze; pinta(); }; });
     document.querySelectorAll('[data-zc]').forEach((b) => { b.onclick = () => { const c = b.dataset.zc; sel.has(c) ? sel.delete(c) : sel.add(c); pinta(); }; });
-    if ($('#zpo')) $('#zpo').onclick = () => { const c = zpCta((prompt('Nombre de la cuenta de Zona Prop') || '').replace(/@.*$/, '').replace(/\+/g, ' ')); if (!c) return; if (!nom.includes(c)) nom.push(c); sel.add(c); pinta(); };
+    if ($('#zpo')) $('#zpo').onclick = () => { const c = zpPide(); if (!c) return; if (!nom.includes(c)) nom.push(c); sel.add(c); pinta(); };
     $('#zps').onclick = async () => {
       if (est !== 'falta' && !sel.size) { toast('Elegí en qué cuenta está.', true); return; }
       closeSheet(); if (await pubSave(o, 'zonaprop', est, est === 'falta' ? null : [...sel].sort(zpSort).join(' + '))) toast('Guardado');
@@ -3013,6 +3049,10 @@ document.addEventListener('click', async (e) => {
     case 'pubVista': S.pubF.vista = b.dataset.v; vPubs(); break;
     case 'zpCta': S.pubF.cta = b.dataset.v; pubRefresh(); break;
     case 'zpEdit': { const zo = S.byKey.get(b.dataset.key); if (zo) zpEdit(zo); break; }
+    case 'zpFin': { const zo = S.byKey.get(b.dataset.key); if (zo) zpFin(zo, b.dataset.c); break; }
+    case 'zpUndo': zpDeshacer(); break;
+    case 'zpAdd': zpAdd(b.dataset.c); break;
+    case 'zpNew': { const c = zpPide(); if (c) zpAdd(c); break; }
     case 'pubTap': pubTap(b.dataset.key, b.dataset.l); break;
     case 'eop': S.eop = b.dataset.v; vExternas(); break;
     case 'newExt': openExternal(); break;
