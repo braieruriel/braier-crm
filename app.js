@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.61.0';
+const VERSION = '1.62.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -21,7 +21,7 @@ const S = { wr: new Map(), wrOk: false, wrF: { q: null, p: null, op: 'Todas' }, 
   op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
   notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, fInmo: '', fWhen: '', viewer: null, info: [], infoBy: new Map(), preg: [], pregBy: new Map(), infoDraft: {}, infoSent: '', fOpen: {},
-  pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas' },
+  pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas', vista: 'tabla', cta: '' },
   drive: new Map(), driveOk: false, falF: { miss: false, col: null, op: 'Todas' }, pqF: { tab: 'pend', modo: 'prop', sec: {} }, pqOpen: new Set(), pqNum: null, pqMul: null, pqSkip: new Set() };
 S.viewer = (() => { const v = store.get('crm-viewer'); return v === 'uriel' || v === 'papa' ? v : null; })();
 
@@ -589,6 +589,8 @@ function vPubs() {
   top('Publicaciones', 'Dónde está publicada cada una');
   if (!S.pubOk) { $('#main').innerHTML = `<div class="view"><div class="fpanel">${segProps('publicaciones')}</div><p class="empty">No se pudieron cargar las publicaciones. Probá de nuevo en un rato.</p></div>`; return; }
   const F = S.pubF, all = pubOffers();
+  const vistas = `<div class="pubv" role="group" aria-label="Qué ver">${[['tabla', 'Todos los portales'], ['zp', 'Cuentas Zona Prop']].map(([v, t]) => `<button class="chip ${F.vista === v ? 'on' : ''}" aria-pressed="${F.vista === v}" data-act="pubVista" data-v="${v}">${t}</button>`).join('')}</div>`;
+  if (F.vista === 'zp') { $('#main').innerHTML = `<div class="view"><div class="fpanel">${segProps('publicaciones')}</div>${vistas}${zpView()}</div>`; bandify(); return; }
   const zonas = ['Todas', ...[...new Set(all.map((o) => o.d.zona || 'Sin barrio'))].sort((a, b) => a.localeCompare(b, 'es'))];
   const sum = PUB_L.map((l) => {
     if (l.auto) { const m = all.filter((o) => !o.p.published).length; return `<div class="pubs-s g"><b>${l.n}</b><span class="n ${m ? 'bad' : 'ok'}">${m} <small>${m === 1 ? 'falta' : 'faltan'}</small></span><small class="mu">Se completa sola</small></div>`; }
@@ -598,6 +600,7 @@ function vPubs() {
   }).join('');
   $('#main').innerHTML = `<div class="view">
     <div class="fpanel">${segProps('publicaciones')}</div>
+    ${vistas}
     <div class="pubs-sum">${sum}</div>
     <div class="chips" style="flex-wrap:wrap">
       <button class="chip ${F.miss ? 'on pubf-miss' : ''}" data-act="pubf" data-v="miss">Me falta publicar</button>
@@ -605,13 +608,14 @@ function vPubs() {
       <select class="chip pubsel" id="pubOp" aria-label="Operación">${OPS.map((x) => `<option value="${x}" ${F.op === x ? 'selected' : ''}>${x === 'Todas' ? 'Operación: todas' : x}</option>`).join('')}</select>
       <select class="chip pubsel" id="pubZona" aria-label="Barrio">${zonas.map((x) => `<option value="${esc(x)}" ${F.zona === x ? 'selected' : ''}>${x === 'Todas' ? 'Barrio: todos' : esc(x)}</option>`).join('')}</select>
     </div>
-    <p class="mu" style="margin:-4px 0 0;font-size:13px">Tocá una celda para cambiar: 🟢 Publicado → 🟡 Desactualizado → 🔴 Falta. Queda la fecha de hoy.</p>
+    <p class="mu" style="margin:-4px 0 0;font-size:13px">Tocá una celda para cambiar: 🟢 Publicado → 🟡 Desactualizado → 🔴 Falta. Queda la fecha de hoy. En Zona Prop elegís también la cuenta.</p>
     <div id="pubT"></div>
     <p class="mu" style="margin:0;font-size:12px">Solo se listan las propiedades Disponibles o Reservadas${pubHidden() ? ` (${pubHidden()} alquiladas o vendidas quedan afuera hasta que vuelvan a estar disponibles)` : ''}. La columna Web se completa sola desde el CRM. Más adelante se pueden sumar Mercado Libre y Argenprop.</p>
   </div>`;
   $('#pubOp').addEventListener('change', (e) => { F.op = e.target.value; pubTable(); });
   $('#pubZona').addEventListener('change', (e) => { F.zona = e.target.value; pubTable(); });
   pubTable();
+  bandify();
 }
 function pubTable() {
   const F = S.pubF;
@@ -656,15 +660,78 @@ function pubFocusRow(f) {
 const fmtShort = (iso) => { if (!iso) return ''; const d = new Date(iso); return d.getDate() + '/' + (d.getMonth() + 1); };
 async function pubTap(key, lugar) {
   const o = S.byKey.get(key); if (!o) return;
+  if (lugar === 'zonaprop') { zpEdit(o); return; }
   const mk = key + '|' + lugar, prev = S.pubs.get(mk);
   const estado = lugar === 'youtube' ? ((prev || {}).estado === 'publicado' ? 'falta' : 'publicado') : PUB_NEXT[(prev || { estado: 'falta' }).estado];
-  const cuenta = lugar === 'zonaprop' ? (prev?.cuenta || (S.viewer === 'papa' ? 'Bernardo' : 'Uriel')) : null;
-  const row = { property_id: o.pid, operation: o.op, lugar, estado, cuenta, revisado_at: estado === 'falta' ? null : new Date().toISOString(), updated_by: S.user?.email || '', updated_at: new Date().toISOString() };
+  await pubSave(o, lugar, estado, prev?.cuenta || null);
+}
+async function pubSave(o, lugar, estado, cuenta) {
+  const mk = o.key + '|' + lugar, prev = S.pubs.get(mk), hoy = new Date().toISOString();
+  const row = { property_id: o.pid, operation: o.op, lugar, estado, cuenta, revisado_at: estado === 'falta' ? null : hoy, updated_by: S.user?.email || '', updated_at: hoy };
   S.pubs.set(mk, row); pubRefresh();
   const { error } = await sb.from('crm_publications').upsert(row, { onConflict: 'property_id,operation,lugar' });
-  if (error) { console.warn(error); prev ? S.pubs.set(mk, prev) : S.pubs.delete(mk); pubRefresh(); toast(errMsg(error), true); }
+  if (error) { console.warn(error); prev ? S.pubs.set(mk, prev) : S.pubs.delete(mk); pubRefresh(); toast(errMsg(error), true); return false; }
+  return true;
 }
 function pubRefresh() { const y = window.scrollY, x = $('.pubs-wrap')?.scrollLeft || 0; vPubs(); const w = $('.pubs-wrap'); if (w) w.scrollLeft = x; window.scrollTo(0, y); }
+
+/* ---------- Zona Prop por cuenta: qué aviso está en cada cuenta y cuántas consultas trae ----------
+   La cuenta de cada aviso está en crm_publications.cuenta ("a + b" si está en dos). Las consultas se
+   cuentan por la casilla que las trajo (crm_people.created_by = 'script:<cuenta>@…'). No se guardan nombres acá. */
+const zpCta = (c) => /uriel/i.test(c || '') ? 'Uriel' : String(c || '').trim();
+const zpRow = (o) => S.pubs.get(o.key + '|zonaprop') || { estado: 'falta' };
+const zpOn = (o) => zpRow(o).estado !== 'falta';
+const zpCtas = (o) => zpOn(o) ? [...new Set(String(zpRow(o).cuenta || '').split('+').map(zpCta).filter(Boolean))] : [];
+const zpSort = (a, b) => (b === 'Uriel') - (a === 'Uriel') || a.localeCompare(b, 'es', { numeric: true });
+const zpBaja = (o) => o.p.catalog_archived || !PUB_OK.includes(o.status); // publicada, pero ya no se ofrece
+function zpLeads() {
+  const add = (m, k, at) => { const x = m.get(k) || { n: 0, last: '' }; x.n++; if (at > x.last) x.last = at; m.set(k, x); };
+  const by = new Map(), tot = new Map(), quien = new Map();
+  for (const p of S.people) { const m = /^script:([^@]+)@/.exec(p.created_by || ''); if (m) { const c = zpCta(m[1]); quien.set(p.id, [c, p.created_at]); add(tot, c, p.created_at); } }
+  for (const l of S.links) { const q = quien.get(l.person_id); if (q) add(by, l.property_id + '|' + l.operation + '|' + q[0], q[1]); }
+  return { by, tot };
+}
+const zpAll = (tot) => [...new Set([...S.offers.flatMap(zpCtas), ...tot.keys()])].sort(zpSort);
+const zpP = (n, a, b) => plural(String(n), a, b);
+const zpN = (n) => n ? zpP(n, 'consulta', 'consultas') : 'sin consultas';
+function zpView() {
+  const F = S.pubF, L = zpLeads(), av = S.offers.filter(zpOn), sin = pubOffers().filter((o) => !zpOn(o));
+  const ctas = zpAll(L.tot), of = (c) => av.filter((o) => zpCtas(o).includes(c)), nn = av.filter((o) => !zpCtas(o).length), bajar = av.filter(zpBaja);
+  if (F.cta && !['sin', 'baja', 'nn'].includes(F.cta) && !ctas.includes(F.cta)) F.cta = '';
+  const ch = (v, t, n, cls = '') => `<button class="chip ${F.cta === v ? 'on' : ''} ${cls}" aria-pressed="${F.cta === v}" data-act="zpCta" data-v="${esc(v)}">${esc(t)}${n === '' ? '' : ` · ${n}`}</button>`;
+  const fila = (o, c) => {
+    const r = zpRow(o), x = c && L.by.get(o.key + '|' + c), mas = zpCtas(o).filter((k) => k !== c), al = [];
+    if (zpOn(o) && zpBaja(o)) al.push(`Figura ${(o.p.catalog_archived ? 'archivada' : o.status).toLowerCase()}: conviene bajar el aviso`);
+    else if (r.estado === 'desactualizado') al.push('El aviso está desactualizado');
+    if (c && mas.length) al.push('También en ' + mas.join(' y '));
+    return `<button class="zpr" data-act="zpEdit" data-key="${esc(o.key)}"><i class="zpd ${zpOn(o) && zpBaja(o) ? 'baja' : r.estado}"></i><span class="zpt"><b>${esc(o.name)}</b><small><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span>${zpOn(o) ? (r.revisado_at ? 'Rev. ' + fmtShort(r.revisado_at) : '') : 'Sin publicar'}</small>${al.map((a) => `<small class="zpa">${esc(a)}</small>`).join('')}</span>${c ? `<span class="zpn"><b>${x ? x.n : 0}</b><small>${x && x.n === 1 ? 'consulta' : 'consultas'}</small></span>` : ''}<span class="zpch" aria-hidden="true">›</span></button>`;
+  };
+  const caja = (t, sub, os, c) => `<section class="g zpg"><div class="zph"><b>${esc(t)}</b><small class="mu">${sub}</small></div>${os.map((o) => fila(o, c)).join('') || '<p class="mu" style="margin:0;padding:10px 0 4px;font-size:13px">Ningún aviso cargado en esta cuenta.</p>'}</section>`;
+  const cta = (c) => { const os = of(c), t = L.tot.get(c); return caja(c, `${zpP(os.length, 'aviso', 'avisos')} · ${zpN(t?.n || 0)}${t ? ' en total, la última ' + esc(agoText(minsAgo(t.last))) : ''}`, os.sort((a, b) => (L.by.get(b.key + '|' + c)?.n || 0) - (L.by.get(a.key + '|' + c)?.n || 0)), c); };
+  const cNn = () => caja('Sin cuenta cargada', 'Tocá para poner en qué cuenta está', nn), cBaja = () => caja('Para bajar', 'Siguen marcadas como publicadas', bajar), cSin = () => caja('Sin publicar en Zona Prop', zpP(sin.length, 'propiedad', 'propiedades') + ' Disponibles o Reservadas', sin);
+  const cuerpo = F.cta === 'sin' ? cSin() : F.cta === 'baja' ? cBaja() : F.cta === 'nn' ? cNn() : F.cta ? cta(F.cta) : (nn.length ? cNn() : '') + ctas.map(cta).join('');
+  return `<div class="chips" style="flex-wrap:wrap">${ch('', 'Todas las cuentas', '')}${ctas.map((c) => ch(c, c, of(c).length)).join('')}${nn.length ? ch('nn', 'Sin cuenta', nn.length, 'zpw') : ''}${bajar.length ? ch('baja', 'Para bajar', bajar.length, 'zpw') : ''}${ch('sin', 'Sin publicar', sin.length)}</div>
+    <p class="mu" style="margin:-4px 0 0;font-size:13px">Tocá una propiedad para cambiarle la cuenta o el estado.</p>${cuerpo}
+    <p class="mu" style="margin:0;font-size:12px">Las consultas son las que entraron solas al CRM desde cada cuenta de Zona Prop.</p>`;
+}
+function zpEdit(o) {
+  const r = zpRow(o), sel = new Set(zpCtas(o)), nom = zpAll(zpLeads().tot); let est = r.estado === 'falta' ? 'publicado' : r.estado;
+  const pinta = () => {
+    openSheet(`<div class="grab"></div><h3>Zona Prop</h3><p class="mu" style="margin:-8px 0 0;font-size:14px">${esc(o.name)} · ${esc(o.op)}</p>
+      <div class="opts c3 zpe">${[['publicado', 'Publicado'], ['desactualizado', 'Desactualizado'], ['falta', 'Sin publicar']].map(([k, t]) => `<button class="opt ${est === k ? 'on' : ''}" aria-pressed="${est === k}" data-ze="${k}">${t}</button>`).join('')}</div>
+      ${est === 'falta' ? '' : `<p class="lbl" style="margin:0">¿En qué cuenta está? Podés elegir más de una.</p>
+      <div class="chips" style="flex-wrap:wrap">${nom.map((c) => `<button class="chip ${sel.has(c) ? 'on' : ''}" aria-pressed="${sel.has(c)}" data-zc="${esc(c)}">${sel.has(c) ? '✓ ' : ''}${esc(c)}</button>`).join('')}<button class="chip" id="zpo">+ Otra cuenta</button></div>`}
+      <button class="btn" id="zps">Guardar</button><a class="btn2" href="#ficha/${encodeURIComponent(o.key)}">Abrir la ficha</a>`);
+    document.querySelectorAll('[data-ze]').forEach((b) => { b.onclick = () => { est = b.dataset.ze; pinta(); }; });
+    document.querySelectorAll('[data-zc]').forEach((b) => { b.onclick = () => { const c = b.dataset.zc; sel.has(c) ? sel.delete(c) : sel.add(c); pinta(); }; });
+    if ($('#zpo')) $('#zpo').onclick = () => { const c = zpCta((prompt('Nombre de la cuenta de Zona Prop') || '').replace(/@.*$/, '').replace(/\+/g, ' ')); if (!c) return; if (!nom.includes(c)) nom.push(c); sel.add(c); pinta(); };
+    $('#zps').onclick = async () => {
+      if (est !== 'falta' && !sel.size) { toast('Elegí en qué cuenta está.', true); return; }
+      closeSheet(); if (await pubSave(o, 'zonaprop', est, est === 'falta' ? null : [...sel].sort(zpSort).join(' + '))) toast('Guardado');
+    };
+  };
+  pinta();
+}
 
 /* ---------- Faltantes: qué le falta a cada propiedad para estar lista ---------- */
 const DESC_MIN = 200; // menos caracteres = descripción muy corta
@@ -2914,7 +2981,7 @@ document.addEventListener('click', async (e) => {
       const co = S.byKey.get(b.dataset.k); if (!co) break;
       if (act === 'cardDrive') { if (co.d.drive_url) window.open(co.d.drive_url, '_blank', 'noopener'); else location.hash = 'ficha/' + encodeURIComponent(co.key); break; }
       if (act === 'cardLeads') { S.personOffer = co.key; S.fProp = co.key; S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fInmo = ''; S.fWhen = ''; S.pq = ''; location.hash = 'personas'; }
-      else if (act === 'cardPubs') { Object.assign(S.pubF, { miss: false, old: false, op: 'Todas', zona: 'Todas' }); S.pubFocus = { k: co.key, l: e.target.closest('.prport i')?.className.match(/pp-(\w+)/)?.[1] || '' }; location.hash = 'publicaciones'; }
+      else if (act === 'cardPubs') { Object.assign(S.pubF, { miss: false, old: false, op: 'Todas', zona: 'Todas', vista: 'tabla' }); S.pubFocus = { k: co.key, l: e.target.closest('.prport i')?.className.match(/pp-(\w+)/)?.[1] || '' }; location.hash = 'publicaciones'; }
       else if (co.d.owner_id) { S.ownFocus = co.d.owner_id; location.hash = 'propietarios'; }
       else openPickOwner(co);
       break;
@@ -2943,6 +3010,9 @@ document.addEventListener('click', async (e) => {
     case 'pubf': S.pubF[b.dataset.v] = !S.pubF[b.dataset.v]; vPubs(); break;
     case 'falf': S.falF[b.dataset.v] = !S.falF[b.dataset.v]; vFalt(); break;
     case 'falCol': S.falF.col = S.falF.col === b.dataset.v ? null : b.dataset.v; vFalt(); break;
+    case 'pubVista': S.pubF.vista = b.dataset.v; vPubs(); break;
+    case 'zpCta': S.pubF.cta = b.dataset.v; pubRefresh(); break;
+    case 'zpEdit': { const zo = S.byKey.get(b.dataset.key); if (zo) zpEdit(zo); break; }
     case 'pubTap': pubTap(b.dataset.key, b.dataset.l); break;
     case 'eop': S.eop = b.dataset.v; vExternas(); break;
     case 'newExt': openExternal(); break;
