@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.65.0';
+const VERSION = '1.66.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -285,8 +285,6 @@ function route() {
 }
 window.addEventListener('hashchange', () => { closeSheet(true); render(); window.scrollTo(0, 0); });
 
-const PLUS_LEAD = () => `<button class="fab" data-act="newLead" aria-label="Nuevo lead">${ICON.plus}</button>`;
-
 function render() {
   if (!S.ready) return;
   const { view, arg } = route();
@@ -297,7 +295,7 @@ function render() {
   if (!store.get('crm-ch-seen') && S.changes[0]) store.set('crm-ch-seen', S.changes[0].fecha_registro);
   const nNew = view === 'cambios' ? 0 : unseenChanges(), tabC = document.querySelector('#tabs a[data-tab=cambios]');
   if (tabC) { tabC.classList.toggle('has-new', nNew > 0); tabC.dataset.n = nNew > 9 ? '9+' : String(nNew); }
-  $('#shareBar').innerHTML = PLUS_LEAD(); // el + va siempre al lado del menú; cada pantalla puede cambiar qué crea
+  $('#shareBar').innerHTML = '';
   $('#tabs').classList.remove('hide');
   $('#main').classList.toggle('wide', view === 'publicaciones' || view === 'faltantes');
   if (view === 'propiedades') { vProps(); return bandify(); }
@@ -1369,7 +1367,7 @@ function vFicha(key) {
   </div>`;
   // Si la foto no carga, la ficha queda como siempre (sin foto arriba).
   if (fBig) { const im = new Image(); im.onerror = () => { document.querySelectorAll('.fhero,.famb').forEach((x) => x.remove()); $('.fdata')?.classList.remove('over'); }; im.src = fBig; }
-  $('#shareBar').innerHTML = `<div class="sharebar"><button class="btn" data-act="share" style="height:52px;border-radius:20px">${ICON.share}Compartir ficha</button></div>${PLUS_LEAD()}`;
+  $('#shareBar').innerHTML = `<div class="sharebar"><button class="btn" data-act="share" style="height:52px;border-radius:20px">${ICON.share}Compartir ficha</button></div>`;
 }
 
 // Datos de la propiedad para el mensaje. Cada tipo de dato va en su renglón; los vacíos no se muestran.
