@@ -723,6 +723,12 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
 /* Burbujas de arriba de la ficha: que nunca se pisen (en pantallas angostas, más justas; si igual no entran, bajan) */
 .dark .fdata .rowtop>span:first-child{min-width:auto!important}
 @media (max-width:420px){.dark .fdata .rowtop{column-gap:4px}.dark .fdata .rowtop>span{gap:4px!important}.dark .fdata .rowtop .opk,.dark .fdata .rowtop .stbtn,.dark .fdata .rowtop .dchip,.dark .fdata .rowtop .cnt-btn{padding:0 8px;font-size:12.5px}.dark .fdata .rowtop .opk::before{display:none}}
+/* menú y botones flotantes: --kbfix los baja cuando el iPhone queda corrido por el teclado (app.js) */
+nav.tabs{bottom:calc(14px + var(--safe-b) - var(--kbfix,0px))}
+.sharebar{bottom:calc(94px + var(--safe-b) - var(--kbfix,0px))}
+.fab{bottom:calc(98px + var(--safe-b) - var(--kbfix,0px))}
+.sheet{bottom:calc(8px + var(--safe-b) - var(--kbfix,0px))}
+.ov,.dark .bgfx{bottom:calc(0px - var(--kbfix,0px))}
 </style>
 </head>
 <body>

@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v85`, versión 1.64.0).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v86`, versión 1.65.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -109,3 +109,5 @@ Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones we
 **Agregar y finalizar avisos con un toque (CRM 1.63.0, 24/12/2026, publicado):** en "Cuentas Zona Prop" cada aviso tiene el botón **Finalicé** (`zpFin`: lo saca de esa cuenta; si no queda en ninguna pasa a "falta") y cada cuenta **+ Agregar** (`zpAdd`: lista con buscador, primero las sin publicar; si ya está en otra cuenta pregunta "La pasé" o "Está en las dos"). Después de cada cambio aparece "Deshacer" 9 segundos (`zpGuardar`/`zpDeshacer`, vuelve a la fila tal cual estaba). "+ Otra cuenta" suma una cuenta nueva. La cuenta personal se guarda como "Uriel" y se muestra con el nombre de su casilla (`zpNom`). Solo anota en el CRM: no publica ni baja nada en Zona Prop.
 
 **Botón "Compartir ficha" en vidrio oscuro (CRM 1.64.0, 27/12/2026, publicado):** pedido de Uriel: vidrio líquido oscuro (ahumado, con brillo arriba y abajo) en vez de petróleo; sólido en Modo liviano o con transparencia reducida. Además las 4 burbujas de arriba de la ficha ya no se pisan en iPhone (con "Temporal", "Disponible" quedaba tapado por "Fotos"): en pantallas angostas van más justas y sin el punto, y si no entran bajan de renglón.
+
+**Menú flotante que se subía (CRM 1.65.0, 27/12/2026, sin publicar hasta OK):** en el iPhone instalado, al cerrarse el teclado la pantalla a veces queda "achicada" y el menú de abajo (y el +) aparecen a media pantalla. `app.js` (solo si `navigator.standalone`) mide el corrimiento y lo compensa con la variable `--kbfix`. No se puede reproducir fuera de un iPhone: confirmar con Uriel que no volvió a pasar.

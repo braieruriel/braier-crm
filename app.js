@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.64.0';
+const VERSION = '1.65.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -419,6 +419,32 @@ window.addEventListener('scroll', () => {
     bg.style.setProperty('--bgy', `${(-(window.scrollY * 0.4) % 1000).toFixed(1)}px`);
   });
 }, { passive: true });
+// iPhone instalado: al cerrar el teclado, a veces la pantalla "queda achicada" y el menú flotante aparece
+// a la altura del teclado. Se mide cuánto quedó corrido y se baja (--kbfix) hasta que iOS se acomode.
+if (navigator.standalone === true) {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:0;visibility:hidden;pointer-events:none';
+  document.body.appendChild(probe);
+  const full = {}; // alto normal visto para cada ancho (vertical / horizontal)
+  let tm = 0;
+  const typing = () => { const e = document.activeElement; return !!e && (e.isContentEditable || e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|file|range|color)$/.test(e.type))); };
+  const fix = () => {
+    const root = document.documentElement, vv = window.visualViewport, w = window.innerWidth;
+    const base = probe.getBoundingClientRect().bottom;
+    if (typing()) { root.style.removeProperty('--kbfix'); return; }
+    if (!vv || Math.abs(vv.scale - 1) > 0.01) return;
+    full[w] = Math.max(full[w] || 0, base);
+    const d = Math.round(vv.offsetTop + full[w] - base);
+    if (d > 100 && d < 520) root.style.setProperty('--kbfix', d + 'px'); else root.style.removeProperty('--kbfix');
+  };
+  const later = () => { clearTimeout(tm); tm = setTimeout(fix, 120); };
+  // al salir de un campo: un empujoncito de scroll para que iOS recalcule, y después se mide
+  document.addEventListener('focusout', () => setTimeout(() => { if (typing()) return; window.scrollBy(0, 1); window.scrollBy(0, -1); fix(); setTimeout(fix, 600); }, 250));
+  document.addEventListener('focusin', later);
+  for (const ev of ['scroll', 'resize', 'pageshow', 'hashchange']) window.addEventListener(ev, later, { passive: true });
+  if (window.visualViewport) { visualViewport.addEventListener('resize', later); visualViewport.addEventListener('scroll', later); }
+  fix();
+}
 /* ---------- Propiedades ---------- */
 function vProps() {
   top('Propiedades', `${S.offers.length} ofertas · ${new Set(S.details.map((d) => d.bp_physical_id)).size} propiedades`);
