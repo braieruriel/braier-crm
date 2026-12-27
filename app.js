@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.63.0';
+const VERSION = '1.64.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -1341,7 +1341,7 @@ function vFicha(key) {
   </div>`;
   // Si la foto no carga, la ficha queda como siempre (sin foto arriba).
   if (fBig) { const im = new Image(); im.onerror = () => { document.querySelectorAll('.fhero,.famb').forEach((x) => x.remove()); $('.fdata')?.classList.remove('over'); }; im.src = fBig; }
-  $('#shareBar').innerHTML = `<div class="sharebar"><button class="btn" data-act="share" style="height:52px;border-radius:18px;box-shadow:0 10px 30px rgba(2,14,18,.40)">${ICON.share}Compartir ficha</button></div>`;
+  $('#shareBar').innerHTML = `<div class="sharebar"><button class="btn" data-act="share" style="height:52px;border-radius:20px">${ICON.share}Compartir ficha</button></div>`;
 }
 
 // Datos de la propiedad para el mensaje. Cada tipo de dato va en su renglón; los vacíos no se muestran.
