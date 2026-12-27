@@ -729,6 +729,19 @@ nav.tabs{bottom:calc(14px + var(--safe-b) - var(--kbfix,0px))}
 .fab{bottom:calc(98px + var(--safe-b) - var(--kbfix,0px))}
 .sheet{bottom:calc(8px + var(--safe-b) - var(--kbfix,0px))}
 .ov,.dark .bgfx{bottom:calc(0px - var(--kbfix,0px))}
+/* Menú de abajo + botón "+" al costado (opción elegida por Uriel): vidrio líquido oscuro */
+:root{--dockw:min(calc(100vw - 24px),638px)}
+nav#tabs,#shareBar .fab{background:linear-gradient(165deg,rgba(255,255,255,.17),rgba(255,255,255,.03) 40%,rgba(255,255,255,0) 64%,rgba(255,255,255,.09)),rgba(5,8,10,.40);-webkit-backdrop-filter:blur(11px) saturate(190%) brightness(.64);backdrop-filter:blur(11px) saturate(190%) brightness(.64);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.46),inset 0 -1px 0 rgba(255,255,255,.16),inset 0 0 22px rgba(255,255,255,.06),0 16px 40px rgba(0,0,0,.55)}
+nav#tabs{left:calc((100% - var(--dockw)) / 2);right:auto;width:calc(var(--dockw) - 78px);max-width:none;margin:0;height:66px;border-radius:999px}
+nav#tabs a{border-radius:999px;height:56px}
+nav#tabs a.on{background:linear-gradient(175deg,rgba(255,255,255,.22),rgba(255,255,255,.05) 55%,rgba(255,255,255,.14));box-shadow:inset 0 1.5px 0 rgba(255,255,255,.60),inset 0 -1px 0 rgba(255,255,255,.28),inset 0 0 14px rgba(255,255,255,.10),0 6px 16px rgba(0,0,0,.40);color:#fff}
+#shareBar .fab{right:calc((100% - var(--dockw)) / 2);bottom:calc(14px + var(--safe-b) - var(--kbfix,0px));z-index:31;width:66px;height:66px}
+.lg-distort.dark:not(.lite) #shareBar .fab{-webkit-backdrop-filter:url(#lgd) blur(3px) saturate(170%) brightness(.66);backdrop-filter:url(#lgd) blur(3px) saturate(170%) brightness(.66)}
+.lite nav#tabs,.lite #shareBar .fab{background:#0A1114;-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (prefers-reduced-transparency:reduce){nav#tabs,#shareBar .fab{background:#0A1114;-webkit-backdrop-filter:none;backdrop-filter:none}}
+nav#tabs a{flex:1 1 0;width:auto;max-width:none;min-width:0;white-space:nowrap}
+@media (max-width:400px){nav#tabs{padding:0 4px}nav#tabs a{font-size:10.5px}}
+@media (max-width:360px){nav#tabs a{font-size:9px;flex-basis:auto}}
 </style>
 </head>
 <body>

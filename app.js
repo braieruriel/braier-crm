@@ -285,6 +285,8 @@ function route() {
 }
 window.addEventListener('hashchange', () => { closeSheet(true); render(); window.scrollTo(0, 0); });
 
+const PLUS_LEAD = () => `<button class="fab" data-act="newLead" aria-label="Nuevo lead">${ICON.plus}</button>`;
+
 function render() {
   if (!S.ready) return;
   const { view, arg } = route();
@@ -295,7 +297,7 @@ function render() {
   if (!store.get('crm-ch-seen') && S.changes[0]) store.set('crm-ch-seen', S.changes[0].fecha_registro);
   const nNew = view === 'cambios' ? 0 : unseenChanges(), tabC = document.querySelector('#tabs a[data-tab=cambios]');
   if (tabC) { tabC.classList.toggle('has-new', nNew > 0); tabC.dataset.n = nNew > 9 ? '9+' : String(nNew); }
-  $('#shareBar').innerHTML = '';
+  $('#shareBar').innerHTML = PLUS_LEAD(); // el + va siempre al lado del menú; cada pantalla puede cambiar qué crea
   $('#tabs').classList.remove('hide');
   $('#main').classList.toggle('wide', view === 'publicaciones' || view === 'faltantes');
   if (view === 'propiedades') { vProps(); return bandify(); }
@@ -1367,7 +1369,7 @@ function vFicha(key) {
   </div>`;
   // Si la foto no carga, la ficha queda como siempre (sin foto arriba).
   if (fBig) { const im = new Image(); im.onerror = () => { document.querySelectorAll('.fhero,.famb').forEach((x) => x.remove()); $('.fdata')?.classList.remove('over'); }; im.src = fBig; }
-  $('#shareBar').innerHTML = `<div class="sharebar"><button class="btn" data-act="share" style="height:52px;border-radius:20px">${ICON.share}Compartir ficha</button></div>`;
+  $('#shareBar').innerHTML = `<div class="sharebar"><button class="btn" data-act="share" style="height:52px;border-radius:20px">${ICON.share}Compartir ficha</button></div>${PLUS_LEAD()}`;
 }
 
 // Datos de la propiedad para el mensaje. Cada tipo de dato va en su renglón; los vacíos no se muestran.
