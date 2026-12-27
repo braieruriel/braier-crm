@@ -137,6 +137,7 @@ select id, property_id, operation, pregunta, respuesta, respondida_por, respondi
 9. Al crear preguntas, usar opciones que sean el dato mismo ("USD 300", "No paga expensas", "Sí paga (paso el monto)"): así la app lo pasa sola al texto.
 
 10. **Cada respuesta tiene que llegar a los tres lugares** (pedido de Uriel, 23/12/2026): la ficha, la Respuesta para clientes y la Descripción comercial (que es la que se ve en la web). Desde la 1.61.0 la app lo hace sola cuando se contesta con un botón o un número; la rutina hace lo mismo con lo escrito o dictado y revisa que quede bien redactado (sin renglones repetidos ni sueltos: "1 dormitorio y 1 baño" en un renglón, datos principales arriba).
+    Lo mismo si Bernardo o Uriel escribieron a mano un dato en uno solo de los textos (p. ej. "3 baños" en la respuesta de WhatsApp): pasarlo a la ficha y al otro texto **sin preguntarle a Uriel** (pedido suyo, 27/12/2026: "todo eso es automático"). Solo se pregunta, y dentro de la app, si dos datos se contradicen.
 11. Si la respuesta es un **estado** ("Reservado", "Se vendió", "Ya se alquiló"), no es un dato del texto: cambiar `commercial_status` de esa oferta (y avisarlo en el resumen final). Desde la 1.61.0 la app lo pregunta en el momento.
 
 ## Qué tiene que decir cada texto para estar completo
