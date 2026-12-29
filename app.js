@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.73.0';
+const VERSION = '1.73.1';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -1423,7 +1423,7 @@ const GAPS = [
     op: (o) => { const fin = o.op === 'Temporal' ? ' por noche' : '', P = { t: 'En pesos', num: '$', fmt: (n) => '$' + pqMiles(n) + fin }, U = { t: 'En dólares', num: 'USD', fmt: (n) => 'USD ' + pqMiles(n) + fin }; return [...(o.op === 'Venta' ? [U, P] : [P, U]), { t: 'No se publica: consultar' }]; } },
   { k: 'dorm', n: 'dormitorios', pr: 1, f: 'dormitorios', fis: true, app: isViv, re: /dormitorio|monoambiente/i, wa: true, ds: true, fr: (v) => plural(v, 'dormitorio', 'dormitorios'), miss: (o) => gVacio(o.d.dormitorios), lt: '¿Cuántos dormitorios?', q: () => '¿Cuántos dormitorios tiene?', op: () => [{ t: 'Monoambiente', v: 'Monoambiente' }, ...ops('1', '2', '3', '4')] },
   { k: 'banos', n: 'baños', pr: 1, f: 'banos', fis: true, app: isViv, re: /ba[ñn]o|toilette/i, no: /terraza común/i, wa: true, ds: true, fr: (v) => plural(v, 'baño', 'baños'), miss: (o) => gVacio(o.d.banos), lt: '¿Cuántos baños?', q: () => '¿Cuántos baños tiene?', op: () => ops('1', '2', '3', '4') },
-  { k: 'm2', n: 'm²', pr: 1, f: 'sup_cubierta', fis: true, app: (o) => !isLote(o), re: /(?<!(?:terreno|terraza|parque|lote)[^,;\n²]{0,25})\d\s*m²/i, wa: true, ds: true, fr: (v) => miles(v) + ' m² cubiertos', miss: (o) => gVacio(o.d.sup_cubierta) && !(/^Predio/.test(o.d.tipo || '') && dice(o, /\d\s*m²/)), lt: '¿Cuántos m² cubiertos tienen?', q: () => '¿Cuántos m² cubiertos tiene?', op: () => [{ t: 'Poner los m²', num: 'm²', fmt: String }] },
+  { k: 'm2', n: 'm² cubiertos', pr: 1, f: 'sup_cubierta', fis: true, app: (o) => !isLote(o), re: /(?<!(?:terreno|terraza|parque|lote)[^,;\n²]{0,25})\d\s*m²/i, wa: true, ds: true, fr: (v) => miles(v) + ' m² cubiertos', miss: (o) => gVacio(o.d.sup_cubierta) && !(/^Predio/.test(o.d.tipo || '') && dice(o, /\d\s*m²/)), lt: '¿Cuántos m² cubiertos tienen?', q: () => '¿Cuántos m² cubiertos tiene?', op: () => [{ t: 'Poner los m²', num: 'm²', fmt: String }] },
   { k: 'terreno', n: 'terreno', pr: (o) => isLote(o) ? 1 : 2, f: 'sup_terreno', fis: true, app: (o) => isLote(o) || /^Predio/.test(o.d.tipo || '') || (o.d.tipo === 'Casa' && !isRent(o)), re: /(terreno|lote|parque|superficie)[^\n]*\d\s*m²/i, wa: true, ds: true, fr: (v) => 'Terreno de ' + miles(v) + ' m²', miss: (o) => gVacio(o.d.sup_terreno) && !sabe(o, 'terreno'), lt: '¿Cuántos m² de terreno?', q: () => '¿Cuántos m² tiene el terreno?', op: () => [{ t: 'Poner los m²', num: 'm²', fmt: String }] },
   { k: 'cap', n: 'para cuántas personas', pr: 1, app: isTemp, re: /personas|hu[eé]spedes/i, no: /cu[aá]ntas personas/i, wa: true, ds: true, fr: (v) => 'Hasta ' + v + ' personas', lt: '¿Para cuántas personas?', q: () => '¿Para cuántas personas es?', op: () => ops('2', '3', '4', '5', '6', '8') },
   { k: 'expensas', n: 'expensas', pr: 1, f: 'expensas', app: (o) => o.op !== 'Temporal', miss: (o) => gVacio(o.d.expensas), lt: '¿Pagan expensas?', q: () => '¿Paga expensas?',
@@ -1748,11 +1748,11 @@ const FE = {
   expensas: { l: 'Expensas', o: ['No paga', 'Consultar'], ph: 'El monto, ej. 120.000' },
   tipo: { l: 'Tipo', o: TIPOS, ph: 'Otro tipo' }, zona: { l: 'Barrio' }, lugar: { l: 'Dirección' }, nombre: { l: 'Título' },
   dormitorios: { l: 'Dormitorios', n: true, o: ['1', '2', '3', '4', '5', '6+', 'Monoambiente'] }, ambientes: { l: 'Ambientes', n: true, o: ['1', '2', '3', '4', '5', '6', '7', '8+'] }, banos: { l: 'Baños', n: true, o: ['1', '2', '3', '4', '5+'] },
-  sup_cubierta: { l: 'Cubiertos', m2: 'Metros cubiertos' }, sup_total: { l: 'Totales', m2: 'Metros totales' }, sup_terreno: { l: 'Terreno', m2: 'Metros de terreno' },
+  sup_cubierta: { l: 'M2 cubiertos', m2: 'M2 cubiertos' }, sup_total: { l: 'M2 totales', m2: 'M2 totales' }, sup_terreno: { l: 'M2 terreno', m2: 'M2 de terreno' },
   cochera: { l: 'Cochera', o: ['Sin cochera', '1 cubierta', '1 semicubierta', '1 descubierta', '2 cubiertas', '2 descubiertas'], ph: 'Otro caso' },
   antiguedad: { l: 'Antigüedad', o: ['A estrenar', '5', '10', '15', '20', '30', '40', '50'], ph: 'Otra cantidad de años', num: true },
   disponible_desde: { l: 'Disponible', o: () => ['Inmediato', pqMes(1), pqMes(2), pqMes(3)], ph: 'Otra fecha, ej. 15/01/2027' },
-  estado_inmueble: { l: 'Estado', o: ['A estrenar', 'Reciclado a nuevo', 'Excelente estado', 'Muy buen estado', 'Para refaccionar'], ph: 'Otro' },
+  estado_inmueble: { l: 'Conservación', o: ['A estrenar', 'Reciclado a nuevo', 'Excelente estado', 'Muy buen estado', 'Para refaccionar'], ph: 'Otro' },
   orientacion: { l: 'Orientación', o: ['Frente', 'Contrafrente', 'Lateral', 'Interno'], ph: 'Otra' }, piso: { l: 'Piso', o: ['Planta baja', '1.º', '2.º', '3.º', '4.º', '5.º', '6.º', '7.º', '8.º', '9.º', '10.º'], ph: 'Otro piso' },
   gas: { l: 'Gas', o: ['Gas natural', 'Gas envasado', 'Todo eléctrico (sin gas)'], ph: 'Otro' }, mascotas: { l: 'Mascotas', o: MASC, ph: 'Otra condición' },
   contrato: { l: 'Contrato', o: ['24 meses', '36 meses'], ph: 'Otro plazo' }, ajuste: { l: 'Ajuste', o: ['Trimestral IPC', 'Trimestral ICL', 'Cuatrimestral IPC'], ph: 'Otro ajuste' },
@@ -1766,18 +1766,19 @@ const feT = (f, v) => FE[f].m2 ? feM2(v) : f === 'antiguedad' || f === 'dormitor
 // Un monoambiente tiene, por definición, un ambiente.
 const feAmb = (o) => feV(o, 'ambientes') || (/^monoamb/i.test(o.d.dormitorios || '') ? '1' : '');
 // En la grilla los valores largos van abreviados, para que entren.
-const FE_C = { 'Sin cochera': 'No tiene', Monoambiente: 'Monoamb.', 'Excelente estado': 'Excelente', 'Muy buen estado': 'Muy bueno', 'Reciclado a nuevo': 'Reciclado', 'Para refaccionar': 'A refaccionar', 'Tiene escritura': 'Tiene' };
+const FE_C = { 'Sin cochera': 'No tiene', Monoambiente: 'Monoamb.', 'Excelente estado': 'Excelente', 'Muy buen estado': 'Muy bueno', 'Reciclado a nuevo': 'Reciclado', 'Para refaccionar': 'A refaccionar', 'Tiene escritura': 'Tiene', 'Estacionamiento descubierto': 'Espacio descubierto', 'Estacionamiento de cortesía descubierto': 'Espacio de cortesía' };
 // Falta de verdad: es un dato que se pregunta en Completar y nadie contestó todavía.
 function feFalta(o, f) {
   if (f === 'tipo' || f === 'zona' || f === 'lugar') return !feV(o, f);
   const g = GAPS.find((x) => x.f === f); return !!g && g.app(o) && g.miss(o) && !gCerrado(o, g) && !hResp(o, g);
 }
+// Orden de Uriel: disponible, dormitorios, baños, cochera, M2 totales, M2 cubiertos, antigüedad y orientación.
 function fiGrilla(o) {
   if (isLote(o)) return ['sup_terreno', 'escritura', 'forma_pago'];
-  if (isNave(o)) return ['sup_cubierta', 'sup_terreno', 'antiguedad', 'estado_inmueble', 'gas', 'disponible_desde'];
-  if (isLocal(o)) return ['sup_cubierta', 'sup_total', 'banos', 'antiguedad', 'estado_inmueble', 'disponible_desde'];
-  if (isTemp(o)) return ['dormitorios', 'ambientes', 'banos', 'sup_cubierta', 'cochera', 'mascotas'];
-  const c = o.d.tipo === 'Casa'; return ['dormitorios', 'ambientes', 'banos', 'sup_cubierta', c ? 'sup_terreno' : 'sup_total', 'cochera', 'antiguedad', o.d.tipo === 'Departamento' ? 'orientacion' : 'estado_inmueble', 'disponible_desde'];
+  if (isNave(o)) return ['disponible_desde', 'sup_terreno', 'sup_cubierta', 'antiguedad', 'estado_inmueble', 'gas'];
+  if (isLocal(o)) return ['disponible_desde', 'banos', 'sup_total', 'sup_cubierta', 'antiguedad', 'estado_inmueble'];
+  if (isTemp(o)) return ['dormitorios', 'banos', 'cochera', 'sup_cubierta', 'ambientes', 'mascotas'];
+  const c = o.d.tipo === 'Casa'; return ['disponible_desde', 'dormitorios', 'banos', 'cochera', c ? 'sup_terreno' : 'sup_total', 'sup_cubierta', 'antiguedad', o.d.tipo === 'Departamento' ? 'orientacion' : 'estado_inmueble', 'ambientes'];
 }
 // Todo lo que pide el formulario de un aviso, junto y en orden.
 function portF(o) {
@@ -1894,7 +1895,7 @@ function openFe(o, f) {
   const os = c.o ? (typeof c.o === 'function' ? c.o() : c.o).slice() : [], sel = c.multi ? new Set(cur.split(/,\s*/).filter(Boolean)) : null; if (sel) for (const x of sel) if (!os.includes(x)) os.push(x);
   const chips = (l, on, cl = '') => `<div class="fxs ${cl}">${l.map((x) => `<button type="button" class="fck ${on(x) ? 'on' : ''}" aria-pressed="${on(x)}" data-v="${esc(x)}">${esc(feT(f, x))}</button>`).join('')}</div>`;
   const G = '<button class="fsh" type="submit">Guardar</button>', inp = (v, ph, mode = '', id = 'v') => `<input class="f" name="${id}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${esc(ph || feL(o, f))}" autocomplete="off" ${mode ? `inputmode="${mode}"` : ''}>`;
-  const m2 = c.m2 && ['sup_cubierta', 'sup_total', 'sup_terreno'].filter((k) => k === f || fiGrilla(o).includes(k) || feV(o, k)), lug = f === 'lugar' || f === 'zona'; let zona = o.d.zona || '';
+  const m2 = c.m2 && ['sup_total', 'sup_terreno', 'sup_cubierta'].filter((k) => k === f || fiGrilla(o).includes(k) || feV(o, k)), lug = f === 'lugar' || f === 'zona'; let zona = o.d.zona || '';
   const h = m2 ? m2.map((k) => `<label class="fm2"><span>${FE[k].m2}</span><input class="f" name="${k}" inputmode="decimal" value="${esc(feV(o, k).replace(/\s*m²$/, ''))}" placeholder="0" autocomplete="off"><em>m²</em></label>`).join('') + G
     : lug ? `<label class="fl">Dirección o lugar${inp(o.loc, 'Calle y número, o el complejo')}</label><p class="fl" style="margin:0">Barrio</p>${chips([...new Set([...(zona ? [zona] : []), ...ZONAS])], (x) => x === zona)}${G}`
     : f === 'nombre' ? `<textarea class="f" name="v" rows="2" aria-label="Título">${esc(o.name)}</textarea><p class="mu fsm">Se ve en la web.</p>${G}`
