@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.67.0';
+const VERSION = '1.68.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -22,7 +22,7 @@ const S = { wr: new Map(), wrOk: false, wrF: { q: null, p: null, op: 'Todas' }, 
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
   notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, fInmo: '', fWhen: '', viewer: null, info: [], infoBy: new Map(), preg: [], pregBy: new Map(), infoDraft: {}, infoSent: '', fOpen: {},
   pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas', vista: 'tabla', cta: '' },
-  drive: new Map(), driveOk: false, falF: { miss: false, col: null, op: 'Todas' }, pqF: { tab: 'pend', modo: 'prop', sec: {} }, pqOpen: new Set(), pqNum: null, pqMul: null, pqSkip: new Set() };
+  drive: new Map(), driveOk: false, falF: { miss: false, col: null, op: 'Todas' }, pqF: { tab: 'pend', modo: 'prop', sec: {} }, pqOpen: new Set(), pqNum: null, pqMul: null };
 S.viewer = (() => { const v = store.get('crm-viewer'); return v === 'uriel' || v === 'papa' ? v : null; })();
 
 const OPS = ['Todas', 'Venta', 'Alquiler', 'Temporal'];
@@ -80,6 +80,7 @@ const ICON = {
   people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M17.5 14.2c2.5.2 4 2.2 4 5.3"/></svg>',
   waLogo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>',
   inmo: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V4.5L14 3v18M14 9h6v12M2.5 21h19"/><path d="M7.5 8h3M7.5 12h3M7.5 16h3" stroke-linecap="round"/></svg>',
+  cal: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>',
   copy: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>',
   users: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14c2.2.2 3.7 1.6 4.2 4"/></svg>',
   drive: '<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.3 3h7.4l6.3 11H14.6z" fill="#FFBA00"/><path d="M8.3 3L2 14l3.7 6.4L12 9.4z" fill="#1FA463"/><path d="M5.7 20.4h12.6L22 14H9.4z" fill="#4285F4"/></svg>',
@@ -311,7 +312,9 @@ const leadsOf = (o) => S.links.filter((l) => l.property_id === o.pid && l.operat
 const offersOf = (person) => S.links.filter((l) => l.person_id === person.id).map((l) => S.byKey.get(l.property_id + '|' + l.operation)).filter(Boolean);
 const offerName = (pid, op) => S.byKey.get(pid + '|' + op)?.name || S.props.get(pid)?.card_title || 'Propiedad';
 let mirarAlVolver = false;
-const reloadSoon = debounce(async () => { const m = mirarAlVolver; mirarAlVolver = false; try { await loadAll(m); render(); } catch (e) { console.warn(e); } }, 700);
+const reloadSoon = debounce(async () => { const m = mirarAlVolver; mirarAlVolver = false; try { await loadAll(m); sinPisar(); } catch (e) { console.warn(e); } }, 700);
+// Si están escribiendo en Inicio, se espera a que terminen para volver a dibujar: así no se corta lo que escriben.
+const sinPisar = () => { const e = document.activeElement; if (e && e.matches('#gq,#infoTxt,[data-pqn]') && route().view === 'inicio') e.addEventListener('blur', () => setTimeout(render, 400), { once: true }); else render(); };
 
 async function saveOffer(o, fields) {
   tocar('braier_properties'); tocar('crm_offer_details');
@@ -341,7 +344,7 @@ function render() {
   const { view, arg } = route();
   const tabOf = { ficha: 'propiedades', externas: 'propiedades', publicaciones: 'propiedades', faltantes: 'propiedades', propietarios: 'propiedades', rapidas: 'propiedades', matches: 'inicio', preguntas: 'inicio' };
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (tabOf[view] || view)));
-  if (view !== 'cambios') { S.chSince = undefined; S.chWho = 'todos'; }
+  if (view !== 'cambios') { S.chMax = 60; S.chSince = undefined; S.chWho = 'todos'; }
   if (view !== 'preguntas' && view !== 'inicio' && view !== 'ficha' && view !== 'rapidas') S.pqNum = null;
   if (!store.get('crm-ch-seen') && S.changes[0]) store.set('crm-ch-seen', S.changes[0].fecha_registro);
   const nNew = view === 'cambios' ? 0 : unseenChanges(), tabC = document.querySelector('#tabs a[data-tab=cambios]');
@@ -358,17 +361,14 @@ function render() {
   if (view === 'externas') { vExternas(); return bandify(); }
   if (view === 'preguntas') { vPreguntas(); return bandify(); }
   if (view === 'matches') return vMatches();
-  if (view === 'personas') return vPersonas();
+  if (view === 'personas') { vPersonas(); $('#top').classList.add('topq'); return bandify(); }
   if (view === 'cambios') { vCambios(); return bandify(); }
-  return vInicio();
+  return vInicio(arg);
 }
 function top(title, sub = '', opts = {}) {
-  $('#top').classList.remove('topx');
-  const gear = `<button class="gear" data-act="settings" aria-label="Ajustes">${ICON.gear}</button>`;
-  if (opts.brand) { $('#top').innerHTML = `<div class="brand"><img src="https://braierpropiedades.com/media/ui/logo.png" alt=""><h1>Braier Propiedades</h1></div>${gear}`; return; }
+  $('#top').classList.remove('topx', 'topq');
   $('#top').innerHTML = `${opts.back ? `<button class="back" data-act="back">${ICON.back}${esc(opts.back)}</button>` : ''}
     <div class="tt"><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>
-    ${opts.avatar ? gear : ''}
     ${opts.right || ''}`;
 }
 // Propiedades y sus secciones: el panel de filtros pasa a ser parte de la franja de arriba (no una burbuja aparte).
@@ -378,72 +378,262 @@ function bandify() {
   fp.classList.add('topf'); t.classList.add('topx'); t.appendChild(fp);
 }
 
-/* ---------- Inicio ---------- */
-function vInicio() {
-  top('', '', { brand: true });
-  const n = (op) => S.offers.filter((o) => o.op === op).length;
-  $('#main').innerHTML = `<div class="view">
-    <label class="search g">${ICON.search}<input id="gq" placeholder="Buscar propiedad o persona" enterkeyhint="search" aria-label="Buscar"></label>
-    <div class="grid2 hbtns"><button class="btn btnk" data-act="newLead">${ICON.plus}Nuevo lead</button><button class="btn btnk prop" data-act="newProp">${ICON.plus}Nueva propiedad</button></div>
-    <a href="#propiedades" class="stats g">
-      <div><p class="big">${S.offers.length}</p><p class="sm">Propiedades</p></div>
-      <div><p class="mid">${n('Alquiler')}</p><p class="sm">Alquiler</p></div>
-      <div><p class="mid">${n('Venta')}</p><p class="sm">Venta</p></div>
-      <div><p class="mid">${n('Temporal')}</p><p class="sm">Temporal</p></div>
-    </a>
-    ${leadStats()}
+/* ---------- Inicio: tres pestañas (Leads, Completar y Números) ----------
+   Cada una tiene su dirección (#inicio, #inicio/completar, #inicio/completar/<propiedad>, #inicio/numeros): así anda el "atrás" del celular. */
+const H = { lf: 'todos', vi: 'prop', ab: null, mas: {}, yo: new Set(), set: null, undo: null, cf: 'falta', tx: 'ds', q: null, cola: null, snap: null, nw: null, ns: 'leads', per: 0, op: '', det: null, bus: '' };
+const hTab = (arg) => /^completar/.test(arg) ? 'comp' : /^numeros/.test(arg) ? 'num' : 'leads';
+const hKey = (arg) => (/^completar\/(.+)$/.exec(arg) || [])[1] || null;
+const hIr = (k) => '#inicio/completar/' + encodeURIComponent(k);
+const hPl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+const hSum = (l, f) => l.reduce((a, x) => a + f(x), 0);
+function vInicio(arg = '') {
+  const tab = hTab(arg), k = hKey(arg), t = $('#top');
+  t.classList.remove('topq'); t.classList.add('topx');
+  t.innerHTML = `<div class="hhd"><div class="brand"><img src="https://braierpropiedades.com/media/ui/logo.png" alt=""><h1>Braier Propiedades</h1></div><button class="gear" data-act="settings" aria-label="Ajustes">${ICON.gear}</button></div>
+    <label class="search hbus ${k ? 'hide' : ''}">${ICON.search}<input id="gq" placeholder="Buscar propiedad o persona" enterkeyhint="search" aria-label="Buscar" value="${esc(H.bus)}"></label>`;
+  const nSin = hLeads().filter(hSin).length, pc = pqTotal().pc;
+  const tb = (id, href, n, sub) => `<a href="${href}" role="tab" aria-selected="${tab === id}" class="${tab === id ? 'on' : ''}"><b>${n}</b>${sub}</a>`;
+  $('#main').innerHTML = `<div class="view hview"><div class="htabs" role="tablist" aria-label="Inicio">
+      ${tb('leads', '#inicio', 'Leads', nSin ? `<em class="am"><i>${nSin}</i> sin contestar</em>` : '<em class="ve">Todo contestado</em>')}
+      ${tb('comp', '#inicio/completar', 'Completar', `<em class="ve"><i>${pc}%</i> completo</em>`)}
+      ${tb('num', '#inicio/numeros', 'Números', '')}</div>
+    <div id="hbody">${H.bus ? hBuscar() : healthAlert() + (tab === 'comp' ? hComp(k) : tab === 'num' ? hNum() : hVLeads())}</div></div>`;
+  $('#gq').addEventListener('input', debounce((e) => { H.bus = e.target.value.trim(); $('#hbody').innerHTML = H.bus ? hBuscar() : ''; if (!H.bus) vInicio(route().arg); }, 180));
+}
+function hBuscar() {
+  const q = normTxt(H.bus), num = q.replace(/\D/g, ''), ps = S.offers.filter((o) => normTxt(o.name + ' ' + o.loc).includes(q)).slice(0, 8), pe = S.people.filter((p) => normTxt(p.nombre).includes(q) || (num.length > 3 && String(p.telefono || '').replace(/\D/g, '').includes(num))).slice(0, 15);
+  return `<h2>Propiedades</h2>${ps.map((o) => `<div class="hgr"><a class="hgb" href="#ficha/${encodeURIComponent(o.key)}"><span class="hgt"><b>${esc(o.name)}</b><small>${esc(o.op)} · ${esc(o.status)}</small></span><em>›</em></a></div>`).join('') || '<p class="hs">Ninguna.</p>'}
+    <h2>Personas</h2>${pe.map((p) => hFila(p, true)).join('') || '<p class="hs">Ninguna.</p>'}`;
+}
+
+/* --- Leads --- */
+const hLeads = () => clientes().filter((p) => p.activo !== false);
+const hSin = (p) => p.estado === 'nuevo' && !isProb(p);
+// "Seguimiento": ya se le escribió y la agenda dice que toca volver a escribirle hoy o antes.
+const hSeg = (p) => p.estado === 'contactado' && !!p.proxima_fecha && new Date(p.proxima_fecha) <= endToday();
+const H_F = { todos: ['Total', () => true], sin: ['Sin contestar', hSin], seg: ['Seguimiento', hSeg], cont: ['Contestados', (p) => !hSin(p)], hoy: ['Hoy', (p) => ofWhen(p, 'hoy')], ayer: ['Ayer', (p) => ofWhen(p, 'ayer')], d7: ['7 días', (p) => ofWhen(p, '7')], d30: ['30 días', (p) => ofWhen(p, '30')] };
+// Al escribirle a alguien, su renglón no cambia de lugar hasta cambiar de filtro: evita tocar a otra persona sin querer.
+const hSinO = (p) => hSin(p) || H.yo.has(p.id);
+const hOrd = (a, b) => hSinO(b) - hSinO(a) || new Date(b.created_at) - new Date(a.created_at);
+const hCont = (p) => notesOf(p).find((n) => n.tipo === 'whatsapp' || n.tipo === 'llamada');
+function hEstado(p) {
+  if (isProb(p)) return '<span class="ro">no seguir</span>';
+  if (p.estado === 'nuevo') return `<span class="am">${esc(fmtAgo(p.created_at))}</span>`;
+  if (p.estado === 'visita') return '<span class="ve">visita</span>';
+  if (p.estado !== 'contactado') return esc(p.estado);
+  const n = hCont(p), w = n ? who(noteWho(n)).label : ''; return n ? `${w && w !== 'Registro' ? (w === 'Bernardo' ? 'Berna' : esc(w)) + ', ' : ''}${esc(fmtAgo(n.created_at))}` : 'contactado';
+}
+function hFila(p, conProp) {
+  const tel = p.telefono && waNumber(p.telefono).length >= 10, o = conProp ? offersOf(p)[0] : null, c = p.estado === 'nuevo' ? '' : p.estado === 'visita' ? 'v' : 'c';
+  return `<div class="hle"><button data-act="person" data-id="${esc(p.id)}"><i class="hdot ${c}"></i><span><strong>${esc(p.nombre || 'Sin nombre')}</strong>${o ? `<small>${esc(o.name)}</small>` : ''}</span><small class="hst">${hEstado(p)}</small></button>${tel && !isProb(p) && !isInmo(p)
+    ? `<button class="hwa ${p.estado === 'nuevo' ? '' : 'ya'}" data-act="hWa" data-id="${esc(p.id)}" aria-label="Abrir el WhatsApp de ${esc(p.nombre)}">${ICON.waLogo}</button>` : `<button class="hwa no" data-act="person" data-id="${esc(p.id)}" aria-label="${tel ? 'No se le escribe' : 'Sin teléfono'}">${ICON.waLogo}</button>`}</div>`;
+}
+function hVLeads() {
+  const all = hLeads(), sel = H.set, pasa = (p) => H.yo.has(p.id) || (sel ? sel.ids.has(p.id) : H_F[H.lf][1](p)), ls = all.filter(pasa);
+  const tile = (k) => { const n = all.filter(H_F[k][1]).length; return `<button class="${!sel && H.lf === k ? 'on' : ''} ${k === 'sin' && n ? 'al' : ''}" aria-pressed="${!sel && H.lf === k}" data-act="hLf" data-v="${k}"><b>${n}</b>${H_F[k][0]}</button>`; };
+  const lim = (k, a, pr) => { const n = H.mas[k] || 10; return a.slice(0, n).map((p) => hFila(p, pr)).join('') + (a.length > n ? `<button class="hlk" data-act="hMas" data-v="${esc(k)}">Ver ${Math.min(30, a.length - n)} más de ${a.length - n}</button>` : ''); };
+  let body;
+  if (!ls.length) body = '<p class="hs" style="padding:14px 2px">No hay leads en este grupo.</p>';
+  else if (H.vi === 'todos') body = lim('todos', [...ls].sort(hOrd), true);
+  else {
+    // La barra verde de cada propiedad se llena con todos sus leads contestados, sin importar el filtro elegido.
+    const by = new Map(), add = (k, p) => { if (!by.has(k)) by.set(k, []); by.get(k).push(p); }, ids = new Map(all.map((p) => [p.id, p])), conP = new Set();
+    for (const l of S.links) { const p = ids.get(l.person_id), k = l.property_id + '|' + l.operation; if (p && S.byKey.has(k)) { conP.add(p.id); add(k, p); } }
+    for (const p of all) if (!conP.has(p.id)) add('__sin', p);
+    body = [...by].map(([k, t]) => ({ k, t, o: S.byKey.get(k), l: t.filter(pasa).sort(hOrd), s: t.filter(hSin).length, so: t.filter(hSinO).length })).filter((g) => g.l.length)
+      .sort((a, b) => !a.o - !b.o || b.so - a.so || b.t.length - a.t.length).map(({ k, t, o, l, s }) => {
+        const on = H.ab === k, ok = t.length - s, pc = Math.floor(ok / t.length * 100);
+        return `<div class="hgr ${on ? 'on' : ''}"><button class="hgb hfill" style="--p:${pc}%" data-act="hAb" data-v="${esc(k)}" aria-expanded="${on}"><span class="hgt"><b>${esc(o ? o.name : 'Sin propiedad asociada')}</b><small>${o ? esc(o.op) + (o.status === 'Disponible' ? '' : ` · <span class="am">${esc(o.status)}</span>`) + ' · ' : ''}${ok} de ${t.length} contestados</small></span><span class="hnu">${s ? `<b class="am">${s}</b><small>sin contestar</small>` : '<b class="ve">✓</b><small>al día</small>'}</span><em>›</em></button>${on ? `<div class="hin">${lim(k, l)}</div>` : ''}</div>`;
+      }).join('');
+  }
+  return `<div class="hpan htt">${Object.keys(H_F).map(tile).join('')}</div>
+    ${sel ? `<div class="hdet"><span>${esc(sel.t)}: ${sel.ids.size}</span><button class="hlk" data-act="hLf" data-v="todos">Quitar</button></div>` : ''}
     ${visitasInicio()}
-    ${sinContestar()}
-    ${pregInicio()}
-    ${healthAlert()}
-    <h2 style="margin-top:10px">Números</h2>
-    ${chartProps()}
-    ${chartWeeks()}
-    ${chartFunnel()}
-    ${chartOrigen()}
-    ${chartDemanda()}
-    ${chartIntent()}
-  </div>`;
-  $('#gq').addEventListener('keydown', (e) => { if (e.key === 'Enter') globalSearch(e.target.value); });
+    <div class="hseg">${[['prop', 'Por propiedad'], ['todos', 'Todos juntos']].map(([v, n]) => `<button class="${H.vi === v ? 'on' : ''}" aria-pressed="${H.vi === v}" data-act="hVi" data-v="${v}">${n}</button>`).join('')}</div>
+    <div class="hpan hlis">${body}</div><a class="hlk" href="#personas">Abrir la sección Personas ›</a>
+    ${H.undo ? `<div class="zpundo" role="status"><span>Se abrió el chat de ${esc(firstName(H.undo.n))}. Pasa a contestados.</span><button data-act="hUndo">Deshacer</button></div>` : ''}`;
 }
-// Totales de leads (solo clientes activos, sin inmobiliarias).
-function leadStats() {
-  const cl = clientes().filter((p) => p.activo !== false), c = (k) => cl.filter((p) => ofWhen(p, k)).length;
-  const cell = (v, n, l, big) => `<button data-act="goLeads" data-v="${v}"><p class="${big ? 'big' : 'mid'}">${n}</p><p class="sm">${l}</p></button>`;
-  return `<div class="stats g lstats">${cell('todos', cl.length, 'Leads', true)}${cell('hoy', c('hoy'), 'Hoy')}${cell('ayer', c('ayer'), 'Ayer')}${cell('anteayer', c('anteayer'), 'Anteayer')}${cell('7', c('7'), '7 días')}</div>`;
+let hUndoT;
+function hWa(p) {
+  const antes = { id: p.id, n: p.nombre || 'esa persona', patch: { estado: p.estado, responsable: p.responsable, etiquetas: p.etiquetas || [] } };
+  H.yo.add(p.id); clearTimeout(hUndoT);
+  H.undo = p.estado === 'nuevo' ? antes : null;
+  openWaSheet(p, true);
+  hUndoT = setTimeout(() => { H.undo = null; document.querySelector('.hview .zpundo')?.remove(); }, 12000);
 }
-// Tarjeta "Sin contestar": total y las 5 propiedades con más consultas sin contestar. Todo lleva a Personas ya filtrado.
-function sinContestar() {
-  const ps = clientes().filter((p) => p.activo !== false && p.estado === 'nuevo' && !isProb(p));
-  if (!ps.length) return `<div class="g scbox ok"><span>🟢 No queda nadie sin contestar</span></div>`;
-  const cnt = new Map(); let sinProp = 0;
-  for (const p of ps) { const o = offersOf(p)[0]; if (o) cnt.set(o.key, (cnt.get(o.key) || 0) + 1); else sinProp++; }
-  const allP = [...cnt.entries()].sort((a, b) => b[1] - a[1]), top3 = S.scAll ? allP : allP.slice(0, 5);
-  const old = ps.filter((p) => new Date(p.created_at) < new Date(Date.now() - 3 * 864e5)).length;
-  return `<div class="g scbox"><button class="schead" data-act="goLeads" data-v="sin"><span><b>${ps.length}</b> sin contestar</span><span class="mu">${old ? `${old} hace más de 3 días` : ''}</span></button>
-    <div class="scprops">${top3.map(([k, n]) => `<button class="scp" data-act="goLeads" data-v="sin" data-k="${esc(k)}"><span>${esc(S.byKey.get(k)?.name || '')}</span><b>${n}</b></button>`).join('')}${sinProp ? `<button class="scp" data-act="goLeads" data-v="sin" data-k="__sin"><span>Sin propiedad asociada</span><b>${sinProp}</b></button>` : ''}</div>
-    ${allP.length > 5 ? `<button class="link" data-act="scAll" style="text-align:left;font-size:13px">${S.scAll ? 'Ver menos' : `Ver las ${allP.length} propiedades`}</button>` : ''}
-    <button class="scall" data-act="goLeads" data-v="sin">Ver los ${ps.length} sin contestar ›</button></div>`;
+
+/* --- Completar --- */
+const HT = { ds: 'Descripción', wa: 'WhatsApp', fi: 'Ficha', we: 'Web' };
+const H_WEB = ['precio', 'dorm', 'banos', 'm2', 'terreno', 'cochera'];
+const hSuma = (q) => !!q.gap && q.gap.pr === 3; // las que solo la hacen más linda: no cuentan como faltante
+const hResp = (o, g) => (S.pregBy.get(o.key) || []).some((r) => r.estado !== 'pendiente' && r.respuesta !== 'No sé' && r.pregunta === g.q(o));
+// Qué le falta a cada una de las cuatro piezas. k: el dato, n: cómo se nombra.
+function hFalta(o) {
+  const it = (g) => ({ k: g.k, n: g.n }), a = wrAudit(o), ds = dsFalta(o).map(it);
+  const fi = GAPS.filter((g) => g.f && g.pr !== 3 && g.app(o) && g.miss(o) && !gCerrado(o, g) && !hResp(o, g)).map(it);
+  const wa = a.st === 'falta' ? GAPS.filter((g) => (g.wa || (!g.ds && g.f)) && g.pr !== 3 && g.app(o) && g.miss(o) && !gCerrado(o, g)).map(it) : a.l.map((i) => ({ k: i.k === 'num' ? 'num-' + i.w.k : i.k === 'linea' ? 'linea-' + normTxt(i.t).replace(/[^a-z0-9]+/g, '-') : i.k, n: i.t, i }));
+  const we = [...ds, ...fi.filter((x) => H_WEB.includes(x.k) && !ds.some((y) => y.k === x.k))];
+  return { ds, wa, fi, we, sinWa: a.st === 'falta' };
 }
-function pregInicio() {
-  const cola = pqCola(); if (!cola.length) return '';
-  // Una propiedad por vez: se contesta lo que le falta y queda armada. "Otra propiedad" pasa a la siguiente.
-  if (cola.every((x) => S.pqSkip.has(x.k))) S.pqSkip.clear();
-  const x = cola.find((y) => !S.pqSkip.has(y.k)), o = x.o, c = pqComp(o), t = pqTotal(), all = S.pqOpen.has('i|' + x.k), show = all ? x.l : x.l.slice(0, 3), tot = cola.reduce((a, y) => a + y.l.length, 0);
-  return `<div class="g pregbox"><p class="lbl">✍️ Completar publicaciones</p>
-    <div class="pqtot in"><p><b>${t.pc}%</b> de los datos completos<span>${t.full} de ${t.n} al 100%</span></p>${pqBar(t.pc)}</div>
-    ${wrInicio()}
-    <div class="pqprop"><div class="pqph">${pqFicha(x.l[0])}<i>${c.pc}%</i></div><p class="pqs">${x.n ? x.n + (x.n === 1 ? ' interesado' : ' interesados') + ' · ' : ''}${x.l.length === 1 ? 'Con 1 respuesta queda lista' : `Con ${x.l.length} respuestas queda lista`}</p>${pqTextos(o)}</div>
-    ${show.map((q) => pqCard(q, { name: false, pill: true })).join('')}
-    ${x.l.length > 3 && !all ? `<button class="link" data-act="pqOpen" data-v="i|${esc(x.k)}">Ver las ${x.l.length - 3} que siguen de esta propiedad</button>` : ''}
-    <div class="pqnav">${cola.length > 1 ? `<button class="scall" data-act="pqSkip" data-v="${esc(x.k)}">Otra propiedad ›</button>` : ''}<button class="scall" data-act="goPreg">Ver las ${tot}</button></div>${pqFuera(o)}</div>`;
+const hLista = (o, f, t) => !f[t].length && !(t === 'wa' && f.sinWa) && !((t === 'ds' || t === 'we') && !String(o.desc || '').trim());
+// La pregunta que resuelve algo que falta (del catálogo, de un renglón suelto o de las que deja Claude).
+const hPreg = (x, Q) => Q.find((q) => q.gap && q.gap.k === x.k) || Q.find((q) => !q.gap && (x.i ? x.i.r === q || wrMatch(x.i, q) : pqTemas(q.pregunta).some((t) => t[0] === x.k)));
+// A qué piezas va un dato. Null: lo reparte Claude en la próxima pasada.
+function hVa(q) {
+  const g = q.gap ? GAPS.find((x) => x.k === q.gap.k) : null; if (!g) return q.gap ? ['wa'] : null;
+  return ['ds', 'wa', 'fi', 'we'].filter((t) => t === 'fi' ? g.f : t === 'wa' ? g.wa || !g.ds : t === 'ds' ? g.ds : g.ds || H_WEB.includes(g.k));
 }
-function globalSearch(q) {
-  q = q.trim(); if (!q) return;
-  const ql = q.toLowerCase();
-  const hasPerson = S.people.some((p) => (p.nombre + ' ' + p.telefono).toLowerCase().includes(ql));
-  if (hasPerson) { S.pq = q; location.hash = 'personas'; } else { S.q = q; S.op = 'Todas'; location.hash = 'propiedades'; }
+const hEst = (o) => { const Q = pqOf(o), n = Q.filter((q) => !hSuma(q)).length, f = hFalta(o), ok = !n && Object.keys(HT).every((t) => hLista(o, f, t)); return { o, n, f, ok, Q, pc: ok ? 100 : Math.min(99, pqComp(o).pc) }; };
+const hProps = () => { const n = new Map(S.offers.map((o) => [o.key, clientsOf(o).length])); return pubOffers().sort((a, b) => (a.status === 'Reservada') - (b.status === 'Reservada') || n.get(b.key) - n.get(a.key)).map(hEst); };
+function hComp(key) {
+  if (key) { const o = S.byKey.get(key); return o ? hProp(o) : '<p class="empty">No se encontró esta propiedad.</p>'; }
+  H.snap = H.nw = H.q = null;
+  const a = hProps(), li = (t) => a.filter((x) => hLista(x.o, x.f, t)).length, g = { falta: a.filter((x) => !x.ok), lista: a.filter((x) => x.ok), todas: a }, l = g[H.cf], tot = pqTotal(), dt = hSum(a, (x) => x.n);
+  H.cola = l.map((x) => x.o.key);
+  return `<div class="hpan hpad"><div class="hlin"><p><b class="hbig">${tot.pc}%</b> completo</p><p class="hs">${dt ? `${hPl(dt, 'dato', 'datos')} por completar` : 'No queda nada por contestar'}</p></div>${pqBar(tot.pc)}
+      <div class="hk4">${Object.keys(HT).map((t) => `<div><b class="${li(t) === a.length ? 've' : ''}">${li(t)}<small> de ${a.length}</small></b>${HT[t]}</div>`).join('')}</div></div>
+    <div class="hseg">${[['falta', 'Incompletas'], ['lista', 'Completas'], ['todas', 'Todas']].map(([k, n]) => `<button class="${H.cf === k ? 'on' : ''}" aria-pressed="${H.cf === k}" data-act="hCf" data-v="${k}">${n} ${g[k].length}</button>`).join('')}</div>
+    <div class="hpan hlis">${l.map(({ o, n, f, ok, pc }) => `<div class="hgr"><a class="hgb hfill" style="--p:${pc}%" href="${hIr(o.key)}"><span class="hgt"><b>${esc(o.name)}</b><small>${esc(o.op)}${o.status === 'Reservada' ? ' · <span class="am">Reservada</span>' : ''} · ${pc}% completo</small><span class="hpi">${Object.keys(HT).map((t) => { const y = hLista(o, f, t); return `<i class="${y ? 'ok' : ''}">${y ? '✓ ' : ''}${HT[t]}</i>`; }).join('')}</span></span><span class="hnu">${ok ? '<b class="ve">✓</b><small>lista</small>' : n ? `<b class="am">${n}</b><small>${n === 1 ? 'dato falta' : 'datos faltan'}</small>` : '<b class="mu">…</b><small>en revisión</small>'}</span><em>›</em></a></div>`).join('') || '<p class="hs" style="padding:14px 2px">Ninguna en este grupo.</p>'}</div>
+    <a class="hlk" href="#preguntas">Ver todas las preguntas juntas ›</a>`;
 }
+const hMk = (k) => '⟦' + k + '⟧';
+// Los textos con un hueco marcado donde va a ir cada dato que falta: usa las mismas funciones que escriben la respuesta de verdad.
+function hTexto(o, t, f) {
+  const x = { ...o, d: { ...o.d } }, L = f[t], libre = [];
+  if (t === 'ds') { for (const m of L) { const r = dsPatch(x, wrGapF(m.k), hMk(m.k)); if (r && r !== x.desc) x.desc = r; else libre.push(m); } return { s: String(x.desc || '').replace(PROX, '').trim(), libre }; }
+  if (f.sinWa) x.d.condiciones_requisitos = qrText(o);
+  for (const m of L) {
+    let r = null; const raw = m.i && m.i.raw;
+    if (raw && wrText(x).split('\n').includes(raw)) { const y = raw.replace(/a confirmar|consultar/i, (c) => c + ' ' + hMk(m.k)); r = wrText(x).split('\n').map((l) => l === raw ? y : l).join('\n'); }
+    else if (wrGapF(m.k)) r = wrPatch(x, m.k, hMk(m.k), hMk(m.k));
+    if (r) x.d.condiciones_requisitos = r; else libre.push(m);
+  }
+  return { s: wrText(x), libre };
+}
+function hHueco(m, Q) {
+  const q = m && hPreg(m, Q); return q ? `<button class="hue" data-act="hQ" data-v="${esc(q.id)}">Falta: ${esc(m.n)}</button>` : m ? `<span class="hue no">Falta: ${esc(m.n)}</span>` : '';
+}
+function hVista(o, t, f, Q) {
+  const nw = H.nw || {}, hu = (s, L) => s.replace(/⟦([^⟧]+)⟧/g, (_, k) => hHueco(L.find((m) => esc(m.k) === k), Q));
+  if (t === 'ds' || t === 'wa') {
+    const { s, libre } = hTexto(o, t, f), nuevas = new Set(nw[t] || []);
+    if (!s) return `<p class="hvac">Todavía no hay texto. Se arma con lo que vayas contestando.</p>${libre.map((m) => `<p>${hHueco(m, Q)}</p>`).join('')}`;
+    return s.split('\n').map((l) => { const h = hu(t === 'wa' ? wrHtml(l) : esc(l), f[t]); return `<p class="${t === 'ds' && dsHead(l) ? 'hti' : ''}">${l.trim() && nuevas.has(l) ? `<mark>${h}</mark>` : h}</p>`; }).join('') + (libre.length ? `<p class="hti">Falta también</p>${libre.map((m) => `<p>${hHueco(m, Q)}</p>`).join('')}` : '');
+  }
+  const val = (g) => String((g.w === 'o' ? o.price : o.d[g.f]) || '').trim(), mk = (g, v) => (nw.fi || []).includes(g.k) ? `<mark>${esc(v)}</mark>` : esc(v), falta = (g) => f.fi.find((m) => m.k === g.k);
+  if (t === 'fi') return `<button class="hfr" data-act="statusPick"><span>situación</span><span>${esc(o.status)}</span></button>` + GAPS.filter((g) => g.f && g.app(o)).map((g) => { const m = falta(g), v = val(g), q = m && hPreg(m, Q), txt = g.f === 'dormitorios' || g.f === 'antiguedad' ? fmtTile(g.f, v) : /^sup_/.test(g.f) && v ? miles(v) + ' m²' : v;
+    const ed = g.w === 'o' ? 'data-act="editPrice"' : PICKED.has(g.f) ? `data-act="pick" data-k="${g.f}"` : `data-act="${['requisitos', 'gastos_ingreso'].includes(g.f) ? 'editDT' : 'editD'}" data-k="${g.f}" data-l="${esc(cap(g.n))}"`;
+    return `<button class="hfr" ${m && q ? `data-act="hQ" data-v="${esc(q.id)}"` : ed}><span>${esc(g.n)}</span><span class="${m ? 'fa' : ''}">${m ? 'Falta' : v ? mk(g, short(txt, 90)) : 'Está en el texto'}</span></button>`; }).join('');
+  const foto = fotoUrl(o.pid, 760, 360), D = String(o.desc || '').replace(PROX, '').trim(), nd = new Set(nw.ds || []);
+  const chips = H_WEB.slice(1).map(wrGapF).filter((g) => g.app(o)).map((g) => { const m = f.we.find((x) => x.k === g.k), v = val(g); return m ? hHueco(m, Q) : v && !gVacio(v) && g.fr(v, o) ? `<span>${mk(g, g.fr(v, o))}</span>` : ''; }).join('');
+  const pm = f.we.find((x) => x.k === 'precio'), resto = f.we.filter((x) => !H_WEB.includes(x.k));
+  return `${foto ? `<img class="hfoto" src="${esc(foto)}" alt="Foto de portada">` : '<p class="hvac">Sin foto de portada</p>'}<p class="hs2">${esc(o.d.tipo || 'Propiedad')} en ${esc(o.op.toLowerCase())}${gVacio(o.d.zona) ? '' : ' · ' + esc(o.d.zona)}</p><p class="hpre">${pm ? hHueco(pm, Q) : mk(wrGapF('precio'), o.price || 'Consultar precio')}</p>${chips ? `<div class="hchi">${chips}</div>` : ''}
+    ${D ? D.split('\n').map((l) => `<p class="${dsHead(l) ? 'hti' : ''}">${l.trim() && nd.has(l) ? `<mark>${esc(l)}</mark>` : esc(l)}</p>`).join('') : '<p class="hvac">Sin descripción todavía</p>'}${resto.map((m) => `<p>${hHueco(m, Q)}</p>`).join('')}`;
+}
+// Compara con lo último que se vio de esta propiedad: lo que apareció nuevo se resalta y se avisa en qué piezas cayó.
+function hNuevo(o) {
+  const l = (s) => String(s || '').split('\n'), cur = { k: o.key, ds: l(String(o.desc || '').trim()), wa: l(wrText(o)), fi: Object.fromEntries(GAPS.filter((g) => g.f).map((g) => [g.k, String((g.w === 'o' ? o.price : o.d[g.f]) || '')])) }, p = H.snap;
+  if (!p || p.k !== o.key) H.nw = null;
+  else { const dif = { ds: cur.ds.filter((x) => !p.ds.includes(x)), wa: cur.wa.filter((x) => !p.wa.includes(x)), fi: Object.keys(cur.fi).filter((k) => cur.fi[k] !== p.fi[k]) }; dif.we = [...dif.ds, ...dif.fi.filter((k) => H_WEB.includes(k))]; if (dif.ds.length || dif.wa.length || dif.fi.length) H.nw = { ...dif, ya: true }; else if (H.nw) H.nw.ya = false; }
+  H.snap = cur;
+}
+function hProp(o) {
+  hNuevo(o);
+  const e = hEst(o), { f, Q, n } = e, t = H.tx, ks = Object.keys(HT), i = (H.cola || []).indexOf(o.key), C = i >= 0 ? H.cola : hProps().map((x) => x.o.key), j = C.indexOf(o.key), otra = (d) => C[(j + d + C.length) % C.length];
+  const q = Q.find((x) => x.id === H.q) || Q[0], va = q && hVa(q), pos = q ? Q.indexOf(q) : 0, li = hLista(o, f, t), txt = t === 'ds' ? String(o.desc || '').trim() : t === 'wa' ? wrText(o) : '';
+  const queda = [['WhatsApp', f.wa], ['Descripción', f.ds], ['Ficha', f.fi.filter((x) => !f.ds.some((y) => y.k === x.k) && !f.wa.some((y) => y.k === x.k))]].filter((x) => x[1].length).map(([a, l]) => `${a}: ${l.map((x) => x.k === 'largo' ? 'pasa los 1.024 caracteres' : x.n).join(', ')}`).join('. ');
+  const s = n || e.ok ? {} : txSync(o), pasar = s.wa || s.ds, paso = wrPaso(o);
+  return `<div class="hnav"><a class="hlk" href="#inicio/completar">‹ Todas</a><span class="hs">${j + 1} de ${C.length}</span><span><a class="hx" href="${hIr(otra(-1))}" aria-label="Propiedad anterior">‹</a><a class="hx" href="${hIr(otra(1))}" aria-label="Propiedad siguiente">›</a></span></div>
+    <div class="hpan hpad hfill" style="--p:${e.pc}%"><h3>${esc(o.name)}</h3><p class="hs">${esc(o.op)} · <button class="hun" data-act="statusPick">${esc(o.status)}</button> · ${e.pc}% · ${e.ok ? '<span class="ve">todo completo</span>' : n ? `<span class="am">${n === 1 ? 'falta 1 dato' : `faltan ${n} datos`}</span>` : 'sin preguntas, falta un repaso'}</p></div>
+    ${q ? `<div class="hq" id="hq"><div class="hlin"><p class="hs">${hSuma(q) ? 'Opcional, para que quede más linda' : n > 1 ? `Dato ${Math.min(pos + 1, n)} de ${n}` : 'Último dato'}</p>${Q.length > 1 ? `<button class="hlk" data-act="hQ" data-s="1" data-v="${esc(Q[(pos + 1) % Q.length].id)}">Saltar ›</button>` : ''}</div>
+      <b>${esc(pqText(q.pregunta))}</b><p class="hva">${va ? `Con una respuesta se completa: ${va.map((x) => `<i>${HT[x]}</i>`).join('')}` : 'Claude lo reparte en la próxima pasada'}</p>
+      <div class="popts">${pqBtns(q)}</div>${pqNumRow(q)}<button class="hlk" data-act="pregOtra" data-id="${esc(q.id)}">Escribir otra respuesta</button></div>`
+    : e.ok ? `<div class="hok"><b class="ve">Todo completo</b><p class="hs">Los cuatro lugares quedaron listos.</p><a class="btn" href="${hIr(otra(1))}">Siguiente propiedad ›</a></div>` : `<div class="hok gris"><b>No quedan preguntas</b>${queda ? `<p class="hs">Queda por resolver. ${esc(queda)}.</p>` : ''}${pasar ? `<p class="hs">Parte ya está cargada en otro lado.</p><button class="btn" data-act="wrFill" data-k="${esc(o.key)}">Pasarla a los textos</button>` : `<p class="hs">Lo que ya contestaste se pasa a los textos en la próxima pasada (8:43, 15:43 o 19:43). Los "No sé" vuelven a la semana.</p>`}<button class="btn2" data-act="wrAsk" data-k="${esc(o.key)}">Pedir un cambio</button></div>`}
+    <h2>Así va quedando</h2>
+    <div class="hseg hpie">${ks.map((x) => { const m = f[x].length, y = hLista(o, f, x), nu = H.nw && H.nw.ya && H.nw[x].length; return `<button class="${t === x ? 'on' : ''} ${y ? 'ok' : ''} ${nu ? 'nu' : ''}" aria-pressed="${t === x}" data-act="hTx" data-v="${x}">${HT[x]}<small>${y ? '✓ lista' : m ? (m === 1 ? 'falta 1' : 'faltan ' + m) : 'sin armar'}</small></button>`; }).join('')}</div>
+    <div class="hpap ${li ? 'ok' : ''}">${t === 'wa' && f.sinWa ? '<p class="hvac">Borrador con lo que ya está cargado. Todavía no está guardado.</p>' : ''}${hVista(o, t, f, Q)}</div>
+    ${t === 'wa' && txt ? `<p class="hs" style="text-align:right">${wrLen(txt)} de 1.024 caracteres${paso === 'cargada' ? ' · <span class="ve">ya está en WhatsApp Business</span>' : paso === 'cambio' ? ' · <span class="am">cambió: actualizala en WhatsApp</span>' : ''}</p>` : ''}
+    <div class="hbt">${t === 'fi' ? `<button class="btn ${li ? 'wa' : ''}" data-act="share">Compartir ficha</button><a class="btn2" href="#ficha/${encodeURIComponent(o.key)}">Abrir la ficha</a>`
+      : t === 'we' ? (o.p.published ? `<a class="btn ${li ? 'wa' : ''}" href="${esc(webLink(o))}" target="_blank" rel="noopener">Ver en la web</a>` : `<a class="btn2" href="#ficha/${encodeURIComponent(o.key)}/pub">Está oculta en la web. Abrir la ficha</a>`)
+      : `${txt ? `<button class="${li ? 'btn wa' : 'btn2'}" data-act="copyTxt" data-k="${t === 'ds' ? 'description' : 'condiciones_requisitos'}">${ICON.copy}${li ? 'Copiar' : 'Copiar así'}</button>` : ''}${t === 'ds' ? '<button class="btn2" data-act="editWeb" data-k="description" data-l="Descripción comercial">Editar a mano</button>' : txt ? '<button class="btn2" data-act="editDT" data-k="condiciones_requisitos" data-l="Respuesta para clientes">Editar a mano</button>' : '<button class="btn2" data-act="condTpl">Revisar y guardar el borrador</button>'}`}</div>
+    ${t === 'wa' && li && S.wrOk && paso !== 'cargada' ? `<button class="hlk" data-act="hCarg" data-k="${esc(o.key)}">Ya la cargué en WhatsApp Business</button>` : ''}
+    ${infoBox(o)}<a class="btn2" href="${hIr(otra(1))}">Siguiente propiedad ›</a>`;
+}
+
+/* --- Números --- */
+const H_ETA = [['nuevo', 'Sin contestar'], ['contactado', 'Contactados'], ['visita', 'Con visita'], ['cerrado', 'Cerrados'], ['descartado', 'Descartados']];
+const GRUPOS = [['Alquiler', ['Alquiler']], ['Compra', ['Compra']], ['Temporal', ['Temporal']], ['Propietarios y otros', ['Vender', 'Poner en alquiler', 'Tasación', 'Otro']], ['Sin definir', ['']]];
+const DEM_B = [['1', '1 dormitorio'], ['2', '2 dormitorios'], ['3', '3 dormitorios'], ['4+', '4 o más']];
+const dormB = (v) => { if (/mono/i.test(v || '')) return '1'; const n = parseInt(String(v || '').replace(/\D/g, ''), 10); return Number.isFinite(n) && n >= 1 ? (n >= 4 ? '4+' : String(n)) : '?'; };
+let hD = {};
+const hDet = (k, x) => { hD[k] = x; return H.det === k ? `<div class="hdet"><span>${esc(x.d || x.t)}</span>${x.ids && x.ids.length ? `<button class="hlk" data-act="hVer" data-v="${k}">Ver ${x.ids.length === 1 ? 'el lead' : 'los ' + x.ids.length} ›</button>` : x.o ? `<a class="hlk" href="#ficha/${encodeURIComponent(x.o)}">Ver ficha ›</a>` : x.h ? `<a class="hlk" href="${x.h}">Abrir ›</a>` : ''}</div>` : ''; };
+// ancho: el nombre va entero arriba de la barra (propiedades y frases largas).
+const hBar = (id, f, ancho) => { const n = (x) => x.ids ? x.ids.length : x.n, m = f[0]?.s === '%' ? 100 : Math.max(1, ...f.map(n)); return `<div class="hbars">${f.map((x, i) => `<button class="hcr ${ancho ? 'nom' : ''} ${H.det === id + i ? 'on' : ''}" data-act="hDet" data-v="${id + i}"><span>${esc(x.t)}</span><span class="hba"><i style="width:${n(x) / m * 100}%"></i></span><b>${n(x)}${x.s || ''}</b></button>${hDet(id + i, x)}`).join('')}</div>`; };
+const hTot = (l) => `<div class="hpan hpad"><p class="hs hlb">Totales generales</p><div class="hk4 tot">${l.map((x, i) => `<button class="${H.det === 't' + i ? 'on' : ''}" data-act="hDet" data-v="t${i}"><b class="${x.c || ''}">${x.ids ? x.ids.length : x.n}</b>${esc(x.t)}</button>`).join('')}</div>${l.map((x, i) => hDet('t' + i, x)).join('')}</div>`;
+function hNum() {
+  hD = {};
+  const all = hLeads(), id = (l) => l.map((p) => p.id), ofs = new Map(); for (const l of S.links) { const o = S.byKey.get(l.property_id + '|' + l.operation); if (o) { if (!ofs.has(l.person_id)) ofs.set(l.person_id, []); ofs.get(l.person_id).push(o); } }
+  const de = (p) => ofs.get(p.id) || [], base = all.filter((p) => !H.op || de(p).some((o) => o.op === H.op)), ms = H.per * 864e5, now = Date.now(), en = (t, a, b) => { const x = now - new Date(t); return x >= a && x < b; };
+  const a = H.per ? base.filter((p) => en(p.created_at, 0, ms)) : base, ant = H.per ? base.filter((p) => en(p.created_at, ms, ms * 2)).length : 0, ids = (f) => id(a.filter(f)), pc = (n) => a.length ? Math.round(n / a.length * 100) : 0;
+  const of = S.offers.filter((o) => !o.p.catalog_archived), ofx = of.filter((o) => !H.op || o.op === H.op), pub = pubOffers(), que = H.per ? `en los últimos ${H.per} días` : 'desde el principio';
+  const sub = `<div class="hseg">${[['leads', 'Leads'], ['props', 'Propiedades'], ['opor', 'Oportunidades']].map(([v, n]) => `<button class="${H.ns === v ? 'on' : ''}" aria-pressed="${H.ns === v}" data-act="hNs" data-v="${v}">${n}</button>`).join('')}</div>`;
+  const fil = `<div class="hfil"><div class="hseg">${[[7, '7 días'], [14, '14'], [30, '30'], [0, 'Todo']].map(([v, n]) => `<button class="${H.per === v ? 'on' : ''}" aria-pressed="${H.per === v}" data-act="hPer" data-v="${v}">${n}</button>`).join('')}</div><label class="hsel">${H.op || 'Todas'}<select data-hop aria-label="Operación">${['', 'Alquiler', 'Venta', 'Temporal'].map((o) => `<option value="${o}" ${H.op === o ? 'selected' : ''}>${o || 'Todas'}</option>`).join('')}</select></label></div>`;
+  if (H.ns === 'leads') {
+    const c = (e) => all.filter((p) => p.estado === e), sin = all.filter(hSin), s = ids(hSin).length;
+    const tot = hTot([{ t: 'Leads', ids: id(all), d: 'Todos los leads cargados' }, { t: 'Sin contestar', ids: id(sin), c: sin.length ? 'am' : 've' }, { t: 'Contactados', ids: id(c('contactado')) }, { t: 'Con visita', ids: id(c('visita')) }, { t: 'Cerrados', ids: id(c('cerrado')) }, { t: 'Seguimiento', ids: id(all.filter(hSeg)), d: 'Toca volver a escribirles hoy' }, { t: 'Hoy', ids: id(all.filter((p) => ofWhen(p, 'hoy'))), d: 'Entraron hoy' }, { t: '7 días', ids: id(all.filter((p) => ofWhen(p, '7'))), d: 'Entraron en los últimos 7 días' }]);
+    // Columnas: días si el período es corto; semanas o meses cuando es "Todo".
+    const d0 = today0(), fch = (d) => d.getDate() + '/' + (d.getMonth() + 1), dias = H.per || Math.max(1, Math.ceil((now - Math.min(now, ...base.map((p) => +new Date(p.created_at)))) / 864e5) + 1), mes = !H.per && dias > 77, paso = H.per === 7 ? 1 : H.per === 14 ? 2 : H.per === 30 ? 5 : 7, cs = [];
+    if (mes) for (let i = Math.min(11, Math.ceil(dias / 30)); i >= 0; i--) { const x = new Date(d0.getFullYear(), d0.getMonth() - i, 1), y = new Date(d0.getFullYear(), d0.getMonth() - i + 1, 1); cs.push([x, y, x.toLocaleDateString('es-AR', { month: 'short' }).replace('.', ''), cap(x.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' }))]); }
+    else for (let i = Math.ceil(dias / paso) - 1; i >= 0; i--) { const z = (n) => new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - n), y = z(i * paso - 1), x = z((i + 1) * paso - 1), u = z(i * paso); cs.push([x, y, fch(u), paso > 1 ? `Del ${fch(x)} al ${fch(u)}` : `El ${fch(u)}`]); }
+    const col = cs.map(([x, y, t, d]) => { const l = id(base.filter((p) => { const z = new Date(p.created_at); return z >= x && z < y; })); return { t, d: `${d}: ${hPl(l.length, 'lead', 'leads')}`, ids: l }; }), mx = Math.max(1, ...col.map((x) => x.ids.length));
+    const og = [...new Set(a.map((p) => p.origen || ''))].map((o) => ({ t: origenName(o), ids: ids((p) => (p.origen || '') === o) })).sort((x, y) => y.ids.length - x.ids.length).slice(0, 8);
+    return sub + tot + fil + `<div class="hk4 k3"><div><b>${a.length}</b>entraron${H.per ? `<small>antes: ${ant}</small>` : ''}</div><div><b class="${s ? 'am' : 've'}">${s}</b>sin contestar</div><div><b>${100 - pc(s)}%</b>contestados</div></div>
+      <h2>Cuándo entraron</h2><div class="hcol">${col.map((x, i) => `<button class="${H.det === 'w' + i ? 'on' : ''}" data-act="hDet" data-v="w${i}" aria-label="${esc(x.d)}"><b>${x.ids.length || ''}</b><i style="height:${x.ids.length / mx * 62}px"></i>${esc(x.t)}</button>`).join('')}</div>${col.map((x, i) => hDet('w' + i, x)).join('')}
+      <h2>En qué etapa están</h2>${hBar('e', H_ETA.map(([e, t]) => ({ t, ids: ids((p) => p.estado === e) })).filter((x) => x.ids.length).map((x) => ({ ...x, d: `${pc(x.ids.length)}% de los que entraron ${que}` })))}
+      <h2>De dónde llegan</h2>${hBar('o', og.map((x) => { const S1 = new Set(x.ids), l = a.filter((p) => S1.has(p.id)); return { ...x, d: `${pc(x.ids.length)}% del total. ${l.filter(hSin).length} sin contestar, ${l.filter((p) => ['visita', 'cerrado'].includes(p.estado)).length} con visita o cierre` }; }))}
+      <h2>Qué buscan</h2>${hBar('b', GRUPOS.map(([t, k]) => ({ t, ids: ids((p) => k.includes(p.interes || '')) })).filter((x) => x.ids.length).map((x) => ({ ...x, d: `${pc(x.ids.length)}% de los que entraron ${que}` })))}`;
+  }
+  if (H.ns === 'props') {
+    const n = (f) => of.filter(f).length, est = [...new Set(ofx.map((o) => o.status))].map((s) => ({ t: s, n: ofx.filter((o) => o.status === s).length })).sort((x, y) => y.n - x.n), ex = pub.map(hEst);
+    const tot = hTot([{ t: 'Ofertas', n: of.length, d: `${physCount(of)} propiedades, algunas en venta y alquiler`, h: '#propiedades' }, { t: 'Alquiler', n: n((o) => o.op === 'Alquiler') }, { t: 'Venta', n: n((o) => o.op === 'Venta') }, { t: 'Temporal', n: n((o) => o.op === 'Temporal') }, { t: 'Disponibles', n: n((o) => o.status === 'Disponible'), c: 've' }, { t: 'Reservadas', n: n((o) => o.status === 'Reservada') }, { t: 'En la web', n: n((o) => o.p.published) }, { t: 'Completas', n: ex.filter((x) => x.ok).length, d: `De ${pub.length} disponibles y reservadas`, h: '#inicio/completar' }]);
+    const top = ofx.map((o) => ({ o, l: a.filter((p) => de(p).includes(o)) })).filter((x) => x.l.length).sort((x, y) => y.l.length - x.l.length), nt = H.mas.top || 8;
+    return sub + tot + fil + `<h2>Las más consultadas</h2><p class="hs">Leads que preguntaron ${que}</p>${top.length ? hBar('p', top.slice(0, nt).map(({ o, l }) => ({ t: o.name, ids: id(l), d: `${o.op} · ${o.status}. ${l.filter(hSin).length} sin contestar` })), true) : '<p class="hs">Ninguna consulta en este período.</p>'}${top.length > nt ? `<button class="hlk" data-act="hMas" data-v="top">Ver ${Math.min(30, top.length - nt)} más</button>` : ''}
+      <h2>En qué situación están</h2>${hBar('s', est.map((x) => ({ ...x, d: `${x.n} de ${ofx.length} ofertas`, h: '#propiedades' })))}
+      <h2>Las menos completas</h2>${hBar('c', ex.filter((x) => !H.op || x.o.op === H.op).sort((x, y) => x.pc - y.pc).slice(0, 6).map((x) => ({ t: x.o.name, n: x.pc, s: '%', d: x.n ? `Le faltan ${hPl(x.n, 'dato', 'datos')}` : 'Sin preguntas pendientes', h: hIr(x.o.key) })), true)}`;
+  }
+  const viejos = (p) => { const l = de(p); return l.length > 0 && l.every((o) => !PUB_OK.includes(o.status)); }, cons = new Set([...ofs].filter(([k]) => all.some((p) => p.id === k)).flatMap(([, l]) => l.map((o) => o.key))), sinC = pub.filter((o) => !cons.has(o.key)), sinZ = pub.filter((o) => !zpOn(o));
+  const vivos = (p) => !['cerrado', 'descartado'].includes(p.estado) && !isProb(p), tot = hTot([{ t: 'Para retomar', ids: id(all.filter(hSeg)), c: 'am', d: 'Ya se les escribió y toca volver a hacerlo' }, { t: 'Ofrecerles otra', ids: id(all.filter((p) => vivos(p) && viejos(p))), d: 'Preguntaron solo por algo que ya no está' }, { t: 'Sin consultas', n: sinC.length, d: sinC.length ? 'Nadie preguntó todavía: ' + pqNom(sinC.map((o) => o.name)) : 'Todas tienen alguna consulta' }, { t: 'Sin Zona Prop', n: sinZ.length, d: 'Disponibles o reservadas sin aviso en Zona Prop', h: '#publicaciones' }]);
+  const op = H.op && H.op !== 'Temporal' ? H.op : 'Alquiler', dm = DEM_B.map(([k, t]) => ({ t, ids: id(a.filter((p) => vivos(p) && de(p).some((o) => o.op === op && dormB(o.d.dormitorios) === k))), n: of.filter((o) => o.op === op && o.status === 'Disponible' && dormB(o.d.dormitorios) === k).length })).filter((x) => x.ids.length || x.n).map((x) => ({ ...x, r: x.ids.length / Math.max(1, x.n) })), mr = Math.max(1, ...dm.map((x) => x.r)), best = [...dm].sort((x, y) => y.r - x.r)[0];
+  return sub + tot + fil + `<h2>Qué piden y qué tenés</h2><p class="hs">${op}. La barra compara las consultas con lo que tenés disponible${H.op ? '' : '. Para ver Venta, elegila arriba'}</p><div class="hbars">${dm.map((x, i) => `<button class="hcr dos ${H.det === 'g' + i ? 'on' : ''}" data-act="hDet" data-v="g${i}"><span><b>${esc(x.t)}</b></span><small>${hPl(x.ids.length, 'persona', 'personas')}, ${hPl(x.n, 'disponible', 'disponibles')}</small><span class="hba"><i style="width:${x.r / mr * 100}%"></i></span></button>${hDet('g' + i, { ...x, d: x.n ? `${Math.round(x.r)} por cada disponible` : 'No tenés ninguna disponible' })}`).join('') || '<p class="hs">Todavía no hay datos.</p>'}</div>
+    ${best && best.ids.length >= 3 && best.r >= 2 ? `<p class="hlee">Conviene captar más de <b>${esc(best.t)}</b>: preguntaron ${hPl(best.ids.length, 'persona', 'personas')} y tenés ${hPl(best.n, 'disponible', 'disponibles')}.</p>` : ''}
+    <h2>Para volver a escribirles</h2>${hBar('n', [{ t: 'Les toca seguimiento', ids: ids(hSeg), d: 'Entraron ' + que }, { t: 'Preguntaron por algo que ya no está', ids: ids((p) => vivos(p) && viejos(p)), d: 'Se les puede ofrecer algo parecido' }], true)}`;
+}
+document.addEventListener('change', (e) => { if (e.target.matches?.('[data-hop]')) { H.op = e.target.value; H.det = null; render(); } });
+
+/* --- Botón de menú del medio: crear, pegar info e ir a cualquier sección --- */
+function openMenu() {
+  const c = (act, ic, t) => `<button data-act="${act}"><i>${ic}</i>${t}</button>`, go = (h, t) => `<a href="${h}">${t}</a>`;
+  openSheet(`<div class="grab"></div><h3>Crear</h3><div class="hcre">${c('newLead', ICON.users, 'Lead')}${c('newProp', ICON.inmo, 'Propiedad')}${c('mVis', ICON.cal, 'Visita')}${c('mInfo', ICON.pen, 'Pegar info')}</div>
+    <h3>Ir a</h3><div class="hira">${go('#rapidas', 'Respuestas rápidas')}<button data-act="mZp">Cuentas Zona Prop</button>${go('#publicaciones', 'Publicaciones')}${go('#faltantes', 'Faltantes')}${go('#propietarios', 'Propietarios')}${go('#externas', 'Captaciones')}${go('#preguntas', 'Preguntas')}<button data-act="laVoz">Importar La Voz</button></div>`);
+}
+function mVisita() {
+  openSheet(`<div class="grab"></div><h3>¿Con quién es la visita?</h3><input class="f" id="mvQ" placeholder="Nombre o teléfono" aria-label="Buscar persona"><div class="hvp" id="mvL"></div>`);
+  const pinta = () => { const q = normTxt($('#mvQ').value.trim()), n = q.replace(/\D/g, ''), l = hLeads().filter((p) => !q || normTxt(p.nombre).includes(q) || (n.length > 3 && String(p.telefono || '').replace(/\D/g, '').includes(n))).slice(0, 8);
+    $('#mvL').innerHTML = l.map((p) => `<button data-p="${esc(p.id)}"><b>${esc(p.nombre || 'Sin nombre')}</b><small>${esc(consultoPor(p) || 'Sin propiedad')}</small></button>`).join('') || '<p class="hs">No encontré a nadie.</p>';
+    document.querySelectorAll('#mvL [data-p]').forEach((b) => { b.onclick = () => openAgendar(S.people.find((p) => p.id === b.dataset.p)); }); };
+  $('#mvQ').oninput = pinta; pinta();
+}
+function mInfo() {
+  openSheet(`<div class="grab"></div><h3>Pegar info</h3><label class="fl">¿De qué propiedad?<select class="f" id="miP"><option value="">Elegir…</option>${S.offers.filter((o) => !o.p.catalog_archived).map((o) => `<option value="${esc(o.key)}">${esc(o.name)} · ${esc(o.op)}</option>`).join('')}</select></label>
+    <label class="fl">Lo que te pasaron<textarea class="f" id="miT" placeholder="Escribí, dictá o pegá: cambios, precio, expensas, requisitos…"></textarea></label><p class="mu" style="margin:-4px 0 0;font-size:13px">Se ordena en la ficha y en los textos a las 8:43, 15:43 y 19:43.</p><button class="btn" id="miOk">Enviar</button>`);
+  $('#miOk').onclick = async () => { const o = S.byKey.get($('#miP').value), t = $('#miT').value.trim(); if (!o) { toast('Elegí la propiedad.', true); return; } if (!t) { toast('Escribí o pegá la info.', true); return; }
+    $('#miOk').disabled = true; if (await run(() => infoPut(o, t), 'Recibido')) closeSheet(); else if ($('#miOk')) $('#miOk').disabled = false; };
+}
+
+// Vuelve a dibujar Inicio sin mover la pantalla de lugar.
+function hRe() { const y = window.scrollY; render(); window.scrollTo(0, y); }
+// Tocar "Inicio" estando en Inicio: vuelve arriba y saca la búsqueda.
+document.addEventListener('click', (e) => { const a = e.target.closest?.('#tabs a[data-tab=inicio]'); if (a && route().view === 'inicio') { H.bus = ''; H.set = null; if (location.hash.slice(1) === 'inicio') { render(); window.scrollTo(0, 0); } } if (e.target.closest?.('.hira a')) closeSheet(); });
 
 // Vidrio líquido en la Ficha: al deslizar, la foto y su color de fondo se mueven más lento que los paneles y se van apagando.
 let pxRaf = 0;
@@ -984,18 +1174,18 @@ function goSec(sec) {
 const infoOf = (o) => S.infoBy.get(o.pid + '|' + o.op) || [];
 const infoPend = (o) => infoOf(o).filter((x) => x.estado === 'pendiente');
 const short = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+async function infoPut(o, texto) {
+  const quien = viewer(), email = S.user?.email || '';
+  const { error } = await sb.from('crm_info_nueva').insert({ property_id: o.pid, operation: o.op, texto, autor: quien, created_by: email });
+  if (error) throw error;
+  // Si lo manda Bernardo, a Uriel le llega el aviso (el mismo mecanismo de siempre).
+  if (quien === 'papa') await sb.from('crm_changes').insert({ property_id: o.pid, operation: o.op, bp_offer_id: o.d.bp_offer_id || '', categoria: 'Info nueva', concepto: 'Info nueva para ordenar', valor_anterior: '', valor_nuevo: short(texto, 80), observaciones: texto.slice(0, 1500), created_by: email });
+}
 async function sendInfo(o) {
   const ta = $('#infoTxt'), texto = (ta?.value || '').trim();
   if (!texto) { toast('Escribí o dictá la info primero.', true); return; }
   const btn = document.querySelector('[data-act=infoSend]'); if (btn) btn.disabled = true;
-  const ok = await run(async () => {
-    const quien = viewer(), email = S.user?.email || '';
-    const { error } = await sb.from('crm_info_nueva').insert({ property_id: o.pid, operation: o.op, texto, autor: quien, created_by: email });
-    if (error) throw error;
-    S.infoSent = o.key; S.infoDraft[o.key] = '';
-    // Si lo manda Bernardo, a Uriel le llega el aviso (el mismo mecanismo de siempre).
-    if (quien === 'papa') await sb.from('crm_changes').insert({ property_id: o.pid, operation: o.op, bp_offer_id: o.d.bp_offer_id || '', categoria: 'Info nueva', concepto: 'Info nueva para ordenar', valor_anterior: '', valor_nuevo: short(texto, 80), observaciones: texto.slice(0, 1500), created_by: email });
-  }, 'Recibido');
+  const ok = await run(async () => { await infoPut(o, texto); S.infoSent = o.key; S.infoDraft[o.key] = ''; }, 'Recibido');
   if (!ok && btn) btn.disabled = false;
 }
 async function dropInfo(id) {
@@ -1186,7 +1376,7 @@ function pqPending() {
 }
 const pqFind = (id) => S.preg.find((x) => x.id === id) || (String(id).startsWith('gap~') ? gapsOf(S.byKey.get(id.split('~').slice(2).join('~')) || {}).find((q) => q.id === id) : null);
 // Qué tan completa está cada ficha (datos que le corresponden y ya están).
-function pqComp(o) { const l = GAPS.filter((g) => g.app(o)), rows = S.pregBy.get(o.key) || [], ok = l.filter((g) => !g.miss(o) || gCerrado(o, g) || rows.some((r) => r.estado !== 'pendiente' && r.respuesta !== 'No sé' && r.pregunta === gapPregunta(g, o))).length, n = l.length + wrExtras(o).length; return { ok, n, pc: Math.floor(ok / n * 100) }; }
+function pqComp(o) { const l = GAPS.filter((g) => g.pr !== 3 && g.app(o)), rows = S.pregBy.get(o.key) || [], ok = l.filter((g) => !g.miss(o) || gCerrado(o, g) || rows.some((r) => r.estado !== 'pendiente' && r.respuesta !== 'No sé' && r.pregunta === gapPregunta(g, o))).length, n = l.length + wrExtras(o).length; return { ok, n, pc: Math.floor(ok / n * 100) }; }
 function pqTotal() { const l = pubOffers(), c = l.map(pqComp), s = (k) => c.reduce((a, x) => a + x[k], 0); return { pc: Math.floor(s('ok') / (s('n') || 1) * 100), full: c.filter((x) => x.pc === 100).length, n: l.length }; }
 const pqBar = (pc) => `<span class="pqbar" role="img" aria-label="${pc}% completo"><i style="width:${pc}%"></i></span>`;
 document.addEventListener('input', (e) => { const t = e.target; if (t && t.matches && t.matches('.pqnum input')) t.value = t.value.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); });
@@ -1969,7 +2159,7 @@ function viewerToggle() {
 }
 function vPersonas() {
   const offer = S.personOffer ? S.byKey.get(S.personOffer) : null;
-  top('Personas', offer ? 'Interesados en ' + offer.name : '', offer ? { back: 'Volver', right: viewerToggle() } : { right: viewerToggle() });
+  top('Personas', offer ? 'Interesados en ' + offer.name : `${hLeads().filter(hSin).length} leads sin contestar`, offer ? { back: 'Volver', right: viewerToggle() } : { right: viewerToggle() });
   const base = S.people;
   const ofResp = (p, k) => k === 'todos' || (p.responsable || '') === k || ((k === 'uriel' || k === 'papa') && p.responsable === 'ambos');
   const nResp = (k) => base.filter((p) => ofResp(p, k)).length;
@@ -2627,14 +2817,15 @@ function vCambios() {
   top('Cambios', 'Qué cambió y cuándo');
   const since = S.chSince ?? (S.chSince = store.get('crm-ch-seen') || '');
   const groups = new Map(), f = S.chWho || 'todos', cnt = (k) => k === 'todos' ? S.changes.length : S.changes.filter((c) => chWho(c) === k).length;
-  for (const c of S.changes.filter((c) => f === 'todos' || chWho(c) === f)) { const k = new Date(c.fecha_registro).toDateString(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
+  const lista = S.changes.filter((c) => f === 'todos' || chWho(c) === f), max = S.chMax || 60;
+  for (const c of lista.slice(0, max)) { const k = new Date(c.fecha_registro).toDateString(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
   const fbar = `<div class="fpanel"><div class="chips opc opfit chfil">${CH_F.map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="chWho" data-v="${k}">${l}<span class="cnt">${cnt(k)}</span></button>`).join('')}</div></div>`;
   $('#main').innerHTML = `<div class="view">${fbar}${groups.size ? [...groups.values()].map((list) => `<p class="lbl">${esc(fmtDay(list[0].fecha_registro))}</p>
-    <div class="list">${list.map((c) => `<a class="item card" ${c.property_id ? `href="#ficha/${encodeURIComponent(c.property_id + '|' + c.operation)}"` : ''}>
+    <div class="list">${list.map((c) => `<a class="item card chc" ${c.property_id ? `href="#ficha/${encodeURIComponent(c.property_id + '|' + c.operation)}"` : ''}>
       <div class="row" style="align-items:flex-start"><p class="t">${esc(c.property_id ? offerName(c.property_id, c.operation) : 'General')}</p><span class="badge" style="font-size:11px">${esc(c.categoria)}</span></div>
       <p class="s">${isNewChange(c, since) ? '<span class="new">Nuevo</span> ' : ''}${esc(c.concepto)}${byLabel(c) ? ' · ' + esc(byLabel(c)) : ''}</p>
       ${c.valor_nuevo ? `<p style="margin:8px 0 0;font-size:14px;line-height:1.45;word-break:break-word">${c.valor_anterior ? `<span style="color:rgba(237,244,246,.6);text-decoration:line-through">${esc(c.valor_anterior.slice(0, 140))}</span>  →  ` : ''}<span style="font-weight:650;color:var(--pe2)">${esc(c.valor_nuevo.slice(0, 220))}</span></p>` : ''}
-    </a>`).join('')}</div>`).join('') : `<p class="empty">${f === 'todos' ? 'Sin cambios registrados.' : 'No hay cambios de esta persona en los últimos registros.'}</p>`}<div style="height:40px"></div></div>`;
+    </a>`).join('')}</div>`).join('') : `<p class="empty">${f === 'todos' ? 'Sin cambios registrados.' : 'No hay cambios de esta persona en los últimos registros.'}</p>`}${lista.length > max ? `<button class="btn2" data-act="chMas">Ver más cambios (${lista.length - max})</button>` : ''}<div style="height:40px"></div></div>`;
   if (S.changes[0]) store.set('crm-ch-seen', S.changes[0].fecha_registro);
 }
 
@@ -2754,101 +2945,8 @@ async function visResultado(v, res) {
   if (ok && res === 'no_fue') openAgendar(p);
 }
 
-/* ---------- gráficos ---------- */
-const ETAPAS = [['nuevo', 'Nuevos'], ['contactado', 'Contactados'], ['visita', 'Con visita'], ['cerrado', 'Cerrados']];
-// Los gráficos cuentan solo clientes: las inmobiliarias no son leads.
+// Se cuentan solo clientes: las inmobiliarias no son leads.
 const clientes = () => S.people.filter((p) => !isInmo(p));
-function chartFunnel() {
-  const c = ETAPAS.map(([k, l]) => [l, clientes().filter((p) => p.estado === k).length]);
-  const max = Math.max(1, ...c.map(([, v]) => v));
-  const body = clientes().length
-    ? `<div class="bars">${c.map(([l, v]) => `<div class="bar" title="${esc(l)}: ${v}"><span class="bl">${esc(l)}</span><span class="bt"><span class="bf" style="display:block;width:${v ? Math.max(3, v / max * 100) : 0}%"></span></span><span class="bv">${v}</span></div>`).join('')}</div>`
-    : '<p class="empty" style="padding:8px 0">Todavía no hay leads cargados. Cuando cargues, vas a ver cuántos hay en cada etapa.</p>';
-  return `<div class="g chart"><h3>Embudo de leads</h3><p class="cs">Cuántas personas hay en cada etapa</p>${body}</div>`;
-}
-// Interesados por propiedad (solo Disponibles y Reservadas). Lista compacta con barras de colores; tocar una fila abre sus interesados.
-const PROP_COLS = ['#86C5A4', '#93B5E1', '#E3B38E', '#B9A6D9', '#DCCB8F', '#8FC6CF', '#DDA7BF', '#B3C98F', '#A6ABDB', '#8EC2B6', '#DFA5A8', '#D4BB91'];
-function chartProps() {
-  const rows = S.offers.filter((o) => PUB_OK.includes(o.status)).map((o) => [o, clientsOf(o).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
-  if (!rows.length) return '';
-  const max = rows[0][1], all = S.homePropsAll, show = all ? rows : rows.slice(0, 10);
-  return `<div class="g chart"><div class="row" style="align-items:flex-end"><div><h3>Interesados por propiedad</h3><p class="cs" style="margin-bottom:0">Disponibles y reservadas · tocá una para ver sus leads</p></div></div>
-    <div class="pbars">${show.map(([o, n], i) => `<button class="pbar" data-act="cardLeads" data-k="${esc(o.key)}" aria-label="${esc(o.name)}: ${n} interesados"><span class="pbl">${esc(o.name)}<small> · ${esc(o.op)}</small></span><span class="pbt"><span style="width:${Math.max(4, n / max * 100)}%;background:${PROP_COLS[i % PROP_COLS.length]}"></span></span><span class="pbv">${n}</span></button>`).join('')}</div>
-    ${rows.length > 10 ? `<button class="link" data-act="homePropsAll" style="margin-top:8px;font-size:13px">${all ? 'Ver menos' : `Ver las ${rows.length}`}</button>` : ''}</div>`;
-}
-const GRUPOS = [
-  ['Compra', ['Compra'], '#4A8FE0'],
-  ['Alquiler', ['Alquiler'], '#D0822A'],
-  ['Temporal', ['Temporal'], '#9B72E8'],
-  ['Propietarios y otros', ['Vender', 'Poner en alquiler', 'Tasación', 'Otro', ''], '#8A9AA0'],
-];
-function chartIntent() {
-  const tot = clientes().length;
-  const cnt = GRUPOS.map(([l, ks, c]) => [l, clientes().filter((p) => ks.includes(p.interes || '')).length, c]);
-  const sub = 'Qué busca cada persona cargada';
-  if (!tot) return `<div class="g chart"><h3>Leads por interés</h3><p class="cs">${sub}</p><p class="empty" style="padding:8px 0">Todavía no hay leads. Cuando cargues, vas a ver cuántos quieren comprar, alquilar o temporal.</p></div>`;
-  const pct = (v) => Math.round(v / tot * 100) + '%';
-  return `<div class="g chart"><div class="row" style="align-items:flex-end"><div><h3>Leads por interés</h3><p class="cs" style="margin-bottom:0">${sub}</p></div><p class="big" style="margin:0">${tot}</p></div>
-    <div class="seg" style="margin-top:14px">${cnt.filter(([, v]) => v).map(([l, v, c]) => `<i title="${esc(l)}: ${v}" style="flex:${v};background:${c}"></i>`).join('')}</div>
-    <div class="leg">${cnt.map(([l, v, c]) => `<div class="lg"><i style="background:${c}"></i><span>${esc(l)}</span><span class="n">${v}</span><span class="pc">${pct(v)}</span></div>`).join('')}</div>
-    ${clientes().some((p) => !p.interes) ? `<p class="mu" style="margin:12px 0 0;font-size:12px">${clientes().filter((p) => !p.interes).length} sin interés definido. Se completa en la ficha de cada persona.</p>` : ''}</div>`;
-}
-
-// De dónde llegan los leads: cuántos por origen y cuántos de ellos ya llegaron a visita o cierre. Tocar una fila abre Personas filtrado.
-const ORIG_COLS = ['#2AA9BC', '#E0A43A', '#7E8CF0', '#58C28A', '#E07F7F', '#B58BE0', '#8FC6CF', '#D4BB91', '#8896A0'];
-function chartOrigen() {
-  const cl = clientes(), tot = cl.length;
-  if (!tot) return '';
-  const m = new Map();
-  for (const p of cl) { const k = p.origen || '__sin'; const r = m.get(k) || { k, n: 0, av: 0 }; r.n++; if (p.estado === 'visita' || p.estado === 'cerrado') r.av++; m.set(k, r); }
-  const rows = [...m.values()].sort((a, b) => b.n - a.n), max = rows[0].n;
-  return `<div class="g chart"><h3>De dónde llegan los leads</h3><p class="cs">Cuántos por origen y cuántos ya tuvieron visita o cierre · tocá uno para verlos</p>
-    <div class="obars">${rows.map((r, i) => `<button class="obar" data-act="goOrig" data-o="${esc(r.k)}" aria-label="${esc(origenName(r.k === '__sin' ? '' : r.k))}: ${r.n} leads">
-      <span class="ol"><i style="background:${ORIG_COLS[Math.min(i, ORIG_COLS.length - 1)]}"></i>${esc(origenName(r.k === '__sin' ? '' : r.k))}</span>
-      <span class="ot"><span style="width:${Math.max(3, r.n / max * 100)}%;background:${ORIG_COLS[Math.min(i, ORIG_COLS.length - 1)]}"></span></span>
-      <span class="on"><b>${r.n}</b><small>${Math.round(r.n / tot * 100)}%</small></span>
-      <span class="os">${r.av ? `${r.av} con visita o cierre` : 'ninguno con visita todavía'}</span></button>`).join('')}</div></div>`;
-}
-// Oferta vs. demanda: personas que consultaron por propiedades de N dormitorios, frente a las propiedades disponibles de esos dormitorios.
-const DEM_B = [['1', '1 dorm.'], ['2', '2 dorm.'], ['3', '3 dorm.'], ['4+', '4+ dorm.'], ['?', 'Sin dato']];
-const dormB = (v) => { const n = parseInt(String(v || '').replace(/\D/g, ''), 10); return Number.isFinite(n) && n >= 1 ? (n >= 4 ? '4+' : String(n)) : '?'; };
-function chartDemanda() {
-  const op = S.demOp === 'Venta' ? 'Venta' : 'Alquiler';
-  const seg = `<div class="segtog" role="group" aria-label="Operación">${['Alquiler', 'Venta'].map((x) => `<button class="${x === op ? 'on' : ''}" data-act="demOp" data-v="${x}">${x}</button>`).join('')}</div>`;
-  const act = clientes().filter((p) => ['nuevo', 'contactado', 'visita'].includes(p.estado));
-  const dem = Object.fromEntries(DEM_B.map(([k]) => [k, new Set()])), sup = Object.fromEntries(DEM_B.map(([k]) => [k, 0]));
-  for (const l of S.links) {
-    if (l.operation !== op) continue;
-    const o = S.byKey.get(l.property_id + '|' + op), p = act.find((x) => x.id === l.person_id);
-    if (o && p) dem[dormB(o.d.dormitorios)].add(p.id);
-  }
-  for (const o of S.offers) if (o.op === op && o.status === 'Disponible') sup[dormB(o.d.dormitorios)]++;
-  const rows = DEM_B.map(([k, l]) => [k, l, dem[k].size, sup[k]]).filter(([, , d, s]) => d || s);
-  const head = `<div class="row" style="align-items:flex-start"><div><h3>Oferta vs. demanda</h3><p class="cs" style="margin-bottom:0">Personas que consultaron vs. propiedades disponibles, por dormitorios</p></div>${seg}</div>`;
-  if (!rows.length) return `<div class="g chart">${head}<p class="empty" style="padding:8px 0">Todavía no hay datos de ${op.toLowerCase()}.</p></div>`;
-  const max = Math.max(1, ...rows.flatMap(([, , d, s]) => [d, s]));
-  const lect = rows.filter(([k, , d, s]) => k !== '?' && d >= 3 && d >= s * 2).sort((a, b) => b[2] / Math.max(1, b[3]) - a[2] / Math.max(1, a[3]))[0];
-  const sob = rows.filter(([k, , d, s]) => k !== '?' && s >= 2 && s > d * 2)[0];
-  const note = lect ? `Hay mucha gente consultando por <b>${esc(lect[1])}</b> (${lect[2]}) y pocas propiedades (${lect[3]}): conviene captar de ese tipo.` : (sob ? `Hay muchas de <b>${esc(sob[1])}</b> (${sob[3]}) para pocas consultas (${sob[2]}).` : 'Oferta y demanda van parejas.');
-  return `<div class="g chart">${head}
-    <div class="dbars">${rows.map(([k, l, d, s]) => `<div class="drow"><div class="dh"><b>${esc(l)}</b><span>${d} ${d === 1 ? 'persona' : 'personas'} · ${s} ${s === 1 ? 'propiedad' : 'propiedades'}</span></div>
-      <span class="dt"><span class="dd" style="width:${d ? Math.max(3, d / max * 100) : 0}%"></span></span><span class="dt"><span class="ds" style="width:${s ? Math.max(3, s / max * 100) : 0}%"></span></span></div>`).join('')}</div>
-    <div class="key"><span><i style="background:#2AA9BC"></i>Consultaron</span><span><i style="background:#E0A43A"></i>Disponibles</span></div>
-    <p class="mu" style="margin:12px 0 0;font-size:13px">${note}</p></div>`;
-}
-function chartWeeks() {
-  const mon = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
-  const cur = mon(new Date()), W = 8;
-  const starts = Array.from({ length: W }, (_, i) => { const x = new Date(cur); x.setDate(x.getDate() - 7 * (W - 1 - i)); return x; });
-  const n = starts.map((st, i) => { const en = i < W - 1 ? starts[i + 1] : new Date(cur.getTime() + 7 * 864e5); return clientes().filter((p) => { const t = new Date(p.created_at); return t >= st && t < en; }).length; });
-  const total = n.reduce((a, b) => a + b, 0), max = Math.max(1, ...n);
-  const lab = (d) => d.getDate() + '/' + (d.getMonth() + 1);
-  const body = total
-    ? `<div class="cols">${n.map((v, i) => `<div class="c" title="Semana del ${lab(starts[i])}: ${v}"><span class="cv">${v || ''}</span><span class="cb ${i === W - 1 ? 'now' : ''} ${v ? '' : 'z'}" style="height:${v ? Math.max(8, v / max * 82) : 3}%"></span></div>`).join('')}</div>
-      <div class="cx">${starts.map((d) => `<span>${lab(d)}</span>`).join('')}</div>`
-    : '<p class="empty" style="padding:8px 0">Todavía no hay leads en las últimas 8 semanas.</p>';
-  return `<div class="g chart"><h3>Leads nuevos por semana</h3><p class="cs">Últimas 8 semanas${total ? ' · ' + n[W - 1] + ' esta semana' : ''}</p>${body}</div>`;
-}
 
 /* ---------- copiar texto ---------- */
 async function copyText(t) {
@@ -3061,7 +3159,7 @@ document.addEventListener('toggle', (e) => { const t = e.target; if (t.matches?.
 document.addEventListener('input', (e) => { if (e.target.id === 'infoTxt') S.infoDraft[e.target.dataset.k] = e.target.value; });
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
-  const act = b.dataset.act, { view, arg } = route(), o = view === 'ficha' ? S.byKey.get(arg) : null;
+  const act = b.dataset.act, { view, arg } = route(), o = view === 'ficha' ? S.byKey.get(arg) : view === 'inicio' && hKey(arg) ? S.byKey.get(hKey(arg)) : null;
   switch (act) {
     case 'back': if (view === 'rapidas') location.hash = 'rapidas'; else if (view === 'personas') { S.personOffer = null; S.fProp = null; render(); } else history.length > 1 ? history.back() : (location.hash = view === 'matches' ? 'inicio' : 'propiedades'); break;
     case 'settings': openSettings(); break;
@@ -3074,21 +3172,30 @@ document.addEventListener('click', async (e) => {
     case 'newLead': openNewLead(view === 'ficha' ? arg : (S.personOffer || '')); break;
     case 'person': openPerson(b.dataset.id); break;
     case 'newProp': openNewProp(); break;
-    case 'goLeads': {
-      const v = b.dataset.v;
-      Object.assign(S, { pf: 'Todos', fResp: 'todos', fInt: 'Todas', fTipo: null, fTag: null, fOrig: null, fInmo: 'cli', fWhen: '', pq: '', personOffer: null, fProp: b.dataset.k || null });
-      if (v === 'sin') S.pf = 'nuevo'; else if (WHEN_L[v]) S.fWhen = v;
-      location.hash = 'personas'; break;
-    }
-    case 'goOrig': Object.assign(S, { pf: 'Todos', fResp: 'todos', fInt: 'Todas', fTipo: null, fTag: null, fOrig: b.dataset.o, fInmo: 'cli', fWhen: '', pq: '', personOffer: null, fProp: null }); location.hash = 'personas'; break;
+    case 'menu': openMenu(); break;
+    case 'mVis': mVisita(); break;
+    case 'mInfo': if (!viewer()) askViewer(mInfo); else mInfo(); break;
+    case 'mZp': Object.assign(S.pubF, { vista: 'zp', cta: '' }); if (view === 'publicaciones') { closeSheet(); render(); } else location.hash = 'publicaciones'; break;
+    case 'hLf': H.lf = b.dataset.v; H.set = null; H.yo.clear(); H.mas = {}; hRe(); break;
+    case 'hVi': H.vi = b.dataset.v; H.yo.clear(); hRe(); break;
+    case 'hAb': H.ab = H.ab === b.dataset.v ? null : b.dataset.v; hRe(); break;
+    case 'hMas': H.mas[b.dataset.v] = (H.mas[b.dataset.v] || 10) + 30; hRe(); break;
+    case 'hWa': { const p = S.people.find((x) => x.id === b.dataset.id); if (!p) break; if (!viewer()) askViewer(() => hWa(p)); else hWa(p); break; }
+    case 'hUndo': { const u = H.undo; if (!u) break; H.undo = null; H.yo.delete(u.id); run(() => savePerson(u.id, u.patch), 'Vuelve a sin contestar'); break; }
+    case 'hCf': H.cf = b.dataset.v; hRe(); break;
+    case 'hTx': H.tx = b.dataset.v; hRe(); break;
+    case 'hQ': H.q = b.dataset.v; S.pqNum = S.pqMul = null; hRe(); if (!b.dataset.s) document.getElementById('hq')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); break;
+    case 'hCarg': { const x = S.byKey.get(b.dataset.k); if (x) { const t = wrText(x), now = new Date().toISOString(), v = viewer(); wrSave(x, { revisada_at: now, revisada_por: v, revisada_texto: t, cargada_at: now, cargada_por: v, cargada_texto: t }, 'Anotada como cargada'); } break; }
+    case 'hNs': H.ns = b.dataset.v; H.det = null; hRe(); break;
+    case 'hPer': H.per = +b.dataset.v; H.det = null; hRe(); break;
+    case 'hDet': H.det = H.det === b.dataset.v ? null : b.dataset.v; hRe(); break;
+    case 'hVer': { const x = hD[b.dataset.v]; if (x) { H.set = { t: x.t, ids: new Set(x.ids) }; H.yo.clear(); H.vi = 'todos'; H.mas = {}; location.hash = 'inicio'; } break; }
     case 'visOpen': openPerson(b.dataset.p); break;
     case 'visConf': { const v = S.visitas.find((x) => x.id === b.dataset.id); if (v) visSet(v.id, { confirmada: !v.confirmada }, v.confirmada ? 'Quedó sin confirmar' : 'Confirmada'); break; }
     case 'visPedir': { const v = S.visitas.find((x) => x.id === b.dataset.id), p = v && S.people.find((x) => x.id === v.person_id); if (p?.telefono) openWa(waLink(p.telefono, visitaMsg(p, v, true))); break; }
     case 'visRes': { const v = S.visitas.find((x) => x.id === b.dataset.id); if (v) visResultado(v, b.dataset.r); break; }
-    case 'scAll': S.scAll = !S.scAll; render(); break;
-    case 'chWho': S.chWho = b.dataset.v; render(); break;
-    case 'demOp': S.demOp = b.dataset.v; render(); break;
-    case 'homePropsAll': S.homePropsAll = !S.homePropsAll; render(); break;
+    case 'chWho': S.chWho = b.dataset.v; S.chMax = 60; render(); break;
+    case 'chMas': S.chMax = (S.chMax || 60) + 60; hRe(); break;
     case 'cardLeads': case 'cardPubs': case 'cardOwner': case 'cardDrive': {
       e.preventDefault(); e.stopPropagation();
       const co = S.byKey.get(b.dataset.k); if (!co) break;
@@ -3139,7 +3246,6 @@ document.addEventListener('click', async (e) => {
     case 'pregAns': { const q = pqFind(b.dataset.id); if (q) pregTap(q, +b.dataset.i); break; }
     case 'pregNum': { const q = pqFind(b.dataset.id); if (q) pregNumOk(q, +b.dataset.i); break; }
     case 'pregMul': { const q = pqFind(b.dataset.id); if (q) pregMulOk(q); break; }
-    case 'pqSkip': S.pqSkip.add(b.dataset.v); S.pqNum = S.pqMul = null; { const y = window.scrollY; render(); const h = document.querySelector('.pqprop'); if (h) window.scrollTo(0, window.scrollY + h.getBoundingClientRect().top - 140); else window.scrollTo(0, y); } break;
     case 'pqEstado': { const o = S.byKey.get(b.dataset.k); if (o) openStatusPick(o); break; }
     case 'pregOtra': { const q = pqFind(b.dataset.id); if (!q) break; S.pqNum = null; const go = () => pregWrite(q); if (!viewer()) askViewer(go); else go(); break; }
     case 'goPreg': location.hash = '#preguntas'; break;
