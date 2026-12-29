@@ -155,7 +155,7 @@ Es la lista que usa la app (`GAPS` en `app.js`) para preguntar. Si el dato no es
 | Venta | escritura, forma de pago | precio, expensas, escritura, forma de pago |
 | Temporario | para cuántas personas, qué incluye | precio por noche, estadía mínima, para cuántas personas, qué incluye |
 
-En la descripción cada dato va en su sección (CARACTERÍSTICAS, AMENITIES, CONDICIONES). No agregar precios ni requisitos donde no estaban.
+En la descripción cada dato va en su sección (CARACTERÍSTICAS, la del lugar —EL HOUSING, EL EDIFICIO…, nunca "Amenities"—, CONDICIONES). No agregar precios ni requisitos donde no estaban.
 
 Al terminar, contarle a Uriel en la respuesta, corto, qué respondieron y qué se cambió.
 
