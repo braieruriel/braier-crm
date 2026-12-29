@@ -155,7 +155,7 @@ Es la lista que usa la app (`GAPS` en `app.js`) para preguntar. Si el dato no es
 | Venta | escritura, forma de pago | precio, expensas, escritura, forma de pago |
 | Temporario | para cuántas personas, qué incluye | precio por noche, estadía mínima, para cuántas personas, qué incluye |
 
-En la descripción cada dato va en su sección (CARACTERÍSTICAS, EL COMPLEJO o EL EDIFICIO, CONDICIONES). No agregar precios ni requisitos donde no estaban.
+En la descripción cada dato va en su sección (CARACTERÍSTICAS, AMENITIES, CONDICIONES). No agregar precios ni requisitos donde no estaban.
 
 Al terminar, contarle a Uriel en la respuesta, corto, qué respondieron y qué se cambió.
 
@@ -181,4 +181,4 @@ Si la info nueva o una respuesta escrita trae alguno de estos datos, cargarlo ta
 
 En la app, la "Respuesta para clientes" ahora se llama **Respuesta de WhatsApp**: es el mismo campo (`condiciones_requisitos`).
 
-Para Tamar, ver "Complejo Tamar" en `docs/formato-descripcion-comercial.md`: los departamentos y lofts llevan EL COMPLEJO (nunca "Amenities" ni "Seguridad") y los dúplex PH están al lado, sin acceso a nada del complejo.
+**Tamar:** antes de tocar un texto, leer "Complejo Tamar" en `docs/formato-descripcion-comercial.md` (la sección es EL COMPLEJO, nunca "Amenities" ni "Seguridad"; los dúplex PH están al lado, sin acceso a nada del complejo).
