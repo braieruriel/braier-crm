@@ -421,7 +421,7 @@ function bandify() {
 
 /* ---------- Inicio (Leads y Estadísticas) y Completar ----------
    Cada una tiene su dirección (#inicio, #inicio/estadisticas, #completar, #completar/<propiedad>): así anda el "atrás" del celular. */
-const H = { lf: 'todos', vi: 'prop', ab: null, mas: {}, yo: new Set(), set: null, undo: null, cf: 'falta', tx: 'ds', cola: null, snap: null, nw: null, dn: null, ns: 'leads', per: 0, op: '', det: null, bus: '' };
+const H = { lf: 'todos', vi: 'prop', ab: null, mas: {}, yo: new Set(), set: null, undo: null, cf: 'falta', ord: ['mas', 'menos', 'nuevas'].includes(store.get('crm-cord')) ? store.get('crm-cord') : 'leads', tx: 'ds', cola: null, snap: null, nw: null, dn: null, ns: 'leads', per: 0, op: '', det: null, bus: '' };
 const hTab = (arg) => /^(estadisticas|numeros)/.test(arg) ? 'num' : 'leads';
 const hIr = (k) => '#completar/' + encodeURIComponent(k);
 const hPl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
@@ -535,7 +535,9 @@ const hEst = (o) => { const Q = pqOf(o, true), n = Q.filter((q) => !hSuma(q)).le
 const hNiv = (n, pc, ok) => ok ? 'v' : n >= 4 || pc < 50 ? 'r' : 'a';
 const N_C = { v: 've', a: 'am', r: 'ro' };
 const hPz = (o, f, t) => hNiv(f[t].length, (t === 'wa' && f.sinWa) || (t === 'ds' && !String(o.desc || '').trim()) ? 0 : 100, hLista(o, f, t));
-const hProps = () => { const n = new Map(S.offers.map((o) => [o.key, clientsOf(o).length])); return pubOffers().sort((a, b) => (a.status === 'Reservada') - (b.status === 'Reservada') || n.get(b.key) - n.get(a.key)).map(hEst); };
+// Orden de la lista de Completar (se recuerda en el celular): más leads, les falta más, les falta menos o las últimas que entraron.
+const H_ORD = { leads: ['Más leads', (a, b) => b.nl - a.nl], mas: ['Falta más', (a, b) => b.n - a.n || a.pc - b.pc], menos: ['Falta menos', (a, b) => !a.n - !b.n || a.n - b.n || b.pc - a.pc], nuevas: ['Últimas', (a, b) => b.t - a.t] };
+const hProps = () => pubOffers().map((o) => ({ ...hEst(o), nl: clientsOf(o).length, t: +new Date(o.p.created_at || 0) || 0 })).sort((a, b) => H_ORD[H.ord][1](a, b) || b.nl - a.nl || a.o.name.localeCompare(b.o.name, 'es'));
 function hComp(key) {
   if (key) { const o = S.byKey.get(key); return o ? hProp(o) : '<p class="empty">No se encontró esta propiedad.</p>'; }
   H.snap = H.nw = null;
@@ -545,7 +547,8 @@ function hComp(key) {
       <div class="hk4">${Object.keys(HT).map((t) => `<div><b class="${li(t) === a.length ? 've' : ''}">${li(t)}<small> de ${a.length}</small></b>${HT[t]}</div>`).join('')}</div></div>
     <p class="hley"><span class="v">Completa</span><span class="a">Falta poco</span><span class="r">Falta mucho</span></p>
     <div class="hseg">${[['falta', 'Incompletas'], ['lista', 'Completas'], ['todas', 'Todas']].map(([k, n]) => `<button class="${H.cf === k ? 'on' : ''}" aria-pressed="${H.cf === k}" data-act="hCf" data-v="${k}">${n} ${g[k].length}</button>`).join('')}</div>
-    <div class="hpan hlis">${l.map(({ o, n, f, ok, pc }) => `<div class="hgr"><a class="hgb hfill n-${hNiv(n, pc, ok)}" style="--p:${pc}%" href="${hIr(o.key)}"><span class="hgt"><b>${esc(o.name)}</b><small>${esc(o.op)}${o.status === 'Reservada' ? ' · <span class="am">Reservada</span>' : ''} · ${pc}% completo${hItems(o).length ? ` · <span class="ve">${hItems(o).length} sin guardar</span>` : ''}</small><span class="hpi">${Object.keys(HT).map((t) => { const y = hLista(o, f, t); return `<i class="n-${hPz(o, f, t)}">${y ? '✓ ' : ''}${HT[t]}</i>`; }).join('')}</span></span><span class="hnu">${ok ? '<b class="ve">✓</b><small>lista</small>' : n ? `<b class="${N_C[hNiv(n, pc)]}">${n}</b><small>${n === 1 ? 'dato falta' : 'datos faltan'}</small>` : '<b class="mu">…</b><small>en revisión</small>'}</span><em>›</em></a></div>`).join('') || '<p class="hs" style="padding:14px 2px">Ninguna en este grupo.</p>'}</div>
+    <div class="hord"><p class="hs">Ordenar por</p><div class="hseg" role="group" aria-label="Ordenar por">${Object.entries(H_ORD).map(([k, [n]]) => `<button class="${H.ord === k ? 'on' : ''}" aria-pressed="${H.ord === k}" data-act="hOrdC" data-v="${k}">${n}</button>`).join('')}</div></div>
+    <div class="hpan hlis">${l.map(({ o, n, f, ok, pc, nl, t }) => `<div class="hgr"><a class="hgb hfill n-${hNiv(n, pc, ok)}" style="--p:${pc}%" href="${hIr(o.key)}"><span class="hgt"><b>${esc(o.name)}</b><small>${esc(o.op)}${o.status === 'Reservada' ? ' · <span class="am">Reservada</span>' : ''} · ${pc}% completo${H.ord === 'leads' ? ' · ' + hPl(nl, 'lead', 'leads') : H.ord === 'nuevas' && t ? ' · entró el ' + new Date(t).toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' }) : ''}${hItems(o).length ? ` · <span class="ve">${hItems(o).length} sin guardar</span>` : ''}</small><span class="hpi">${Object.keys(HT).map((t) => { const y = hLista(o, f, t); return `<i class="n-${hPz(o, f, t)}">${y ? '✓ ' : ''}${HT[t]}</i>`; }).join('')}</span></span><span class="hnu">${ok ? '<b class="ve">✓</b><small>lista</small>' : n ? `<b class="${N_C[hNiv(n, pc)]}">${n}</b><small>${n === 1 ? 'dato falta' : 'datos faltan'}</small>` : '<b class="mu">…</b><small>en revisión</small>'}</span><em>›</em></a></div>`).join('') || '<p class="hs" style="padding:14px 2px">Ninguna en este grupo.</p>'}</div>
     <a class="hlk" href="#preguntas">Ver todas las preguntas juntas ›</a>`;
 }
 const hMk = (k) => '⟦' + k + '⟧';
@@ -3356,6 +3359,7 @@ document.addEventListener('click', async (e) => {
     case 'hWa': { const p = S.people.find((x) => x.id === b.dataset.id); if (!p) break; if (!viewer()) askViewer(() => hWa(p)); else hWa(p); break; }
     case 'hUndo': { const u = H.undo; if (!u) break; H.undo = null; H.yo.delete(u.id); run(() => savePerson(u.id, u.patch), 'Vuelve a sin contestar'); break; }
     case 'hCf': H.cf = b.dataset.v; hRe(); break;
+    case 'hOrdC': H.ord = b.dataset.v; store.set('crm-cord', H.ord); hRe(); break;
     case 'hTx': H.tx = b.dataset.v; hRe(); break;
     case 'hQ': { const r = document.querySelector(`.hqr[data-q="${CSS.escape(b.dataset.v)}"]`); if (!r) break; r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.remove('mira'); void r.offsetWidth; r.classList.add('mira'); r.querySelector('input')?.focus({ preventScroll: true }); break; }
     case 'hA': hTap(b); break;
