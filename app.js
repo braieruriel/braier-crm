@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.71.0';
+const VERSION = '1.72.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -314,7 +314,7 @@ const offerName = (pid, op) => S.byKey.get(pid + '|' + op)?.name || S.props.get(
 let mirarAlVolver = false;
 const reloadSoon = debounce(async () => { const m = mirarAlVolver; mirarAlVolver = false; try { await loadAll(m); sinPisar(); } catch (e) { console.warn(e); } }, 700);
 // Si están escribiendo en Inicio, se espera a que terminen para volver a dibujar: así no se corta lo que escriben.
-const sinPisar = () => { const e = document.activeElement; if (e && e.matches('#gq,#infoTxt,[data-pqn],[data-hd]') && ['inicio', 'ficha'].includes(route().view)) e.addEventListener('blur', () => setTimeout(render, 400), { once: true }); else render(); };
+const sinPisar = () => { const e = document.activeElement; if (e && e.matches('#gq,#infoTxt,[data-pqn],[data-hd]') && ['inicio', 'completar', 'ficha'].includes(route().view)) e.addEventListener('blur', () => setTimeout(render, 400), { once: true }); else render(); };
 
 async function saveOffer(o, fields) {
   tocar('braier_properties'); tocar('crm_offer_details');
@@ -333,7 +333,7 @@ async function run(task, okMsg = 'Guardado') {
 
 /* ---------- ruteo ---------- */
 function route() {
-  const h = decodeURIComponent(location.hash.slice(1) || 'inicio');
+  const h = decodeURIComponent(location.hash.slice(1) || 'inicio').replace(/^inicio\/completar/, 'completar'); // dirección de antes de la 1.72.0
   const [view, ...rest] = h.split('/');
   return { view, arg: rest.join('/') };
 }
@@ -356,10 +356,10 @@ window.addEventListener('popstate', () => {
 function render() {
   if (!S.ready) return;
   const { view, arg } = route();
-  const tabOf = { ficha: 'propiedades', externas: 'propiedades', publicaciones: 'propiedades', faltantes: 'propiedades', propietarios: 'propiedades', rapidas: 'propiedades', matches: 'inicio', preguntas: 'inicio' };
+  const tabOf = { ficha: 'propiedades', externas: 'propiedades', publicaciones: 'propiedades', faltantes: 'propiedades', propietarios: 'propiedades', rapidas: 'propiedades', matches: 'inicio', preguntas: 'completar' };
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (tabOf[view] || view)));
   if (view !== 'cambios') { S.chMax = 60; S.chSince = undefined; S.chWho = 'todos'; }
-  if (view !== 'preguntas' && view !== 'inicio' && view !== 'ficha' && view !== 'rapidas') S.pqNum = null;
+  if (view !== 'preguntas' && view !== 'completar' && view !== 'ficha' && view !== 'rapidas') S.pqNum = null;
   if (!store.get('crm-ch-seen') && S.changes[0]) store.set('crm-ch-seen', S.changes[0].fecha_registro);
   const nNew = view === 'cambios' ? 0 : unseenChanges(), tabC = document.querySelector('#tabs a[data-tab=cambios]');
   if (tabC) { tabC.classList.toggle('has-new', nNew > 0); tabC.dataset.n = nNew > 9 ? '9+' : String(nNew); }
@@ -377,6 +377,7 @@ function render() {
   if (view === 'matches') return vMatches();
   if (view === 'personas') { vPersonas(); $('#top').classList.add('topq'); return bandify(); }
   if (view === 'cambios') { vCambios(); return bandify(); }
+  if (view === 'completar') return vCompletar(arg);
   return vInicio(arg);
 }
 function top(title, sub = '', opts = {}) {
@@ -418,26 +419,32 @@ function bandify() {
   fp.classList.add('topf'); t.classList.add('topx'); t.appendChild(fp); flot();
 }
 
-/* ---------- Inicio: tres pestañas (Leads, Completar y Números) ----------
-   Cada una tiene su dirección (#inicio, #inicio/completar, #inicio/completar/<propiedad>, #inicio/numeros): así anda el "atrás" del celular. */
+/* ---------- Inicio (Leads y Estadísticas) y Completar ----------
+   Cada una tiene su dirección (#inicio, #inicio/estadisticas, #completar, #completar/<propiedad>): así anda el "atrás" del celular. */
 const H = { lf: 'todos', vi: 'prop', ab: null, mas: {}, yo: new Set(), set: null, undo: null, cf: 'falta', tx: 'ds', cola: null, snap: null, nw: null, dn: null, ns: 'leads', per: 0, op: '', det: null, bus: '' };
-const hTab = (arg) => /^completar/.test(arg) ? 'comp' : /^numeros/.test(arg) ? 'num' : 'leads';
-const hKey = (arg) => (/^completar\/(.+)$/.exec(arg) || [])[1] || null;
-const hIr = (k) => '#inicio/completar/' + encodeURIComponent(k);
+const hTab = (arg) => /^(estadisticas|numeros)/.test(arg) ? 'num' : 'leads';
+const hIr = (k) => '#completar/' + encodeURIComponent(k);
 const hPl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
 const hSum = (l, f) => l.reduce((a, x) => a + f(x), 0);
+// Pestaña Completar: la lista de propiedades con lo que les falta, y adentro de cada una sus preguntas.
+function vCompletar(key) {
+  const o = key && S.byKey.get(key);
+  if (!o) top('Completar', `${pubOffers().length} publicaciones`);
+  const h = hComp(key); // también arma el orden de la lista (H.cola)
+  if (o) { const { j, n, otra } = hOrden(o); top(`${j + 1} de ${n}`, '', { back: 'Todas', right: `<span class="hnav"><a class="hx" href="${hIr(otra(-1))}" aria-label="Propiedad anterior">‹</a><a class="hx" href="${hIr(otra(1))}" aria-label="Propiedad siguiente">›</a></span>` }); }
+  $('#main').innerHTML = `<div class="view hview"><div id="hbody">${h}</div></div>`; flot();
+}
 function vInicio(arg = '') {
-  const tab = hTab(arg), k = hKey(arg), t = $('#top');
+  const tab = hTab(arg), t = $('#top');
   t.classList.remove('topq'); t.classList.add('topx');
   t.innerHTML = `<div class="hhd"><div class="brand"><img src="https://braierpropiedades.com/media/ui/logo.png" alt=""><h1>Braier Propiedades</h1></div><button class="gear" data-act="settings" aria-label="Ajustes">${ICON.gear}</button></div>
-    <label class="search hbus ${k ? 'hide' : ''}">${ICON.search}<input id="gq" placeholder="Buscar propiedad o persona" enterkeyhint="search" aria-label="Buscar" value="${esc(H.bus)}"></label>`;
-  const nSin = hLeads().filter(hSin).length, pc = pqTotal().pc;
+    <label class="search hbus">${ICON.search}<input id="gq" placeholder="Buscar propiedad o persona" enterkeyhint="search" aria-label="Buscar" value="${esc(H.bus)}"></label>`;
+  const nSin = hLeads().filter(hSin).length;
   const tb = (id, href, n, sub) => `<a href="${href}" role="tab" aria-selected="${tab === id}" class="${tab === id ? 'on' : ''}"><b>${n}</b>${sub}</a>`;
   $('#main').innerHTML = `<div class="view hview"><div class="htabs" role="tablist" aria-label="Inicio">
       ${tb('leads', '#inicio', 'Leads', nSin ? `<em class="am"><i>${nSin}</i> sin contestar</em>` : '<em class="ve">Todo contestado</em>')}
-      ${tb('comp', '#inicio/completar', 'Completar', `<em class="${N_C[hNiv(0, pc, pc === 100)]}"><i>${pc}%</i> completo</em>`)}
-      ${tb('num', '#inicio/numeros', 'Números', '')}</div>
-    <div id="hbody">${H.bus ? hBuscar() : healthAlert() + (tab === 'comp' ? hComp(k) : tab === 'num' ? hNum() : hVLeads())}</div></div>`;
+      ${tb('num', '#inicio/estadisticas', 'Estadísticas', '')}</div>
+    <div id="hbody">${H.bus ? hBuscar() : healthAlert() + (tab === 'num' ? hNum() : hVLeads())}</div></div>`;
   $('#gq').addEventListener('input', debounce((e) => { H.bus = e.target.value.trim(); $('#hbody').innerHTML = H.bus ? hBuscar() : ''; if (!H.bus) vInicio(route().arg); }, 180));
 }
 function hBuscar() {
@@ -718,20 +725,20 @@ function hPrev(o, { y, f, Q, its, enc }) {
     ${t === 'wa' && li && S.wrOk && paso !== 'cargada' ? `<button class="hlk" data-act="hCarg" data-k="${esc(o.key)}">Ya la cargué en WhatsApp Business</button>` : ''}`}`;
   H.nw = g0; return h;
 }
+const hOrden = (o) => { const C = (H.cola || []).includes(o.key) ? H.cola : hProps().map((x) => x.o.key), j = C.indexOf(o.key); return { j, n: C.length, otra: (d) => C[(j + d + C.length) % C.length] }; };
 function hProp(o) {
   hNuevo(o);
-  const v = hVer(o), e = hEst(o), { f, Q } = e, C = (H.cola || []).includes(o.key) ? H.cola : hProps().map((x) => x.o.key), j = C.indexOf(o.key), otra = (d) => C[(j + d + C.length) % C.length];
+  const v = hVer(o), e = hEst(o), { f, Q } = e, { otra } = hOrden(o);
   // Lo que falta y no tiene pregunta: ya está contestado y espera la próxima pasada, o hay que pedirlo.
   const sin = [...new Set([...f.wa, ...f.ds, ...f.fi].filter((m) => !hPreg(m, Q)).map((m) => m.k === 'largo' ? 'la respuesta de WhatsApp pasa los 1.024 caracteres' : m.n))], s = e.ok ? {} : txSync(o), sig = hIr(otra(1));
   const resto = e.ok ? `<div class="hok"><b class="ve">Todo completo</b><p class="hs">Los cuatro lugares quedaron listos.</p><a class="btn" href="${sig}">Siguiente propiedad ›</a></div>`
     : sin.length || !Q.length ? `<div class="hok gris"><b>${Q.length ? 'Además' : 'No quedan preguntas'}</b>${s.wa || s.ds ? `<p class="hs">Hay datos que ya están cargados en un lado y faltan en otro${sin.length ? ': ' + esc(sin.join(', ')) : ''}.</p><button class="btn" data-act="wrFill" data-k="${esc(o.key)}">Pasarlos a los textos</button>`
       : `<p class="hs">${sin.length ? 'Queda por repasar: ' + esc(sin.join(', ')) + '. ' : ''}Lo ya contestado se pasa a los textos en la próxima pasada (8:43, 11:43, 14:43, 17:43 o 19:43).</p>`}<button class="btn2" data-act="wrAsk" data-k="${esc(o.key)}">Pedir un cambio</button></div>` : '';
-  return `<div class="hnav"><a class="back" data-volver href="#inicio/completar">${ICON.back}Todas</a><span class="hs">${j + 1} de ${C.length}</span><span><a class="hx" href="${hIr(otra(-1))}" aria-label="Propiedad anterior">‹</a><a class="hx" href="${sig}" aria-label="Propiedad siguiente">›</a></span></div>
-    <div id="hcab">${hCab(o, v)}</div>${Q.length ? hForm(o, Q) : ''}${resto}<div id="hprev">${hPrev(o, v)}</div>
+  return `<div id="hcab">${hCab(o, v)}</div>${Q.length ? hForm(o, Q) : ''}${resto}<div id="hprev">${hPrev(o, v)}</div>
     ${infoBox(o)}<a class="btn2" href="${sig}">Siguiente propiedad ›</a>`;
 }
 
-/* --- Números --- */
+/* --- Estadísticas --- */
 const H_ETA = [['nuevo', 'Sin contestar'], ['contactado', 'Contactados'], ['visita', 'Con visita'], ['cerrado', 'Cerrados'], ['descartado', 'Descartados']];
 const GRUPOS = [['Alquiler', ['Alquiler']], ['Compra', ['Compra']], ['Temporal', ['Temporal']], ['Propietarios y otros', ['Vender', 'Poner en alquiler', 'Tasación', 'Otro']], ['Sin definir', ['']]];
 const DEM_B = [['1', '1 dormitorio'], ['2', '2 dormitorios'], ['3', '3 dormitorios'], ['4+', '4 o más']];
@@ -781,30 +788,10 @@ function hNum() {
 }
 document.addEventListener('change', (e) => { if (e.target.matches?.('[data-hop]')) { H.op = e.target.value; H.det = null; render(); } });
 
-/* --- Botón de menú del medio: crear, pegar info e ir a cualquier sección --- */
-function openMenu() {
-  const c = (act, ic, t) => `<button data-act="${act}"><i>${ic}</i>${t}</button>`, go = (h, t) => `<a href="${h}">${t}</a>`;
-  openSheet(`<div class="grab"></div><h3>Crear</h3><div class="hcre">${c('newLead', ICON.users, 'Lead')}${c('newProp', ICON.inmo, 'Propiedad')}${c('mVis', ICON.cal, 'Visita')}${c('mInfo', ICON.pen, 'Pegar info')}</div>
-    <h3>Ir a</h3><div class="hira">${go('#rapidas', 'Respuestas rápidas')}<button data-act="mZp">Cuentas Zona Prop</button>${go('#publicaciones', 'Publicaciones')}${go('#faltantes', 'Faltantes')}${go('#propietarios', 'Propietarios')}${go('#externas', 'Captaciones')}${go('#preguntas', 'Preguntas')}<button data-act="laVoz">Importar La Voz</button></div>`);
-}
-function mVisita() {
-  openSheet(`<div class="grab"></div><h3>¿Con quién es la visita?</h3><input class="f" id="mvQ" placeholder="Nombre o teléfono" aria-label="Buscar persona"><div class="hvp" id="mvL"></div>`);
-  const pinta = () => { const q = normTxt($('#mvQ').value.trim()), n = q.replace(/\D/g, ''), l = hLeads().filter((p) => !q || normTxt(p.nombre).includes(q) || (n.length > 3 && String(p.telefono || '').replace(/\D/g, '').includes(n))).slice(0, 8);
-    $('#mvL').innerHTML = l.map((p) => `<button data-p="${esc(p.id)}"><b>${esc(p.nombre || 'Sin nombre')}</b><small>${esc(consultoPor(p) || 'Sin propiedad')}</small></button>`).join('') || '<p class="hs">No encontré a nadie.</p>';
-    document.querySelectorAll('#mvL [data-p]').forEach((b) => { b.onclick = () => openAgendar(S.people.find((p) => p.id === b.dataset.p)); }); };
-  $('#mvQ').oninput = pinta; pinta();
-}
-function mInfo() {
-  openSheet(`<div class="grab"></div><h3>Pegar info</h3><label class="fl">¿De qué propiedad?<select class="f" id="miP"><option value="">Elegir…</option>${S.offers.filter((o) => !o.p.catalog_archived).map((o) => `<option value="${esc(o.key)}">${esc(o.name)} · ${esc(o.op)}</option>`).join('')}</select></label>
-    <label class="fl">Lo que te pasaron<textarea class="f" id="miT" placeholder="Escribí, dictá o pegá: cambios, precio, expensas, requisitos…"></textarea></label><p class="mu" style="margin:-4px 0 0;font-size:13px">Se ordena en la ficha y en los textos a las 8:43, 15:43 y 19:43.</p><button class="btn" id="miOk">Enviar</button>`);
-  $('#miOk').onclick = async () => { const o = S.byKey.get($('#miP').value), t = $('#miT').value.trim(); if (!o) { toast('Elegí la propiedad.', true); return; } if (!t) { toast('Escribí o pegá la info.', true); return; }
-    $('#miOk').disabled = true; if (await run(() => infoPut(o, t), 'Recibido')) closeSheet(); else if ($('#miOk')) $('#miOk').disabled = false; };
-}
-
 // Vuelve a dibujar Inicio sin mover la pantalla de lugar.
 function hRe() { const y = window.scrollY; render(); window.scrollTo(0, y); }
 // Tocar "Inicio" estando en Inicio: vuelve arriba y saca la búsqueda.
-document.addEventListener('click', (e) => { const a = e.target.closest?.('#tabs a[data-tab=inicio]'); if (a && route().view === 'inicio') { H.bus = ''; H.set = null; if (location.hash.slice(1) === 'inicio') { render(); window.scrollTo(0, 0); } } if (e.target.closest?.('.hira a')) closeSheet(); });
+document.addEventListener('click', (e) => { const a = e.target.closest?.('#tabs a[data-tab=inicio]'); if (a && route().view === 'inicio') { H.bus = ''; H.set = null; if (location.hash.slice(1) === 'inicio') { render(); window.scrollTo(0, 0); } } });
 
 // Vidrio líquido en la Ficha: al deslizar, la foto y su color de fondo se mueven más lento que los paneles y se van apagando.
 let pxRaf = 0;
@@ -1620,7 +1607,7 @@ function pqProps(pend) {
 }
 function vPreguntas() {
   const f = S.pqF, pend = pqPending(), done = S.preg.filter((q) => q.estado !== 'pendiente').sort((a, b) => new Date(b.respondida_at || b.created_at) - new Date(a.respondida_at || a.created_at)), tot = pqTotal();
-  top('Preguntas', pend.length + (pend.length === 1 ? ' pendiente' : ' pendientes'), { back: 'Inicio' });
+  top('Preguntas', pend.length + (pend.length === 1 ? ' pendiente' : ' pendientes'), { back: 'Completar' });
   const chip = (act, v, l, on, n) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}${n != null ? `<span class="cnt">${n}</span>` : ''}</button>`;
   let body;
   if (f.tab === 'done') {
@@ -3348,10 +3335,10 @@ document.addEventListener('toggle', (e) => { const t = e.target; if (t.matches?.
 document.addEventListener('input', (e) => { if (e.target.id === 'infoTxt') S.infoDraft[e.target.dataset.k] = e.target.value; });
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
-  const act = b.dataset.act, { view, arg } = route(), o = view === 'ficha' ? S.byKey.get(arg) : view === 'inicio' && hKey(arg) ? S.byKey.get(hKey(arg)) : null;
+  const act = b.dataset.act, { view, arg } = route(), o = view === 'ficha' ? S.byKey.get(arg) : view === 'completar' && arg ? S.byKey.get(arg) : null;
   switch (act) {
     case 'sheetBack': sheetVolver(); break;
-    case 'back': if (view === 'rapidas') { volver = true; location.hash = 'rapidas'; } else if (view === 'personas') { S.personOffer = null; S.fProp = null; render(); } else history.length > 1 ? history.back() : (location.hash = view === 'matches' ? 'inicio' : 'propiedades'); break;
+    case 'back': if (view === 'completar') { volver = true; location.hash = 'completar'; } else if (view === 'rapidas') { volver = true; location.hash = 'rapidas'; } else if (view === 'personas') { S.personOffer = null; S.fProp = null; render(); } else history.length > 1 ? history.back() : (location.hash = view === 'matches' ? 'inicio' : 'propiedades'); break;
     case 'settings': openSettings(); break;
     case 'op': S.op = b.dataset.v; render(); break;
     case 'pf': S.pf = b.dataset.v; S.personOffer = null; S.fProp = null; break;
@@ -3362,10 +3349,6 @@ document.addEventListener('click', async (e) => {
     case 'newLead': openNewLead(view === 'ficha' ? arg : (S.personOffer || '')); break;
     case 'person': openPerson(b.dataset.id); break;
     case 'newProp': openNewProp(); break;
-    case 'menu': openMenu(); break;
-    case 'mVis': mVisita(); break;
-    case 'mInfo': if (!viewer()) askViewer(mInfo); else mInfo(); break;
-    case 'mZp': Object.assign(S.pubF, { vista: 'zp', cta: '' }); if (view === 'publicaciones') { closeSheet(); render(); } else location.hash = 'publicaciones'; break;
     case 'hLf': H.lf = b.dataset.v; H.set = null; H.yo.clear(); H.mas = {}; hRe(); break;
     case 'hVi': H.vi = b.dataset.v; H.yo.clear(); hRe(); break;
     case 'hAb': H.ab = H.ab === b.dataset.v ? null : b.dataset.v; hRe(); break;
