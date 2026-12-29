@@ -1751,7 +1751,7 @@ const FE = {
   sup_cubierta: { l: 'M2 cubiertos', m2: 'M2 cubiertos' }, sup_total: { l: 'M2 totales', m2: 'M2 totales' }, sup_terreno: { l: 'M2 terreno', m2: 'M2 de terreno' },
   cochera: { l: 'Cochera', o: ['Sin cochera', '1 cubierta', '1 semicubierta', '1 descubierta', '2 cubiertas', '2 descubiertas'], ph: 'Otro caso' },
   antiguedad: { l: 'Antigüedad', o: ['A estrenar', '5', '10', '15', '20', '30', '40', '50'], ph: 'Otra cantidad de años', num: true },
-  disponible_desde: { l: 'Disponible', o: () => ['Inmediato', pqMes(1), pqMes(2), pqMes(3)], ph: 'Otra fecha, ej. 15/01/2027' },
+  disponible_desde: { l: 'Disponibilidad', o: () => ['Inmediato', pqMes(1), pqMes(2), pqMes(3)], ph: 'Otra fecha, ej. 15/01/2027' },
   estado_inmueble: { l: 'Conservación', o: ['A estrenar', 'Reciclado a nuevo', 'Excelente estado', 'Muy buen estado', 'Para refaccionar'], ph: 'Otro' },
   orientacion: { l: 'Orientación', o: ['Frente', 'Contrafrente', 'Lateral', 'Interno'], ph: 'Otra' }, piso: { l: 'Piso', o: ['Planta baja', '1.º', '2.º', '3.º', '4.º', '5.º', '6.º', '7.º', '8.º', '9.º', '10.º'], ph: 'Otro piso' },
   gas: { l: 'Gas', o: ['Gas natural', 'Gas envasado', 'Todo eléctrico (sin gas)'], ph: 'Otro' }, mascotas: { l: 'Mascotas', o: MASC, ph: 'Otra condición' },
@@ -1813,7 +1813,7 @@ function vFicha(key) {
   top('', ''); const t = $('#top'); t.classList.add('topfi');
   t.innerHTML = `<button class="back" data-act="back">${ICON.back}Propiedades</button>${pub ? `<a class="fpill2" href="${hIr(o.key)}" aria-label="${pc}% completa. Abrir en Completar">${pc < 100 ? 'Completar' : 'Completa'}<span class="fring n-${hNiv(0, pc, pc === 100)}" style="--p:${pc}">${pc}%</span></a>` : ''}`;
   const fila = (k) => { const e = fiEst(o, k, f), vacio = k !== 'po' && e.n === 1 && e.t === 'Todavía no hay texto';
-    return `<div class="fro"><button data-act="fiTxt" data-k="${k}"><span class="fic ${FI_T[k][1]}">${FI_I[k]}</span><span class="tx"><b>${FI_T[k][0]}</b><small class="${e.ok ? 've' : e.c || ''}">${esc(e.t)}</small></span></button>${vacio ? (k === 'wa' ? '<button class="cp" data-act="condTpl">Armar</button>' : '<button class="cp" data-act="editWeb" data-k="description" data-l="Descripción comercial">Escribir</button>') : `<button class="cp" data-act="fiCp" data-k="${k}">${ICON.copy}Copiar</button>`}</div>`; };
+    return `<div class="fro"><button data-act="fiTxt" data-k="${k}"><span class="fic ${FI_T[k][1]}">${FI_I[k]}</span><span class="tx"><b>${FI_T[k][0]}</b><span class="fse"><small class="${e.ok ? 've' : e.c || ''}">${esc(e.t)}</small><em class="fver">Ver</em></span></span></button>${vacio ? (k === 'wa' ? '<button class="cp" data-act="condTpl">Armar</button>' : '<button class="cp" data-act="editWeb" data-k="description" data-l="Descripción comercial">Escribir</button>') : `<button class="cp" data-act="fiCp" data-k="${k}">${ICON.copy}Copiar</button>`}</div>`; };
   $('#main').innerHTML = `<div class="view fi ${fBig ? '' : 'nof'}">
     ${fBig ? `<div class="famb" style="--amb:url(${esc(fAmb)})" aria-hidden="true"></div><div class="fhero" style="background-image:url(${esc(fBig)})" aria-hidden="true"></div>` : ''}
     <section class="g fbx fxa">
@@ -1826,7 +1826,7 @@ function vFicha(key) {
     </section>
     <section class="g fbx">${['ds', 'wa', 'po'].map(fila).join('')}</section>
     ${fiInfo(o)}
-    <details class="g fbx fmas" data-d="${esc(key + '|mas')}" ${fOpen(key, 'mas') ? 'open' : ''}><summary class="fro"><span class="fic">${ICON.mas}</span><span class="tx"><b>Más datos</b><small>Comodidades, propietario, notas…</small></span></summary><div class="fmb">
+    <details class="g fbx fmas" data-d="${esc(key + '|mas')}" ${fOpen(key, 'mas') ? 'open' : ''}><summary class="fro"><span class="fic">${ICON.mas}</span><span class="tx"><b>Más datos</b><small>Comodidades, propietario, notas…</small></span><em class="fver" aria-hidden="true"></em></summary><div class="fmb">
       <p class="l">Comodidades${nCom ? ' · ' + nCom : ''}</p><div class="chips" style="flex-wrap:wrap">${COMODIDADES.map((c) => `<button class="chip ${(d.comodidades || []).includes(c) ? 'x-on' : 'x-off'}" data-act="amen" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
       <div>${isRent(o) ? fiRow(o, 'requisitos') + fiRow(o, 'gastos_ingreso') : ''}
       <button class="fli" data-act="pickOwner"><span>Propietario (solo interno)</span><span class="${ownerOf(o) ? 'va' : ''}">${esc(ownerOf(o)?.nombre || (S.ownOk ? 'Sin definir' : 'No disponible'))}</span></button>${fiRow(o, 'notas')}${fiRow(o, 'drive_url')}${fiRow(o, 'doc_url')}
