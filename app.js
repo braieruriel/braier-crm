@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.69.0';
+const VERSION = '1.70.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -337,7 +337,21 @@ function route() {
   const [view, ...rest] = h.split('/');
   return { view, arg: rest.join('/') };
 }
-window.addEventListener('hashchange', () => { closeSheet(true); render(); window.scrollTo(0, 0); flot(); });
+/* Volver atrás: cada pantalla recuerda hasta dónde se había bajado (por dirección), y al volver queda en el mismo lugar.
+   history.state: { v } pantalla ya vista · { sheet, person } hay una hoja abierta encima (así el "atrás" del celular cierra la hoja y no la pantalla). */
+const yDe = new Map(); let hashY = location.hash, volver = false;
+try { history.scrollRestoration = 'manual'; } catch {}
+window.addEventListener('scroll', () => { yDe.set(hashY, window.scrollY); }, { passive: true });
+window.addEventListener('hashchange', () => {
+  const st = history.state, vuelve = volver || !!(st && (st.v || st.sheet)), y = vuelve ? yDe.get(location.hash) || 0 : 0; volver = false;
+  if (!st) history.replaceState({ v: 1 }, '');
+  hashY = location.hash; closeSheet(true); render(); window.scrollTo(0, y); flot();
+  if (st && st.person && S.ready) openPerson(st.person); // desde un lead se tocó su propiedad: al volver, sigue en el lead
+});
+window.addEventListener('popstate', () => {
+  if (location.hash !== hashY || !(history.state && history.state.base)) return; // cambió de pantalla: lo atiende hashchange
+  if ($('#sheet').classList.contains('show')) sheetVolver(); else history.back(); // la hoja ya se había cerrado con un botón: ese paso no cuenta
+});
 
 function render() {
   if (!S.ready) return;
@@ -387,10 +401,11 @@ function flotL() {
 let flotOn = false;
 function flot() {
   const el = $('#flot'); if (!el) return;
-  const ver = $('#top').getBoundingClientRect().bottom < 60, L = ver ? flotL() : [];
-  el.innerHTML = L.map((x, i) => `<span class="fpill"><button data-fl="up">${x.k ? `<small>${esc(x.k)}</small>` : ''}<b>${esc(x.v)}</b></button><button class="fx" data-fl="${i}" aria-label="Quitar ${esc(x.v)}">×</button></span>`).join('');
-  el.classList.toggle('show', !!L.length); flotOn = ver;
+  const ver = $('#top').getBoundingClientRect().bottom < 60, L = ver ? flotL() : [], bk = ver && $('#top .back');
+  el.innerHTML = (bk ? `<button class="back" data-act="back">${bk.innerHTML}</button>` : '') + L.map((x, i) => `<span class="fpill"><button data-fl="up">${x.k ? `<small>${esc(x.k)}</small>` : ''}<b>${esc(x.v)}</b></button><button class="fx" data-fl="${i}" aria-label="Quitar ${esc(x.v)}">×</button></span>`).join('');
+  el.classList.toggle('show', !!L.length || !!bk); flotOn = ver;
 }
+document.addEventListener('click', (e) => { if (e.target.closest?.('[data-volver]')) volver = true; });
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('[data-fl]'); if (!b) return;
   if (b.dataset.fl === 'up') return window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -573,7 +588,7 @@ function hProp(o) {
   const q = Q.find((x) => x.id === H.q) || Q[0], va = q && hVa(q), pos = q ? Q.indexOf(q) : 0, li = hLista(o, f, t), txt = t === 'ds' ? String(o.desc || '').trim() : t === 'wa' ? wrText(o) : '';
   const queda = [['WhatsApp', f.wa], ['Descripción', f.ds], ['Ficha', f.fi.filter((x) => !f.ds.some((y) => y.k === x.k) && !f.wa.some((y) => y.k === x.k))]].filter((x) => x[1].length).map(([a, l]) => `${a}: ${l.map((x) => x.k === 'largo' ? 'pasa los 1.024 caracteres' : x.n).join(', ')}`).join('. ');
   const s = n || e.ok ? {} : txSync(o), pasar = s.wa || s.ds, paso = wrPaso(o);
-  return `<div class="hnav"><a class="hlk" href="#inicio/completar">‹ Todas</a><span class="hs">${j + 1} de ${C.length}</span><span><a class="hx" href="${hIr(otra(-1))}" aria-label="Propiedad anterior">‹</a><a class="hx" href="${hIr(otra(1))}" aria-label="Propiedad siguiente">›</a></span></div>
+  return `<div class="hnav"><a class="back" data-volver href="#inicio/completar">${ICON.back}Todas</a><span class="hs">${j + 1} de ${C.length}</span><span><a class="hx" href="${hIr(otra(-1))}" aria-label="Propiedad anterior">‹</a><a class="hx" href="${hIr(otra(1))}" aria-label="Propiedad siguiente">›</a></span></div>
     <div class="hpan hpad hfill n-${hNiv(n, e.pc, e.ok)}" style="--p:${e.pc}%"><h3>${esc(o.name)}</h3><p class="hs">${esc(o.op)} · <button class="hun" data-act="statusPick">${esc(o.status)}</button> · ${e.pc}% · ${e.ok ? '<span class="ve">todo completo</span>' : n ? `<span class="${N_C[hNiv(n, e.pc)]}">${n === 1 ? 'falta 1 dato' : `faltan ${n} datos`}</span>` : 'sin preguntas, falta un repaso'}</p></div>
     ${q ? `<div class="hq" id="hq"><div class="hlin"><p class="hs">${hSuma(q) ? 'Opcional, para que quede más linda' : n > 1 ? `Dato ${Math.min(pos + 1, n)} de ${n}` : 'Último dato'}</p>${Q.length > 1 ? `<button class="hlk" data-act="hQ" data-s="1" data-v="${esc(Q[(pos + 1) % Q.length].id)}">Saltar ›</button>` : ''}</div>
       <b>${esc(pqText(q.pregunta))}</b><p class="hva">${va ? `Con una respuesta se completa: ${va.map((x) => `<i>${HT[x]}</i>`).join('')}` : 'Claude lo reparte en la próxima pasada'}</p>
@@ -2631,7 +2646,7 @@ function openPerson(id, keep = false) {
         <div class="row" style="gap:8px;margin-top:6px"><select class="f" id="addOf" style="flex:1">${offerOptions()}</select><button type="button" class="btn2" id="addOfBtn" style="width:auto;padding:0 16px">Vincular</button></div></div>
       <button class="btn" type="submit">Guardar cambios</button></form></details>
     <button class="btn2" id="deact" style="color:#FFC9C9">Archivar persona</button>`, { keep });
-  $('#sheet').dataset.person = p.id;
+  $('#sheet').dataset.person = p.id; delete $('#sheet').dataset.lead; history.replaceState({ sheet: 1, person: p.id }, '');
   const again = () => openPerson(p.id, true);
   const wa = $('#pWa'); if (wa) wa.onclick = () => openWaSheet(p);
   const qOn = $('#probOn'); if (qOn) qOn.onclick = async () => { if (await setProb(p, true)) again(); };
@@ -2872,17 +2887,19 @@ function vCambios() {
 
 /* ---------- hojas emergentes ---------- */
 function openSheet(html, { keep = false } = {}) {
-  const ov = $('#ov'), sh = $('#sheet'), y = sh.scrollTop;
-  delete sh.dataset.person;
-  sh.innerHTML = html; ov.classList.remove('hide'); sh.classList.remove('hide'); sh.scrollTop = keep ? y : 0;
+  const ov = $('#ov'), sh = $('#sheet'), y = sh.scrollTop, abierta = sh.classList.contains('show'), lead = abierta && (sh.dataset.person || sh.dataset.lead);
+  delete sh.dataset.person; delete sh.dataset.lead; if (lead) sh.dataset.lead = lead; // abierta desde un lead: "Volver" lleva de nuevo al lead
+  if (!(history.state && history.state.sheet)) { history.replaceState({ v: 1, base: 1 }, ''); history.pushState({ sheet: 1 }, ''); } else if (history.state.person) history.replaceState({ sheet: 1 }, '');
+  sh.innerHTML = html.replace('<div class="grab"></div>', `<div class="shb"><button type="button" class="back" data-act="sheetBack">${ICON.back}Volver</button><span class="grab"></span></div>`); ov.classList.remove('hide'); sh.classList.remove('hide'); sh.scrollTop = keep ? y : 0;
   requestAnimationFrame(() => { ov.classList.add('show'); sh.classList.add('show'); });
 }
 function closeSheet(instant = false) {
   const ov = $('#ov'), sh = $('#sheet');
   ov.classList.remove('show'); sh.classList.remove('show');
-  const done = () => { ov.classList.add('hide'); sh.classList.add('hide'); sh.innerHTML = ''; };
+  const done = () => { if (sh.classList.contains('show')) return; ov.classList.add('hide'); sh.classList.add('hide'); sh.innerHTML = ''; };
   if (instant) done(); else setTimeout(done, 300);
 }
+function sheetVolver() { const l = $('#sheet').dataset.lead; if (l && S.people.some((p) => p.id === l)) openPerson(l); else closeSheet(); }
 $('#ov').addEventListener('click', () => closeSheet());
 function openEdit({ title, value = '', multi = false, hint = '', placeholder = '', mode = '', onSave }) {
   openSheet(`<div class="grab"></div><h3>${esc(title)}</h3>
@@ -3202,7 +3219,8 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act, { view, arg } = route(), o = view === 'ficha' ? S.byKey.get(arg) : view === 'inicio' && hKey(arg) ? S.byKey.get(hKey(arg)) : null;
   switch (act) {
-    case 'back': if (view === 'rapidas') location.hash = 'rapidas'; else if (view === 'personas') { S.personOffer = null; S.fProp = null; render(); } else history.length > 1 ? history.back() : (location.hash = view === 'matches' ? 'inicio' : 'propiedades'); break;
+    case 'sheetBack': sheetVolver(); break;
+    case 'back': if (view === 'rapidas') { volver = true; location.hash = 'rapidas'; } else if (view === 'personas') { S.personOffer = null; S.fProp = null; render(); } else history.length > 1 ? history.back() : (location.hash = view === 'matches' ? 'inicio' : 'propiedades'); break;
     case 'settings': openSettings(); break;
     case 'op': S.op = b.dataset.v; render(); break;
     case 'pf': S.pf = b.dataset.v; S.personOffer = null; S.fProp = null; break;
