@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.72.0';
+const VERSION = '1.73.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -81,6 +81,9 @@ const ICON = {
   waLogo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>',
   inmo: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V4.5L14 3v18M14 9h6v12M2.5 21h19"/><path d="M7.5 8h3M7.5 12h3M7.5 16h3" stroke-linecap="round"/></svg>',
   cal: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>',
+  doc: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM9 12h6M9 16h6"/></svg>',
+  lista: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M12 6h8M12 12h8M12 18h8"/></svg>',
+  mas: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
   copy: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>',
   users: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14c2.2.2 3.7 1.6 4.2 4"/></svg>',
   drive: '<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.3 3h7.4l6.3 11H14.6z" fill="#FFBA00"/><path d="M8.3 3L2 14l3.7 6.4L12 9.4z" fill="#1FA463"/><path d="M5.7 20.4h12.6L22 14H9.4z" fill="#4285F4"/></svg>',
@@ -327,7 +330,7 @@ async function saveDetail(o, patch) {
 }
 async function run(task, okMsg = 'Guardado') {
   const desde = tocadas.length;
-  try { await task(); for (const [t, borra] of tocadas.slice(desde)) tocar(t, borra); toast(typeof okMsg === 'function' ? okMsg() : okMsg); await loadAll(); render(); return true; }
+  try { await task(); for (const [t, borra] of tocadas.slice(desde)) tocar(t, borra); const m = typeof okMsg === 'function' ? okMsg() : okMsg; if (m) toast(m); await loadAll(); render(); return true; }
   catch (e) { console.warn(e); toast(errMsg(e), true); return false; }
 }
 
@@ -371,7 +374,8 @@ function render() {
   if (view === 'faltantes') { vFalt(); return bandify(); }
   if (view === 'propietarios') { vOwners(); return bandify(); }
   if (view === 'rapidas') { if (arg) return vRapida(arg); vRapidas(); return bandify(); }
-  if (view === 'ficha') { const [fk, sec] = arg.split('/'); vFicha(fk); if (sec) setTimeout(() => goSec(sec), 60); return; }
+  if (view === 'ficha') { const [fk, sec] = arg.split('/'); vFicha(fk); // la parte (cond, desc, datos) se abre una sola vez y sale de la dirección
+    if (sec) { const y = yDe.get(hashY); history.replaceState(history.state || { v: 1 }, '', '#ficha/' + encodeURIComponent(fk)); hashY = location.hash; yDe.set(hashY, y || 0); const o = S.byKey.get(fk); if (o) setTimeout(() => fiAbre(o, sec), 60); } return; }
   if (view === 'externas') { vExternas(); return bandify(); }
   if (view === 'preguntas') { vPreguntas(); return bandify(); }
   if (view === 'matches') return vMatches();
@@ -381,7 +385,7 @@ function render() {
   return vInicio(arg);
 }
 function top(title, sub = '', opts = {}) {
-  $('#top').classList.remove('topx', 'topq');
+  $('#top').classList.remove('topx', 'topq', 'topfi');
   $('#top').innerHTML = `${opts.back ? `<button class="back" data-act="back">${ICON.back}${esc(opts.back)}</button>` : ''}
     <div class="tt"><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>
     ${opts.right || ''}`;
@@ -436,7 +440,7 @@ function vCompletar(key) {
 }
 function vInicio(arg = '') {
   const tab = hTab(arg), t = $('#top');
-  t.classList.remove('topq'); t.classList.add('topx');
+  t.classList.remove('topq', 'topfi'); t.classList.add('topx');
   t.innerHTML = `<div class="hhd"><div class="brand"><img src="https://braierpropiedades.com/media/ui/logo.png" alt=""><h1>Braier Propiedades</h1></div><button class="gear" data-act="settings" aria-label="Ajustes">${ICON.gear}</button></div>
     <label class="search hbus">${ICON.search}<input id="gq" placeholder="Buscar propiedad o persona" enterkeyhint="search" aria-label="Buscar" value="${esc(H.bus)}"></label>`;
   const nSin = hLeads().filter(hSin).length;
@@ -518,7 +522,7 @@ const hResp = (o, g) => (S.pregBy.get(o.key) || []).some((r) => r.estado !== 'pe
 function hFalta(o) {
   const it = (g) => ({ k: g.k, n: g.n }), a = wrAudit(o), ds = dsFalta(o).map(it);
   const fi = GAPS.filter((g) => g.f && g.pr !== 3 && g.app(o) && g.miss(o) && !gCerrado(o, g) && !hResp(o, g)).map(it);
-  const wa = a.st === 'falta' ? GAPS.filter((g) => (g.wa || (!g.ds && g.f)) && g.pr !== 3 && g.app(o) && g.miss(o) && !gCerrado(o, g)).map(it) : a.l.map((i) => ({ k: i.k === 'num' ? 'num-' + i.w.k : i.k === 'linea' ? 'linea-' + normTxt(i.t).replace(/[^a-z0-9]+/g, '-') : i.k, n: i.t, i }));
+  const wa = a.st === 'falta' ? GAPS.filter((g) => !g.po && (g.wa || (!g.ds && g.f)) && g.pr !== 3 && g.app(o) && g.miss(o) && !gCerrado(o, g)).map(it) : a.l.map((i) => ({ k: i.k === 'num' ? 'num-' + i.w.k : i.k === 'linea' ? 'linea-' + normTxt(i.t).replace(/[^a-z0-9]+/g, '-') : i.k, n: i.t, i }));
   const we = [...ds, ...fi.filter((x) => H_WEB.includes(x.k) && !ds.some((y) => y.k === x.k))];
   return { ds, wa, fi, we, sinWa: a.st === 'falta' };
 }
@@ -528,7 +532,7 @@ const hPreg = (x, Q) => Q.find((q) => q.gap && q.gap.k === x.k) || Q.find((q) =>
 // A qué piezas va un dato. Null: lo reparte Claude en la próxima pasada.
 function hVa(q) {
   const g = q.gap ? GAPS.find((x) => x.k === q.gap.k) : null; if (!g) return q.gap ? ['wa'] : null;
-  return ['ds', 'wa', 'fi', 'we'].filter((t) => t === 'fi' ? g.f : t === 'wa' ? g.wa || !g.ds : t === 'ds' ? g.ds : g.ds || H_WEB.includes(g.k));
+  return ['ds', 'wa', 'fi', 'we'].filter((t) => t === 'fi' ? g.f : t === 'wa' ? !g.po && (g.wa || !g.ds) : t === 'ds' ? g.ds : g.ds || H_WEB.includes(g.k));
 }
 const hEst = (o) => { const Q = pqOf(o, true), n = Q.filter((q) => !hSuma(q)).length, f = hFalta(o), ok = !n && Object.keys(HT).every((t) => hLista(o, f, t)); return { o, n, f, ok, Q, pc: ok ? 100 : Math.min(99, pqComp(o).pc) }; };
 // Verde: completa. Amarillo: falta poco. Rojo: falta mucho (4 datos o más, o menos de la mitad cargada).
@@ -576,8 +580,8 @@ function hVista(o, t, f, Q) {
     return s.split('\n').map((l) => { const h = hu(t === 'wa' ? wrHtml(l) : esc(l), f[t]); return `<p class="${t === 'ds' && dsHead(l) ? 'hti' : ''}">${l.trim() && nuevas.has(l) ? `<mark>${h}</mark>` : h}</p>`; }).join('') + (libre.length ? `<p class="hti">Falta también</p>${libre.map((m) => `<p>${hHueco(m, Q)}</p>`).join('')}` : '');
   }
   const val = (g) => String((g.w === 'o' ? o.price : o.d[g.f]) || '').trim(), mk = (g, v) => (nw.fi || []).includes(g.k) ? `<mark>${esc(v)}</mark>` : esc(v), falta = (g) => f.fi.find((m) => m.k === g.k);
-  if (t === 'fi') return `<button class="hfr" data-act="statusPick"><span>situación</span><span>${esc(o.status)}</span></button>` + GAPS.filter((g) => g.f && g.app(o)).map((g) => { const m = falta(g), v = val(g), q = m && hPreg(m, Q), txt = g.f === 'dormitorios' || g.f === 'antiguedad' ? fmtTile(g.f, v) : /^sup_/.test(g.f) && v ? miles(v) + ' m²' : v;
-    const ed = g.w === 'o' ? 'data-act="editPrice"' : PICKED.has(g.f) ? `data-act="pick" data-k="${g.f}"` : `data-act="${['requisitos', 'gastos_ingreso'].includes(g.f) ? 'editDT' : 'editD'}" data-k="${g.f}" data-l="${esc(cap(g.n))}"`;
+  if (t === 'fi') return `<button class="hfr" data-act="statusPick"><span>situación</span><span>${esc(o.status)}</span></button>` + GAPS.filter((g) => g.f && g.app(o)).map((g) => { const m = falta(g), v = val(g), q = m && hPreg(m, Q), txt = g.f === 'dormitorios' || g.f === 'antiguedad' ? fmtTile(g.f, v) : /^sup_/.test(g.f) && v ? feM2(v) : v;
+    const ed = `data-act="fe" data-k="${g.f}"`;
     return `<button class="hfr" ${m && q ? `data-act="hQ" data-v="${esc(q.id)}"` : ed}><span>${esc(g.n)}</span><span class="${m ? 'fa' : ''}">${m ? 'Falta' : v ? mk(g, short(txt, 90)) : 'Está en el texto'}</span></button>`; }).join('');
   const foto = fotoUrl(o.pid, 760, 360), D = String(o.desc || '').replace(PROX, '').trim(), nd = new Set(nw.ds || []);
   const chips = H_WEB.slice(1).map(wrGapF).filter((g) => g.app(o)).map((g) => { const m = f.we.find((x) => x.k === g.k), v = val(g); return m ? hHueco(m, Q) : v && !gVacio(v) && g.fr(v, o) ? `<span>${mk(g, g.fr(v, o))}</span>` : ''; }).join('');
@@ -663,7 +667,7 @@ function hRow(o, q) {
   const num = u ? `<label class="hnm">${ns.length === 1 && !/^Poner/.test(u.t) ? `<span>${esc(u.t)}</span>` : ''}${post ? '' : `<span>${u.num === 'USD' ? 'USD' : '$'}</span>`}<input data-hd="n" ${k} inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="${u.num === 'años' ? 3 : 13}" placeholder="${u.num === 'años' ? 'Ej: 12' : post ? 'Número' : 'Monto'}" aria-label="${esc(q.pregunta)}" value="${esc(d.n || '')}">${post ? `<span>${u.num}</span>` : ''}</label>` : '';
   const txt = os.filter((x) => x.txt), abre = txt.length ? txt.map((x) => ch('w', x.t, d.w === x.t, 'wri', x.t)).join('') : ch('w', '~', d.w === '~', 'wri', q.multi ? 'Agregar otra…' : 'Otra…');
   return `<div class="hqr ${it ? 'ok' : ''}" data-q="${esc(q.id)}"><b>${esc(pqText(q.pregunta))}</b>
-    <small>${nose ? `<em>${esc(pqWho(nose.respondida_por))} puso "No sé" ${pqAgo(nose.respondida_at || nose.created_at)}.</em> ` : ''}${va ? 'Completa ' + va.map((x) => HT[x]).join(', ') : 'Claude la reparte en la próxima pasada'}</small>
+    <small>${nose ? `<em>${esc(pqWho(nose.respondida_por))} puso "No sé" ${pqAgo(nose.respondida_at || nose.created_at)}.</em> ` : ''}${q.gap && q.gap.po ? 'Completa los datos para los portales' : va ? 'Completa ' + va.map((x) => HT[x]).join(', ') : 'Claude la reparte en la próxima pasada'}</small>
     <div class="hcs">${num}${ns.length > 1 ? ns.map((x) => ch('u', x.t, u === x, 'uni')).join('') : ''}${os.filter((x) => !x.num && !x.txt).map((x) => { const m = q.multi && x.v && !x.no && !x.dir; return ch(m ? 'm' : 't', x.t, m ? (d.m || []).includes(x.t) : d.t === x.t); }).join('')}${abre}</div>
     ${d.w ? `<textarea data-hd="x" ${k} rows="2" placeholder="Escribí o dictá" aria-label="Tu respuesta">${esc(d.x || '')}</textarea>` : ''}</div>`;
 }
@@ -724,7 +728,7 @@ function hPrev(o, { y, f, Q, its, enc }) {
     ${t === 'wa' && txt ? `<p class="hs" style="text-align:right">${wrLen(txt)} de 1.024 caracteres${its.length ? '' : paso === 'cargada' ? ' · <span class="ve">ya está en WhatsApp Business</span>' : paso === 'cambio' ? ' · <span class="am">cambió: actualizala en WhatsApp</span>' : ''}</p>` : ''}
     ${its.length ? '' : `<div class="hbt">${t === 'fi' ? `<button class="btn ${li ? 'wa' : ''}" data-act="share">Compartir ficha</button><a class="btn2" href="#ficha/${encodeURIComponent(o.key)}">Abrir la ficha</a>`
       : t === 'we' ? (o.p.published ? `<a class="btn ${li ? 'wa' : ''}" href="${esc(webLink(o))}" target="_blank" rel="noopener">Ver en la web</a>` : `<a class="btn2" href="#ficha/${encodeURIComponent(o.key)}/pub">Está oculta en la web. Abrir la ficha</a>`)
-      : `${txt ? `<button class="${li ? 'btn wa' : 'btn2'}" data-act="copyTxt" data-k="${t === 'ds' ? 'description' : 'condiciones_requisitos'}">${ICON.copy}${li ? 'Copiar' : 'Copiar así'}</button>` : ''}${t === 'ds' ? '<button class="btn2" data-act="editWeb" data-k="description" data-l="Descripción comercial">Editar a mano</button>' : txt ? '<button class="btn2" data-act="editDT" data-k="condiciones_requisitos" data-l="Respuesta para clientes">Editar a mano</button>' : '<button class="btn2" data-act="condTpl">Revisar y guardar el borrador</button>'}`}</div>
+      : `${txt ? `<button class="${li ? 'btn wa' : 'btn2'}" data-act="copyTxt" data-k="${t === 'ds' ? 'description' : 'condiciones_requisitos'}">${ICON.copy}${li ? 'Copiar' : 'Copiar así'}</button>` : ''}${t === 'ds' ? '<button class="btn2" data-act="editWeb" data-k="description" data-l="Descripción comercial">Editar a mano</button>' : txt ? '<button class="btn2" data-act="editDT" data-k="condiciones_requisitos" data-l="Respuesta de WhatsApp">Editar a mano</button>' : '<button class="btn2" data-act="condTpl">Revisar y guardar el borrador</button>'}`}</div>
     ${t === 'wa' && li && S.wrOk && paso !== 'cargada' ? `<button class="hlk" data-act="hCarg" data-k="${esc(o.key)}">Ya la cargué en WhatsApp Business</button>` : ''}`}`;
   H.nw = g0; return h;
 }
@@ -795,6 +799,40 @@ document.addEventListener('change', (e) => { if (e.target.matches?.('[data-hop]'
 function hRe() { const y = window.scrollY; render(); window.scrollTo(0, y); }
 // Tocar "Inicio" estando en Inicio: vuelve arriba y saca la búsqueda.
 document.addEventListener('click', (e) => { const a = e.target.closest?.('#tabs a[data-tab=inicio]'); if (a && route().view === 'inicio') { H.bus = ''; H.set = null; if (location.hash.slice(1) === 'inicio') { render(); window.scrollTo(0, 0); } } });
+
+/* ---------- Deslizar entre pestañas (1.73.0) ----------
+   En las cinco pantallas del menú, pasar el dedo de costado lleva a la de al lado. No corre con una hoja abierta, adentro de una propiedad,
+   sobre algo que se desliza solo (filas de filtros), donde se está escribiendo ni desde el borde (ahí el iPhone usa el gesto para volver). */
+const TABS = ['inicio', 'propiedades', 'personas', 'completar', 'cambios'];
+const swTab = () => { const { view, arg } = route(); return S.ready && (view === 'inicio' || !arg) && !$('#sheet').classList.contains('show') ? TABS.indexOf(view) : -1; };
+const swLibre = (e, tope) => { for (; e && e !== tope; e = e.parentElement) { if (e === document.activeElement && e.matches('input,textarea,[contenteditable]')) return false; if (e.scrollWidth > e.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return false; } return true; };
+let sw = null;
+const swPone = (x, tr = '') => { const m = $('#main'); m.style.transition = tr; m.style.transform = x == null ? '' : `translate3d(${x}px,0,0)`; m.style.opacity = x == null ? '' : String(1 - Math.min(0.6, Math.abs(x) / innerWidth)); };
+const swQuieto = () => document.documentElement.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.addEventListener('touchstart', (e) => {
+  if (sw && sw.sale) return; sw = null; const i = swTab(), t = e.touches[0]; if (i < 0 || e.touches.length > 1 || t.clientX < 26 || t.clientX > innerWidth - 26 || !e.target.closest('#main,#top')) return;
+  if (!swLibre(e.target, document.body) || String(getSelection() || '')) return; sw = { i, x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, on: false };
+  // Se escucha en lo que se tocó: si la pantalla se vuelve a dibujar a mitad del gesto, eso ya no está en la página pero igual avisa.
+  const el = e.target, fin = (x) => { el.removeEventListener('touchmove', swMueve); el.removeEventListener('touchend', fin); el.removeEventListener('touchcancel', fin); swFin(x); };
+  el.addEventListener('touchmove', swMueve, { passive: true }); el.addEventListener('touchend', fin); el.addEventListener('touchcancel', fin);
+}, { passive: true });
+const swMueve = (e) => {
+  if (!sw || sw.sale) return; if (e.touches.length > 1) { if (sw.on) swPone(0, 'transform .18s,opacity .18s'); sw = null; return; }
+  const t = e.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+  if (!sw.on) { if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return; if (Math.abs(dx) < Math.abs(dy) * 1.6) { sw = null; return; } sw.on = true; }
+  sw.dx = dx; const hay = TABS[sw.i + (dx < 0 ? 1 : -1)]; if (!swQuieto()) swPone(hay ? dx : dx * 0.22);
+};
+const swFin = (e) => {
+  if (!sw || sw.sale) return; const { i, dx, on, t } = sw; if (!on) { sw = null; return; }
+  const d = dx < 0 ? 1 : -1, a = TABS[i + d], va = a && e.type === 'touchend' && (Math.abs(dx) > innerWidth * 0.28 || (Math.abs(dx) > 45 && Date.now() - t < 280));
+  const limpia = () => { swPone(null); sw = null; }, q = swQuieto();
+  if (!va) { sw = null; if (q) return limpia(); swPone(0, 'transform .2s ease-out,opacity .2s'); setTimeout(() => { if (!sw) swPone(null); }, 220); return; }
+  sw.sale = true; const ir = () => {
+    window.addEventListener('hashchange', () => { if (q) return limpia(); swPone(d * innerWidth * 0.35); void $('#main').offsetWidth; swPone(0, 'transform .22s cubic-bezier(.2,.8,.3,1),opacity .22s'); setTimeout(limpia, 240); }, { once: true });
+    volver = true; location.hash = a; // como al volver: cada pestaña queda donde se la dejó
+  };
+  if (q) return ir(); swPone(-d * innerWidth * 0.6, 'transform .13s ease-in,opacity .13s'); setTimeout(ir, 130);
+};
 
 // Vidrio líquido en la Ficha: al deslizar, la foto y su color de fondo se mueven más lento que los paneles y se van apagando.
 let pxRaf = 0;
@@ -1199,7 +1237,7 @@ function zpEdit(o) {
 
 /* ---------- Faltantes: qué le falta a cada propiedad para estar lista ---------- */
 const DESC_MIN = 200; // menos caracteres = descripción muy corta
-const FAL_C = [{ k: 'desc', n: 'Descripción comercial' }, { k: 'cond', n: 'Respuesta para clientes' }, { k: 'drive', n: 'Fotos en Drive' }, { k: 'web', n: 'Fotos en la web' }];
+const FAL_C = [{ k: 'desc', n: 'Descripción comercial' }, { k: 'cond', n: 'Respuesta de WhatsApp' }, { k: 'drive', n: 'Fotos en Drive' }, { k: 'web', n: 'Fotos en la web' }];
 const falOffers = () => pubOffers();
 function falGet(o, k) {
   if (k === 'desc') { const t = String(o.desc || '').trim(); return !t ? { st: 'falta', t: 'Falta', s: 'Sin texto' } : t.length < DESC_MIN ? { st: 'corta', t: 'Muy corta', s: t.length + ' letras' } : dsFalta(o).length ? { st: 'corta', t: 'Incompleta', s: 'Falta ' + pqNom(dsFalta(o).map((g) => g.n)) } : { st: 'ok', t: 'Lista', s: '' }; }
@@ -1306,16 +1344,8 @@ function numCheck(o) {
 
 /* ---------- Ficha editable ---------- */
 const STATUS_OPTS = (op) => op === 'Venta' ? ['Disponible', 'Reservada', 'Vendida', 'A confirmar', 'Suspendida'] : ['Disponible', 'Reservada', 'Alquilada', 'A confirmar', 'Suspendida'];
-const TILES = [['tipo', 'Tipo'], ['zona', 'Barrio'], ['dormitorios', 'Dormitorios'], ['banos', 'Baños'], ['sup_cubierta', 'Sup. cubierta (m²)'], ['sup_terreno', 'Terreno (m²)'], ['cochera', 'Cochera'], ['antiguedad', 'Antigüedad'], ['disponible_desde', 'Disponible desde']];
 const TIPOS = ['Departamento', 'Dúplex', 'PH', 'Casa', 'Loft', 'Local comercial', 'Oficina', 'Galpón', 'Predio comercial', 'Predio industrial', 'Terreno'];
-const OPTS = {
-  tipo: { t: 'Tipo de propiedad', cols: 2, o: TIPOS.map((v) => [v, v]) },
-  zona: { t: 'Barrio', cols: 2, o: ZONAS.map((v) => [v, v]) },
-  dormitorios: { t: 'Dormitorios', cols: 3, o: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6+', '6 o más'], ['Monoambiente', 'Monoambiente', true]] },
-  banos: { t: 'Baños', cols: 3, o: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5+', '5 o más']] },
-};
 const MASC = ['Acepta', 'Acepta mascota chica', 'Consultar', 'No acepta'];
-const PICKED = new Set(['tipo', 'zona', 'dormitorios', 'banos', 'cochera', 'antiguedad']);
 const SHOW = {
   antiguedad: (v) => /^\d+$/.test(v) ? v + (v === '1' ? ' año' : ' años') : v,
   dormitorios: (v) => v === '6+' ? '6 o más' : v,
@@ -1324,13 +1354,6 @@ const SHOW = {
   sup_terreno: (v) => /^[\d.,]+$/.test(v) ? v + ' m²' : v,
 };
 const fmtTile = (k, v) => v ? (SHOW[k] ? SHOW[k](v) : v) : '';
-const DETAIL_LABEL = { expensas: 'Expensas', requisitos: 'Requisitos y garantías', gastos_ingreso: 'Gastos de ingreso', deposito: 'Depósito', mascotas: 'Mascotas', contrato: 'Duración del contrato', ajuste: 'Ajuste', disponible_desde: 'Disponible desde (Inmediato o fecha, ej. 15/01)', drive_url: 'Enlace a la carpeta de Drive', doc_url: 'Enlace al documento comercial', notas: 'Notas internas' };
-const SEC_ID = { desc: 'sec-description', cond: 'sec-condiciones_requisitos' };
-function goSec(sec) {
-  const el = document.getElementById(SEC_ID[sec]); if (!el) return;
-  el.scrollIntoView({ block: 'center' });
-  el.classList.add('secflash'); setTimeout(() => el.classList.remove('secflash'), 1800);
-}
 /* ---------- Info nueva: lo que Bernardo/Uriel pasan por texto o voz; Claude lo ordena después ---------- */
 const infoOf = (o) => S.infoBy.get(o.pid + '|' + o.op) || [];
 const infoPend = (o) => infoOf(o).filter((x) => x.estado === 'pendiente');
@@ -1393,7 +1416,7 @@ const plural = (v, a, b) => /^\d+$/.test(v) ? v + ' ' + (v === '1' ? a : b) : v;
    k: dato · n: cómo se nombra · pr: prioridad · app: a qué propiedades les corresponde · q: pregunta · lt: título cuando van juntas
    op: opciones de un toque (v = lo que se guarda; num = pide número; txt = escribir; no = no tiene) · multi: se eligen varias
    f: campo de la ficha · w: 'o' si es dato de la oferta (web) · fis: mismo dato para venta y alquiler
-   re: cómo se reconoce en un texto (no: renglones que no cuentan) · wa / ds: va sí o sí en la respuesta de WhatsApp / en la descripción
+   re: cómo se reconoce en un texto (no: renglones que no cuentan) · wa / ds: va sí o sí en la respuesta de WhatsApp / en la descripción · po: solo lo piden los portales
    fr: el renglón que se escribe en los textos · sec: sección de la descripción (car, ame, cond) · miss: le falta */
 const GAPS = [
   { k: 'precio', n: 'precio', pr: 1, f: 'price_label', w: 'o', app: () => true, miss: (o) => gVacio(o.price), lt: '¿Qué precio tienen?', q: (o) => o.op === 'Venta' ? '¿Cuál es el precio de venta?' : o.op === 'Temporal' ? '¿Cuánto sale por noche?' : '¿Cuánto es el alquiler por mes?',
@@ -1418,24 +1441,29 @@ const GAPS = [
   { k: 'equip', n: 'equipamiento', pr: 2, fis: true, multi: true, app: (o) => isViv(o) && !isTemp(o), re: /placar|aire acond|\baires?\b|split|calefac|radiador|caldera|amoblad|mobiliario|radiante|salamandra/i, ds: true, fr: lista, lt: '¿Qué tienen adentro?', q: () => '¿Qué tiene adentro?', op: () => [...ops('Placares', 'Aire acondicionado', 'Calefacción por radiadores', 'Calefactor', 'Muebles de cocina', 'Amoblado'), { t: 'Nada de eso', no: true }] },
   { k: 'edif', n: 'el edificio o complejo', pr: 2, fis: true, edi: true, multi: true, app: enEdif, re: /ascensor|seguridad|guardia|\bSUM\b|pileta|piscina|c[aá]maras|terraza (com[uú]n|de uso)|port[oó]n autom/i, ds: true, sec: 'ame', fr: (v, o) => v[0] === '=' ? v.slice(1) : (o.d.tipo === 'Dúplex' ? 'Complejo con ' : 'Edificio con ') + wrLow(lista(v)), lt: '¿Qué tiene el edificio?', q: () => '¿Qué tiene el edificio o complejo?', op: () => [...ops('Ascensor', 'Seguridad 24 h', 'Cámaras', 'Pileta', 'SUM', 'Terraza común'), { t: 'Nada de eso', no: true }] },
   { k: 'incl', n: 'qué incluye', pr: 2, multi: true, app: isTemp, re: /wi-?fi|internet|starlink|\btv\b|ropa de cama|vajilla/i, wa: true, ds: true, fr: lista, lt: '¿Qué incluyen?', q: () => '¿Qué incluye la estadía?', op: () => ops('WiFi', 'TV', 'Ropa de cama y toallas', 'Vajilla completa', 'Aire acondicionado') },
-  { k: 'gas', n: 'qué gas tiene', pr: 2, fis: true, app: (o) => isViv(o) && !isTemp(o), re: /\bgas\b|ecogas|(todo|totalmente) el[eé]ctric/i, wa: true, ds: true, fr: (v) => v, lt: '¿Qué gas tienen?', q: () => '¿Qué gas tiene?', op: () => [...ops('Gas natural', 'Gas envasado'), { t: 'Todo eléctrico', v: 'Todo eléctrico (sin gas)' }] },
+  { k: 'gas', n: 'qué gas tiene', pr: 2, f: 'gas', fis: true, miss: (o) => gVacio(o.d.gas), app: (o) => isViv(o) && !isTemp(o), re: /\bgas\b|ecogas|(todo|totalmente) el[eé]ctric/i, wa: true, ds: true, fr: (v) => v, lt: '¿Qué gas tienen?', q: () => '¿Qué gas tiene?', op: () => [...ops('Gas natural', 'Gas envasado'), { t: 'Todo eléctrico', v: 'Todo eléctrico (sin gas)' }] },
   { k: 'serv', n: 'qué paga aparte el inquilino', pr: 2, multi: true, app: (o) => isRent(o) && !isNave(o), re: /servicios|epec|ecogas/i, no: /servicios subterr/i, wa: true, soloWa: true, fr: (v) => wrLow(lista(v)), lt: '¿Qué paga aparte el inquilino?', q: () => 'Además del alquiler y las expensas, ¿qué paga el inquilino?', op: () => ops('Luz', 'Gas', 'Agua', 'Rentas', 'Municipal') },
   { k: 'mascotas', n: 'mascotas', pr: 2, f: 'mascotas', app: (o) => o.op !== 'Venta' && isViv(o), miss: (o) => gVacio(o.d.mascotas), lt: '¿Aceptan mascotas?', q: () => '¿Acepta mascotas?', op: () => [{ t: 'Sí', v: 'Acepta' }, { t: 'Solo chica', v: 'Acepta mascota chica' }, { t: 'No', v: 'No acepta' }, { t: 'Se consulta en cada caso', v: 'Consultar' }] },
   { k: 'contrato', n: 'contrato', pr: 2, f: 'contrato', app: isRent, miss: (o) => gVacio(o.d.contrato) && !/contrato de \d/i.test(wrText(o)), lt: '¿De cuánto es el contrato?', q: () => '¿De cuántos meses es el contrato?', op: () => [...ops('24 meses', '36 meses'), { t: 'Otro plazo', txt: true, save: true }] },
   { k: 'ajuste', n: 'cada cuánto se ajusta', pr: 2, f: 'ajuste', app: isRent, miss: (o) => gVacio(o.d.ajuste) && !/ajuste[^\n]*(ipc|icl)/i.test(wrText(o)), lt: '¿Cómo se ajusta el alquiler?', q: () => '¿Cada cuánto y con qué índice se ajusta?', op: () => [...ops('Trimestral IPC', 'Trimestral ICL'), { t: 'Otro ajuste', txt: true, save: true }] },
   { k: 'ingreso', n: 'gastos de ingreso', pr: 2, f: 'gastos_ingreso', app: isRent, miss: (o) => gVacio(o.d.gastos_ingreso) && !/gesti[oó]n[^\n]*\d/i.test(wrText(o)), lt: '¿Qué se paga para ingresar?', q: () => '¿Qué tiene que pagar el inquilino para ingresar?',
     op: () => [{ t: 'Primer mes + escribanía + gestión 5%', v: 'Primer mes de alquiler, escribanía y gestión de ingreso (5% del contrato)' }, { t: 'Otra cosa', txt: true, save: true }] },
-  { k: 'escritura', n: 'escritura', pr: 2, app: (o) => o.op === 'Venta', miss: (o) => wrMiss(o, 'escritura'), re: /escritura|boleto/i, ds: true, sec: 'cond', fr: (v) => v, lt: '¿Tienen escritura?', q: () => '¿Tiene escritura?',
-    op: () => [{ t: 'Tiene escritura', v: 'Tiene escritura' }, { t: 'Cesión de boleto', v: 'Se vende por cesión de boleto (todavía no tiene escritura)' }, { t: 'Otro caso', txt: true }] },
-  { k: 'pago', n: 'forma de pago', pr: 2, multi: true, app: (o) => o.op === 'Venta', re: /contado|permuta|financia|cuotas|propuestas|forma de pago/i, wa: true, ds: true, sec: 'cond', fr: (v) => 'Forma de pago: ' + wrLow(lista(v)), lt: '¿Cómo se puede pagar?', q: () => '¿Cómo se puede pagar?', op: () => [...ops('Contado', 'Permuta', 'Financiación', 'Se escuchan propuestas')] },
+  { k: 'escritura', n: 'escritura', pr: 2, f: 'escritura', app: (o) => o.op === 'Venta', miss: (o) => gVacio(o.d.escritura), re: /escritura|boleto/i, ds: true, sec: 'cond', fr: (v) => /^cesi[oó]n de boleto$/i.test(v) ? 'Se vende por cesión de boleto (todavía no tiene escritura)' : v, lt: '¿Tienen escritura?', q: () => '¿Tiene escritura?',
+    op: () => [...ops('Tiene escritura', 'Cesión de boleto'), { t: 'Otro caso', txt: true, save: true }] },
+  { k: 'pago', n: 'forma de pago', pr: 2, f: 'forma_pago', multi: true, app: (o) => o.op === 'Venta', miss: (o) => gVacio(o.d.forma_pago), re: /contado|permuta|financia|cuotas|propuestas|forma de pago/i, wa: true, ds: true, sec: 'cond', fr: (v) => 'Forma de pago: ' + wrLow(lista(v)), lt: '¿Cómo se puede pagar?', q: () => '¿Cómo se puede pagar?', op: () => [...ops('Contado', 'Permuta', 'Financiación', 'Se escuchan propuestas')] },
   { k: 'estadia', n: 'estadía mínima', pr: 2, app: isTemp, miss: (o) => wrMiss(o, 'estadia'), lt: '¿Cuál es la estadía mínima?', q: () => '¿Cuántas noches como mínimo?', op: () => [...ops('2 noches', '3 noches', '7 noches'), { t: 'Otra', txt: true }] },
   { k: 'rubro', n: 'para qué rubros sirve', pr: 2, app: isLocal, re: /rubro|\bapto\b|gastron/i, wa: true, ds: true, fr: (v) => v, lt: '¿Para qué rubros sirven?', q: () => '¿Para qué rubros sirve?', op: () => [...ops('Apto para cualquier rubro', 'Apto para todo menos gastronomía', 'Apto para oficina o consultorio'), { t: 'Otro', txt: true }] },
   { k: 'altura', n: 'altura', pr: 2, fis: true, app: isNave, re: /altura|m de alto/i, ds: true, fr: (v) => 'Altura libre: ' + v, lt: '¿Qué altura tienen?', q: () => '¿Qué altura libre tiene?', op: () => [...ops('6 m', '7 m', '8 m', '10 m'), { t: 'Otra', txt: true }] },
   { k: 'fuerza', n: 'qué luz tiene', pr: 2, fis: true, app: isNave, re: /trif[aá]sic|monof[aá]sic|\bkva\b|\bkw\b/i, ds: true, fr: (v) => v, lt: '¿Qué luz tienen?', q: () => '¿Tiene luz trifásica?', op: () => [{ t: 'Sí, trifásica', v: 'Luz trifásica' }, { t: 'No, común', v: 'Luz monofásica' }, { t: 'Hay que pedirla', v: 'Luz trifásica a gestionar' }] },
   { k: 'lmed', n: 'frente y fondo', pr: 2, app: isLote, re: /\d\s*(?:m\s*)?[x×]\s*\d|metros de frente/i, ds: true, fr: () => '', lt: '¿Cuánto miden de frente y fondo?', q: () => '¿Cuánto mide de frente y de fondo?', op: () => [{ t: 'Poner las medidas', txt: true }] },
   { k: 'antig', n: 'antigüedad', pr: 1, f: 'antiguedad', fis: true, app: (o) => !isLote(o), re: /antig[uü]edad|a estrenar|\baños\b/i, no: /contrato|garant/i, ds: true, fr: (v) => /^\d+$/.test(v) ? 'Antigüedad: ' + plural(v, 'año', 'años') : v, miss: (o) => gVacio(o.d.antiguedad) && !sabe(o, 'antig') && !/a estrenar/i.test(o.name), lt: '¿Qué antigüedad tienen?', q: () => '¿Cuántos años tiene?', op: () => [{ t: 'A estrenar', v: 'A estrenar' }, { t: 'Poner los años', num: 'años', fmt: String }] },
-  { k: 'orient', n: 'frente o contrafrente', pr: 3, fis: true, app: (o) => o.d.tipo === 'Departamento', re: /al frente|contrafrente|lateral|intern[oa]s?\b|vistas?\b/i, ds: true, fr: (v) => v, lt: '¿Frente o contrafrente?', q: () => '¿Da al frente o al contrafrente?', op: () => [{ t: 'Al frente', v: 'Ubicado al frente' }, { t: 'Contrafrente', v: 'Ubicado al contrafrente' }, { t: 'Interno', v: 'Departamento interno' }] },
-  { k: 'estado', n: 'en qué estado está', pr: 3, fis: true, app: (o) => (isViv(o) && !isTemp(o)) || isLocal(o), re: /a estrenar|reciclad|refaccion|\bestado\b|poco uso|nunca habitad|categor[ií]a|modern|calidad/i, no: /estado jur/i, ds: true, fr: (v) => v, lt: '¿En qué estado están?', q: () => '¿En qué estado está?', op: () => ops('A estrenar', 'Reciclado a nuevo', 'Excelente estado', 'Muy buen estado', 'Para refaccionar') },
+  { k: 'orient', n: 'frente o contrafrente', pr: 2, f: 'orientacion', fis: true, app: (o) => o.d.tipo === 'Departamento', miss: (o) => gVacio(o.d.orientacion), re: /al frente|contrafrente|lateral|intern[oa]s?\b|vistas?\b/i, ds: true, fr: (v) => ({ Frente: 'Ubicado al frente', Contrafrente: 'Ubicado al contrafrente', Lateral: 'Ubicado al lateral', Interno: 'Departamento interno' })[v] || v, lt: '¿Frente o contrafrente?', q: () => '¿Da al frente o al contrafrente?', op: () => [{ t: 'Al frente', v: 'Frente' }, ...ops('Contrafrente', 'Lateral', 'Interno')] },
+  { k: 'estado', n: 'en qué estado está', pr: 2, f: 'estado_inmueble', fis: true, miss: (o) => gVacio(o.d.estado_inmueble), app: (o) => (isViv(o) && !isTemp(o)) || isLocal(o), re: /a estrenar|reciclad|refaccion|\bestado\b|poco uso|nunca habitad|categor[ií]a|modern|calidad/i, no: /estado jur/i, ds: true, fr: (v) => v, lt: '¿En qué estado están?', q: () => '¿En qué estado está?', op: () => ops('A estrenar', 'Reciclado a nuevo', 'Excelente estado', 'Muy buen estado', 'Para refaccionar') },
+  // Solo para los portales (po): se guardan en la ficha y no van en ningún texto.
+  { k: 'ambn', n: 'ambientes', pr: 2, f: 'ambientes', fis: true, po: true, app: (o) => isViv(o) && !isTemp(o) && !/^monoamb/i.test(o.d.dormitorios || ''), miss: (o) => gVacio(o.d.ambientes), lt: '¿Cuántos ambientes?', q: () => '¿Cuántos ambientes tiene, contando el living?', op: () => ops('2', '3', '4', '5', '6') },
+  { k: 'total', n: 'm² totales', pr: 2, f: 'sup_total', fis: true, po: true, app: (o) => !isTemp(o) && !isLote(o) && o.d.tipo !== 'Casa' && !/^Predio/.test(o.d.tipo || ''), miss: (o) => gVacio(o.d.sup_total), lt: '¿Cuántos m² totales?', q: () => '¿Cuántos m² totales tiene, con balcón y patio?', op: () => [{ t: 'Poner los m²', num: 'm²', fmt: String }] },
+  { k: 'piso', n: 'en qué piso está', pr: 2, f: 'piso', fis: true, po: true, app: (o) => o.d.tipo === 'Departamento' && !isTemp(o), miss: (o) => gVacio(o.d.piso), lt: '¿En qué piso están?', q: () => '¿En qué piso está?', op: () => [...ops('Planta baja', '1.º', '2.º', '3.º', '4.º'), { t: 'Otro piso', txt: true, save: true }] },
+  { k: 'cred', n: 'si es apta para crédito', pr: 2, f: 'apto_credito', fis: true, po: true, app: (o) => o.op === 'Venta' && (isViv(o) || isLocal(o)), miss: (o) => gVacio(o.d.apto_credito), lt: '¿Son aptas para crédito?', q: () => '¿Se puede comprar con crédito hipotecario?', op: () => [...ops('Sí', 'No'), { t: 'Hay que consultarlo', v: 'Consultar' }] },
   { k: 'dest', n: 'lo mejor que tiene', pr: 3, fis: true, multi: true, app: (o) => isViv(o) || isLocal(o), re: /lumino|vista|tranquil|silencios|amplio|amplia|pr[oó]xim|cerca|a metros|pleno centro/i, ds: true, fr: lista, lt: '¿Qué es lo mejor que tienen?', q: () => '¿Qué es lo mejor que tiene?', op: () => [...ops('Muy luminoso', 'Linda vista', 'Tranquilo', 'Ambientes amplios', 'Cerca de comercios y transporte'), { t: 'Contarlo', txt: true }] },
 ];
 /* ---------- Textos: qué dice y qué le falta a cada uno ----------
@@ -1447,7 +1475,7 @@ const txIn = (g, t) => !g.re || txLines(g, t).length > 0;
 const sibsOf = (o) => pubOffers().filter((x) => x.pid === o.pid && x.key !== o.key);
 const sabe = (o, k) => { const g = GAPS.find((x) => x.k === k); return [o, ...(g.fis ? sibsOf(o) : [])].some((x) => txIn(g, wrText(x)) || txIn(g, x.desc)); };
 for (const g of GAPS) if (!g.miss) g.miss = (o) => !sabe(o, g.k);
-const gUse = (g) => { const a = [g.wa || !g.ds ? 'WhatsApp' : '', ...(g.ds || g.w === 'o' ? ['descripción', 'web'] : [])].filter(Boolean); return 'Va a ' + (a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : a[0]); };
+const gUse = (g) => { if (g.po) return 'Va a los datos para los portales'; const a = [g.wa || !g.ds ? 'WhatsApp' : '', ...(g.ds || g.w === 'o' ? ['descripción', 'web'] : [])].filter(Boolean); return 'Va a ' + (a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : a[0]); };
 // Ya contestada con algo que cierra el tema ("No tiene", o ya aplicada por Claude): no se vuelve a pedir en los textos.
 const gRow = (o, g) => (S.pregBy.get(o.key) || []).find((r) => r.estado !== 'pendiente' && r.pregunta === g.q(o) && r.respuesta !== 'No sé');
 const gCerrado = (o, g) => { const r = gRow(o, g); return !!r && (r.estado === 'aplicada' || /^(no tiene|nada de eso|sin cochera)/i.test(r.respuesta || '')) || (g.k === 'pago' && wrDejado(o, wrLineaQ('forma de pago'))); };
@@ -1707,85 +1735,185 @@ function pregNumOk(q, i) {
   S.pqNum = null; const v = x.fmt ? x.fmt(+raw) : '$' + pqMiles(raw), go = () => answerPregunta(q, q.gap ? v : x.t + ': ' + v, q.gap ? v : undefined, true);
   if (!viewer()) askViewer(go); else go();
 }
-function pregBox(o) {
-  const Q = pqOf(o, true); if (!Q.length) return '';
-  const k = 'f|' + o.key, all = S.pqOpen.has(k), c = pqComp(o);
-  return `<div class="g pregbox"><p class="lbl">✍️ Para completarla (${Q.length})</p><div class="pqtot in"><p><b>${c.pc}%</b> de los datos completos</p>${pqBar(c.pc)}</div>${pqTextos(o)}</div>
-    ${hForm(o, all ? Q : Q.filter((q, i) => i < 3 || hItem(q, hDr(o)[q.id])))}${!all && Q.length > 3 ? `<button class="scall" data-act="pqOpen" data-v="${esc(k)}">Ver las ${Q.length} preguntas ›</button>` : ''}`;
-}
 function openStatusPick(o) {
   openSheet(`<div class="grab"></div><h3>Estado</h3><div class="g" style="padding:2px 16px">${STATUS_OPTS(o.op).map((s) => `<button class="lrow" data-st="${esc(s)}"><span>${esc(s)}</span>${s === o.status ? '<span class="mu">Actual</span>' : ''}</button>`).join('')}</div>`);
   document.querySelectorAll('[data-st]').forEach((b) => { b.onclick = () => { closeSheet(); if (b.dataset.st !== o.status) run(() => saveOffer(o, { commercial_status: b.dataset.st }), 'Estado guardado. Se ve en la web.'); }; });
 }
-// Una línea con lo principal (el detalle se abre con "Editar").
-function datosLine(d) {
-  const bits = [d.tipo, d.zona, d.dormitorios && fmtTile('dormitorios', d.dormitorios) + (/^monoamb/i.test(d.dormitorios) ? '' : d.dormitorios === '1' ? ' dormitorio' : ' dormitorios'),
-    d.banos && fmtTile('banos', d.banos) + (d.banos === '1' ? ' baño' : ' baños'), d.sup_cubierta && fmtTile('sup_cubierta', d.sup_cubierta), d.sup_terreno && 'terreno ' + fmtTile('sup_terreno', d.sup_terreno),
-    d.cochera && !/^sin cochera$/i.test(d.cochera) && (/^(s[ií]|cochera)/i.test(d.cochera) ? 'Cochera' : 'Cochera: ' + d.cochera), d.antiguedad && fmtTile('antiguedad', d.antiguedad)].filter(Boolean);
-  return bits.join(' · ');
+/* ---------- Ficha compacta (1.73.0) ----------
+   Una sola pantalla corta: la foto, los datos (cada uno se cambia con un toque), Compartir, los tres textos para copiar e Info nueva.
+   Las preguntas viven solo en Completar: acá queda el anillo con el % que lleva ahí.
+   FE: cómo se edita cada dato. l etiqueta · o opciones de un toque · n botones grandes de número · ph otro valor escrito · m2 metros · multi varias · ta texto largo · url enlace */
+const FE = {
+  price_label: { l: (o) => o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler', ph: 'USD 110.000 o $500.000', h: 'Se ve así en la web. Si lo dejás vacío dice "Consultar precio".' },
+  expensas: { l: 'Expensas', o: ['No paga', 'Consultar'], ph: 'El monto, ej. 120.000' },
+  tipo: { l: 'Tipo', o: TIPOS, ph: 'Otro tipo' }, zona: { l: 'Barrio' }, lugar: { l: 'Dirección' }, nombre: { l: 'Título' },
+  dormitorios: { l: 'Dormitorios', n: true, o: ['1', '2', '3', '4', '5', '6+', 'Monoambiente'] }, ambientes: { l: 'Ambientes', n: true, o: ['1', '2', '3', '4', '5', '6', '7', '8+'] }, banos: { l: 'Baños', n: true, o: ['1', '2', '3', '4', '5+'] },
+  sup_cubierta: { l: 'Cubiertos', m2: 'Metros cubiertos' }, sup_total: { l: 'Totales', m2: 'Metros totales' }, sup_terreno: { l: 'Terreno', m2: 'Metros de terreno' },
+  cochera: { l: 'Cochera', o: ['Sin cochera', '1 cubierta', '1 semicubierta', '1 descubierta', '2 cubiertas', '2 descubiertas'], ph: 'Otro caso' },
+  antiguedad: { l: 'Antigüedad', o: ['A estrenar', '5', '10', '15', '20', '30', '40', '50'], ph: 'Otra cantidad de años', num: true },
+  disponible_desde: { l: 'Disponible', o: () => ['Inmediato', pqMes(1), pqMes(2), pqMes(3)], ph: 'Otra fecha, ej. 15/01/2027' },
+  estado_inmueble: { l: 'Estado', o: ['A estrenar', 'Reciclado a nuevo', 'Excelente estado', 'Muy buen estado', 'Para refaccionar'], ph: 'Otro' },
+  orientacion: { l: 'Orientación', o: ['Frente', 'Contrafrente', 'Lateral', 'Interno'], ph: 'Otra' }, piso: { l: 'Piso', o: ['Planta baja', '1.º', '2.º', '3.º', '4.º', '5.º', '6.º', '7.º', '8.º', '9.º', '10.º'], ph: 'Otro piso' },
+  gas: { l: 'Gas', o: ['Gas natural', 'Gas envasado', 'Todo eléctrico (sin gas)'], ph: 'Otro' }, mascotas: { l: 'Mascotas', o: MASC, ph: 'Otra condición' },
+  contrato: { l: 'Contrato', o: ['24 meses', '36 meses'], ph: 'Otro plazo' }, ajuste: { l: 'Ajuste', o: ['Trimestral IPC', 'Trimestral ICL', 'Cuatrimestral IPC'], ph: 'Otro ajuste' },
+  apto_credito: { l: 'Apto crédito', o: ['Sí', 'No', 'Consultar'] }, escritura: { l: 'Escritura', o: ['Tiene escritura', 'Cesión de boleto', 'Apto escritura'], ph: 'Otro caso' }, forma_pago: { l: 'Forma de pago', o: ['Contado', 'Permuta', 'Financiación', 'Se escuchan propuestas'], multi: true },
+  requisitos: { l: 'Requisitos y garantías', ta: true }, gastos_ingreso: { l: 'Gastos de ingreso', ta: true }, notas: { l: 'Notas internas', ta: true }, drive_url: { l: 'Enlace de Drive', url: true }, doc_url: { l: 'Enlace del documento', url: true },
+};
+const feL = (o, f) => { const l = FE[f].l; return typeof l === 'function' ? l(o) : l; };
+const feV = (o, f) => String((f === 'price_label' ? o.price : f === 'lugar' ? o.loc : f === 'nombre' ? o.name : o.d[f]) || '').trim();
+const feM2 = (v) => /^[\d.,]+$/.test(v) ? miles(v) + ' m²' : v;
+const feT = (f, v) => FE[f].m2 ? feM2(v) : f === 'antiguedad' || f === 'dormitorios' || f === 'banos' ? fmtTile(f, v) : f === 'ambientes' && v === '8+' ? '8 o más' : f === 'price_label' || f === 'expensas' ? money(v) : v;
+// Un monoambiente tiene, por definición, un ambiente.
+const feAmb = (o) => feV(o, 'ambientes') || (/^monoamb/i.test(o.d.dormitorios || '') ? '1' : '');
+// En la grilla los valores largos van abreviados, para que entren.
+const FE_C = { 'Sin cochera': 'No tiene', Monoambiente: 'Monoamb.', 'Excelente estado': 'Excelente', 'Muy buen estado': 'Muy bueno', 'Reciclado a nuevo': 'Reciclado', 'Para refaccionar': 'A refaccionar', 'Tiene escritura': 'Tiene' };
+// Falta de verdad: es un dato que se pregunta en Completar y nadie contestó todavía.
+function feFalta(o, f) {
+  if (f === 'tipo' || f === 'zona' || f === 'lugar') return !feV(o, f);
+  const g = GAPS.find((x) => x.f === f); return !!g && g.app(o) && g.miss(o) && !gCerrado(o, g) && !hResp(o, g);
+}
+function fiGrilla(o) {
+  if (isLote(o)) return ['sup_terreno', 'escritura', 'forma_pago'];
+  if (isNave(o)) return ['sup_cubierta', 'sup_terreno', 'antiguedad', 'estado_inmueble', 'gas', 'disponible_desde'];
+  if (isLocal(o)) return ['sup_cubierta', 'sup_total', 'banos', 'antiguedad', 'estado_inmueble', 'disponible_desde'];
+  if (isTemp(o)) return ['dormitorios', 'ambientes', 'banos', 'sup_cubierta', 'cochera', 'mascotas'];
+  const c = o.d.tipo === 'Casa'; return ['dormitorios', 'ambientes', 'banos', 'sup_cubierta', c ? 'sup_terreno' : 'sup_total', 'cochera', 'antiguedad', o.d.tipo === 'Departamento' ? 'orientacion' : 'estado_inmueble', 'disponible_desde'];
+}
+// Todo lo que pide el formulario de un aviso, junto y en orden.
+function portF(o) {
+  const v = isViv(o), a = isRent(o), t = o.op === 'Venta', si = (c, ...l) => c ? l : [];
+  return [...new Set(['price_label', ...si(!isTemp(o), 'expensas'), 'tipo', 'lugar', 'zona', ...fiGrilla(o).filter((f) => !['mascotas', 'disponible_desde', 'escritura', 'forma_pago'].includes(f)), ...si(v && !isTemp(o), 'estado_inmueble', 'gas'), ...si(o.d.tipo === 'Departamento' && !isTemp(o), 'piso'),
+    ...si(a, 'disponible_desde'), ...si(v && !t, 'mascotas'), ...si(a, 'contrato', 'ajuste'), ...si(t && (v || isLocal(o)), 'apto_credito'), ...si(t, 'escritura', 'forma_pago')])];
+}
+const portN = (o) => portF(o).filter((f) => feFalta(o, f)).length;
+const portT = (o) => portF(o).map((f) => { const v = f === 'ambientes' ? feAmb(o) : feV(o, f); return gVacio(v) ? '' : `${feL(o, f)}: ${feT(f, v)}`; }).filter(Boolean).join('\n');
+const feBtn = (o, f) => { const v = f === 'ambientes' ? feAmb(o) : feV(o, f), t = FE_C[v] || feT(f, v), fa = feFalta(o, f); return `<button data-act="fe" data-k="${f}"><span class="l">${esc(feL(o, f))}</span><b class="${v ? '' : fa ? 'fxf' : 'vac'}">${esc(t || (fa ? 'Completar' : 'Agregar'))}</b></button>`; };
+const fiRow = (o, f) => { const v = f === 'ambientes' ? feAmb(o) : feV(o, f), fa = feFalta(o, f); return `<button class="fli" data-act="fe" data-k="${f}"><span>${esc(feL(o, f))}</span><span class="${v ? 'va' : fa ? 'fxf' : ''}">${esc((FE[f].url && v ? 'Cambiar' : short(feT(f, v), 70)) || (fa ? 'Completar' : GAPS.some((x) => x.f === f && x.re && x.app(o) && sabe(o, x.k)) ? 'Está en el texto' : 'Agregar'))}</span></button>`; };
+const FI_T = { ds: ['Descripción comercial', 'az'], wa: ['Respuesta de WhatsApp', 've'], po: ['Datos para los portales', 'am'] };
+const FI_I = { ds: ICON.doc, wa: ICON.wa, po: ICON.lista };
+// Cómo está cada texto, en pocas palabras.
+function fiEst(o, k, f = hFalta(o)) {
+  if (k === 'po') { const n = portN(o); return n ? { n, t: `Falta${n > 1 ? 'n' : ''} ${hPl(n, 'dato', 'datos')}` } : { n: 0, ok: 1, t: 'Listos para copiar' }; }
+  if (k === 'ds' && !String(o.desc || '').trim()) return { n: 1, t: 'Todavía no hay texto' };
+  if (k === 'wa') { if (!wrText(o)) return { n: 1, t: 'Todavía no hay texto' }; if (numCheck(o).length) return { n: f.wa.length, t: 'Revisá los números', c: 'fxf' }; }
+  if (!PUB_OK.includes(o.status)) return { n: 0, t: 'Tocá para verla' };
+  const n = f[k].length; if (n) return { n, t: `Falta${n > 1 ? 'n' : ''} ${hPl(n, 'dato', 'datos')}` };
+  const p = k === 'wa' ? wrPaso(o) : ''; return p === 'cambio' ? { n: 0, t: 'Cambió: actualizala en WhatsApp', c: 'fxf' } : { n: 0, ok: 1, t: p === 'cargada' ? 'Ya está en WhatsApp Business' : 'Lista para copiar' };
 }
 const fOpen = (key, id) => !!S.fOpen[key + '|' + id];
+const fiInfo = (o) => { const p = infoPend(o), b = S.infoDraft[o.key] || '';
+  if (S.infoSent === o.key) return `<section class="g fbx finf"><p class="fok"><b>✓ Recibido.</b> Se ordena solo en la próxima pasada. <button class="link" data-act="infoMore">Mandar otra</button></p></section>`;
+  return `<section class="g fbx finf"><textarea id="infoTxt" data-k="${esc(o.key)}" aria-label="Info nueva" placeholder="Info nueva: escribí o dictá lo que cambió">${esc(b)}</textarea><div class="fe"><span>Se ordena 5 veces por día</span><button class="cp cl" data-act="infoSend">Enviar</button></div>${p.length ? `<div class="fpe">${p.map((x) => `<p><b>Sin ordenar:</b> ${esc(short(x.texto, 110))} <button class="link" data-act="infoDrop" data-id="${esc(x.id)}">Quitar</button></p>`).join('')}</div>` : ''}</section>`; };
 function vFicha(key) {
   const o = S.byKey.get(key);
   if (!o) { top('Propiedad', '', { back: 'Propiedades' }); $('#main').innerHTML = '<p class="empty">No se encontró esta propiedad.</p>'; return; }
-  const d = o.d, nCli = clientsOf(o).length, rent = o.op !== 'Venta';
-  top('Ficha', o.op + ' · ' + o.status, { back: 'Propiedades' });
-  const tile = (k, l) => `<button class="tilef g" data-act="${PICKED.has(k) ? 'pick' : 'editD'}" data-k="${k}" data-l="${esc(l)}"><p class="sm" style="margin:0">${esc(l)}</p><p class="tv ${d[k] ? '' : 'ph'}">${esc(fmtTile(k, d[k]) || (PICKED.has(k) ? 'Elegir' : 'Completar'))}</p></button>`;
-  // Texto con vista corta, botón grande de copiar y "Ver todo".
-  const txt = (k, l, val, act, lines, copyLbl) => {
-    const long = String(val || '').split('\n').length > lines || String(val || '').length > lines * 40, full = fOpen(key, 'full-' + k);
-    return `<div class="row" id="sec-${k}"><p class="lbl">${esc(l)}</p><button class="link" data-act="${act}" data-k="${k}" data-l="${esc(l)}">Editar</button></div>
-    <button class="txt g ${val ? '' : 'ph'}" style="--ln:${lines}" data-act="${act}" data-k="${k}" data-l="${esc(l)}"><span class="${long && !full ? 'clamp' : ''}">${esc(val || 'Tocá para completar')}</span></button>
-    ${long ? `<button class="link" data-act="full" data-k="${k}" style="align-self:flex-start;margin-top:-6px">${full ? 'Ver menos' : 'Ver todo'}</button>` : ''}
-    ${val && copyLbl ? `<button class="btn2" data-act="copyTxt" data-k="${k}" style="height:48px;font-size:15px">${ICON.copy}${esc(copyLbl)}</button>` : ''}`;
-  };
-  const more = (id, title, val, body) => `<details class="mrow" data-d="${esc(key + '|' + id)}" ${fOpen(key, id) ? 'open' : ''}><summary><span>${esc(title)}</span><span class="mu mv">${esc(val)}</span></summary><div class="mbody">${body}</div></details>`;
-  const dchip = d.drive_url
-    ? `<a class="dchip gl" href="${esc(d.drive_url)}" target="_blank" rel="noopener" aria-label="Abrir las fotos en Drive">${ICON.drive}Fotos</a>`
-    : `<button class="dchip gl add" data-act="editD" data-k="drive_url" data-l="${DETAIL_LABEL.drive_url}" aria-label="Agregar el enlace a las fotos en Drive">${ICON.drive}+ Fotos</button>`;
-  const lastCh = S.changes.find((c) => c.property_id === o.pid && c.operation === o.op);
-  const dl = datosLine(d), nCom = (d.comodidades || []).length, pending = infoPend(o).length;
-  const fAmb = fotoUrl(o.pid, 240), fBig = fotoUrl(o.pid, ...heroSize());
-  $('#main').innerHTML = `<div class="view ficha">
+  const d = o.d, nCli = clientsOf(o).length, pub = PUB_OK.includes(o.status), f = hFalta(o), pc = pub ? hEst(o).pc : 0, nCom = (d.comodidades || []).length;
+  const fAmb = fotoUrl(o.pid, 240), fBig = fotoUrl(o.pid, ...heroSize()), lastCh = S.changes.find((c) => c.property_id === o.pid && c.operation === o.op), ed = '<i>' + ICON.pen + '</i>';
+  top('', ''); const t = $('#top'); t.classList.add('topfi');
+  t.innerHTML = `<button class="back" data-act="back">${ICON.back}Propiedades</button>${pub ? `<a class="fpill2" href="${hIr(o.key)}" aria-label="${pc}% completa. Abrir en Completar">${pc < 100 ? 'Completar' : 'Completa'}<span class="fring n-${hNiv(0, pc, pc === 100)}" style="--p:${pc}">${pc}%</span></a>` : ''}`;
+  const fila = (k) => { const e = fiEst(o, k, f), vacio = k !== 'po' && e.n === 1 && e.t === 'Todavía no hay texto';
+    return `<div class="fro"><button data-act="fiTxt" data-k="${k}"><span class="fic ${FI_T[k][1]}">${FI_I[k]}</span><span class="tx"><b>${FI_T[k][0]}</b><small class="${e.ok ? 've' : e.c || ''}">${esc(e.t)}</small></span></button>${vacio ? (k === 'wa' ? '<button class="cp" data-act="condTpl">Armar</button>' : '<button class="cp" data-act="editWeb" data-k="description" data-l="Descripción comercial">Escribir</button>') : `<button class="cp" data-act="fiCp" data-k="${k}">${ICON.copy}Copiar</button>`}</div>`; };
+  $('#main').innerHTML = `<div class="view fi ${fBig ? '' : 'nof'}">
     ${fBig ? `<div class="famb" style="--amb:url(${esc(fAmb)})" aria-hidden="true"></div><div class="fhero" style="background-image:url(${esc(fBig)})" aria-hidden="true"></div>` : ''}
-    <div class="fpanel fdata ${fBig ? 'over' : ''}">
-    <div class="row rowtop">
-      <span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="opk opk-${esc(o.op)}">${esc(o.op)}</span><button class="badge stbtn ${stCls(o.status)}" data-act="statusPick" aria-label="Cambiar el estado">${esc(o.status)} ▾</button></span>
-      <span style="display:flex;align-items:center;gap:8px;flex-shrink:0">${dchip}<button class="gl cnt-btn" data-act="leadsOf" aria-label="${nCli} ${nCli === 1 ? 'interesado' : 'interesados'}">${ICON.users}${nCli}</button></span>
-    </div>
-    <button class="g fname" style="padding:12px 16px;text-align:left;display:flex;justify-content:space-between;gap:10px" data-act="editName">
-      <span style="min-width:0"><span class="fnm" style="display:block;font-size:19px;font-weight:650;line-height:1.3">${esc(o.name)}</span><span class="mu floc" style="display:block;font-size:13px;margin-top:2px">${ICON.pin}${esc(o.loc ? (locParts(o).slice(0, 3).join(' · ') || o.loc.split(/\s*[·,–]\s*/)[0]) : 'Agregar ubicación')}</span></span>${ICON.pen}</button>
-    <div class="pr gl"><button data-act="editPrice"><p class="sm" style="margin:0">${o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler mensual'}</p><p class="pv ${o.price ? '' : 'ph'}">${esc(o.price || 'Completar')}</p></button>
-      <button data-act="editD" data-k="expensas" data-l="Expensas"><p class="sm" style="margin:0">Expensas</p><p class="pv ${d.expensas ? '' : 'ph'}">${esc(d.expensas || 'Completar')}</p></button></div>
-    </div>
-    ${pregBox(o)}
-    ${infoBox(o)}
-    ${(() => { const w = numCheck(o); return w.length ? `<div class="warnbox"><p class="t">Revisá los números</p>${w.map((x) => `<p class="d">• ${esc(x.t)}</p>`).join('')}<div class="wbtns"><button class="link" data-act="goCond">Ir a Respuesta para clientes</button><button class="wsend" data-act="avisar" ${avisoReciente(o, w) ? 'disabled' : ''}>${avisoReciente(o, w) ? 'Aviso enviado a ' + otroNombre() : 'Avisarle a ' + otroNombre()}</button></div></div>` : ''; })()}
-    <details class="g dp" data-d="${esc(key + '|dp')}" ${fOpen(key, 'dp') ? 'open' : ''}><summary><span class="dl ${dl ? '' : 'ph'}">${esc(dl || 'Completar datos principales')}</span><span class="link">Editar</span></summary>
-      <div class="grid2" style="padding:0 14px 14px">${TILES.map(([k, l]) => tile(k, l)).join('')}</div></details>
-    ${txt('description', 'Descripción comercial', o.desc, 'editWeb', 5, 'Copiar descripción')}
-    ${txt('condiciones_requisitos', 'Respuesta para clientes', d.condiciones_requisitos, 'editDT', 14, 'Copiar respuesta para clientes')}
-    ${d.condiciones_requisitos ? (() => { const n = [...String(d.condiciones_requisitos)].reduce((a, c) => a + (c.codePointAt(0) > 0xFFFF ? 2 : 1), 0); return `<p class="mu" style="margin:-4px 0 0;font-size:12px;text-align:right;${n > QR_MAX ? 'color:#ff9a8a' : ''}">${n} de ${QR_MAX} caracteres (límite de las respuestas rápidas de WhatsApp Business)${n > QR_MAX ? ' · se pasa' : ''}</p>`; })() : `<button class="btn2" data-act="condTpl" style="height:46px;font-size:14px">Armar con lo cargado</button>`}
-    ${PUB_OK.includes(o.status) ? `<a class="g wrlink" href="#rapidas/${encodeURIComponent(key)}">${ICON.wa}<span><b>Respuesta rápida: ${WR_Q[wrAudit(o).st].n.toLowerCase()}</b><small>${WR_P[wrPaso(o)].n}</small></span>${ICON.next}</a>` : ''}
-    <p class="lbl">Más datos</p>
-    <div class="g mlist">
-      ${more('com', 'Comodidades', nCom ? nCom + (nCom === 1 ? ' elegida' : ' elegidas') : 'Ninguna', `<div class="chips" style="flex-wrap:wrap">${COMODIDADES.map((c) => `<button class="chip ${(d.comodidades || []).includes(c) ? 'x-on' : 'x-off'}" data-act="amen" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`)}
-      ${rent ? more('masc', 'Mascotas', d.mascotas || 'Consultar', `<div class="chips" style="flex-wrap:wrap">${[...MASC, ...(d.mascotas && !MASC.includes(d.mascotas) ? [d.mascotas] : [])].map((m) => `<button class="chip ${d.mascotas === m ? 'on' : ''}" data-act="masc" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>`) : ''}
-      ${more('own', 'Propietario (solo interno)', ownerOf(o)?.nombre || (S.ownOk ? 'Sin definir' : 'No disponible'), `<button class="tilef g" data-act="pickOwner" style="width:100%;text-align:left"><p class="tv ${ownerOf(o) ? '' : 'ph'}">${esc(ownerOf(o)?.nombre || (S.ownOk ? 'Sin definir · tocá para elegir' : 'Todavía no disponible'))}</p></button>`)}
-      ${more('notas', 'Notas internas', short(d.notas, 20) || 'Sin notas', `<button class="txt g ${d.notas ? '' : 'ph'}" data-act="editDT" data-k="notas" data-l="Notas internas">${esc(d.notas || 'Tocá para completar')}</button>`)}
-      ${more('pub', 'Publicación y archivos', o.p.published ? 'En la web' : 'No publicada', `<div style="padding:0 0 0">
-        <button class="lrow" data-act="pub"><span>Publicada en la web</span><span class="sw ${o.p.published ? 'on' : ''}"></span></button>
-        ${d.drive_url ? `<a class="lrow" href="${esc(d.drive_url)}" target="_blank" rel="noopener"><span>Carpeta de Drive</span><span class="mu">Abrir</span></a>` : `<button class="lrow" data-act="editD" data-k="drive_url" data-l="${DETAIL_LABEL.drive_url}"><span>Carpeta de Drive</span><span class="mu">Agregar</span></button>`}
-        ${d.doc_url ? `<a class="lrow" href="${esc(d.doc_url)}" target="_blank" rel="noopener"><span>Documento comercial</span><span class="mu">Abrir</span></a>` : `<button class="lrow" data-act="editD" data-k="doc_url" data-l="${DETAIL_LABEL.doc_url}"><span>Documento comercial</span><span class="mu">Agregar</span></button>`}
-        <a class="lrow" href="${WEB}/" target="_blank" rel="noopener"><span>Ver la web</span><span class="mu">Abrir</span></a></div>`)}
-    </div>
-    ${syncLine(o) ? `<p class="mu" style="margin:0;font-size:12px;text-align:center">${syncLine(o)}</p>` : ''}
-    <p class="mu" style="margin:0;font-size:12px;text-align:center">${lastCh ? 'Último cambio: ' + esc(fmtDay(lastCh.fecha_registro)) + ' · ' + esc(lastCh.concepto) : 'Sin cambios registrados'}</p>
-    <div style="height:84px"></div>
+    <section class="g fbx fxa">
+      <div class="fxc"><button class="fst ${stCls(o.status)}" data-act="statusPick" aria-label="Cambiar el estado"><i></i>${esc(o.op)} · ${esc(o.status)}</button><span>${d.drive_url ? `<a class="fsq" href="${esc(d.drive_url)}" target="_blank" rel="noopener" aria-label="Abrir las fotos en Drive">${ICON.drive}</a>` : `<button class="fsq" data-act="fe" data-k="drive_url" aria-label="Agregar la carpeta de Drive">${ICON.drive}+</button>`}<button class="fsq" data-act="leadsOf" aria-label="${nCli} ${nCli === 1 ? 'interesado' : 'interesados'}">${ICON.users}${nCli}</button></span></div>
+      <button class="fnm2" data-act="fe" data-k="nombre" aria-label="Cambiar el título">${esc(o.name)}${ed}</button>
+      <button class="flu" data-act="fe" data-k="lugar" aria-label="Cambiar la ubicación">${ICON.pin}<span>${esc(o.loc ? (locParts(o).slice(0, 3).join(' · ') || o.loc) : 'Agregar ubicación')}</span>${ed}</button>
+      <div class="fpr ${isTemp(o) ? 'uno' : ''}">${feBtn(o, 'price_label')}${isTemp(o) ? '' : feBtn(o, 'expensas')}</div>
+      <div class="fgd">${fiGrilla(o).map((k) => feBtn(o, k)).join('')}</div>
+      <button class="fsh" data-act="share">${ICON.share}Compartir ficha</button>
+    </section>
+    <section class="g fbx">${['ds', 'wa', 'po'].map(fila).join('')}</section>
+    ${fiInfo(o)}
+    <details class="g fbx fmas" data-d="${esc(key + '|mas')}" ${fOpen(key, 'mas') ? 'open' : ''}><summary class="fro"><span class="fic">${ICON.mas}</span><span class="tx"><b>Más datos</b><small>Comodidades, propietario, notas…</small></span></summary><div class="fmb">
+      <p class="l">Comodidades${nCom ? ' · ' + nCom : ''}</p><div class="chips" style="flex-wrap:wrap">${COMODIDADES.map((c) => `<button class="chip ${(d.comodidades || []).includes(c) ? 'x-on' : 'x-off'}" data-act="amen" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+      <div>${isRent(o) ? fiRow(o, 'requisitos') + fiRow(o, 'gastos_ingreso') : ''}
+      <button class="fli" data-act="pickOwner"><span>Propietario (solo interno)</span><span class="${ownerOf(o) ? 'va' : ''}">${esc(ownerOf(o)?.nombre || (S.ownOk ? 'Sin definir' : 'No disponible'))}</span></button>${fiRow(o, 'notas')}${fiRow(o, 'drive_url')}${fiRow(o, 'doc_url')}
+      <button class="fli" data-act="pub" aria-pressed="${!!o.p.published}"><span>Publicada en la web</span><span class="sw ${o.p.published ? 'on' : ''}"></span></button>
+      ${o.p.published ? `<a class="fli" href="${esc(webLink(o))}" target="_blank" rel="noopener"><span>Ver en la web</span><span class="va">Abrir</span></a>` : ''}
+      ${d.doc_url ? `<a class="fli" href="${esc(d.doc_url)}" target="_blank" rel="noopener"><span>Ver el documento comercial</span><span class="va">Abrir</span></a>` : ''}</div>
+      <p class="fin">${syncLine(o) ? syncLine(o) + '<br>' : ''}${lastCh ? 'Último cambio: ' + esc(fmtDay(lastCh.fecha_registro)) + ' · ' + esc(lastCh.concepto) : 'Sin cambios registrados'}</p></div></details>
   </div>`;
-  // Si la foto no carga, la ficha queda como siempre (sin foto arriba).
-  if (fBig) { const im = new Image(); im.onerror = () => { document.querySelectorAll('.fhero,.famb').forEach((x) => x.remove()); $('.fdata')?.classList.remove('over'); }; im.src = fBig; }
-  $('#shareBar').innerHTML = `<div class="sharebar"><button class="btn" data-act="share" style="height:52px;border-radius:20px">${ICON.share}Compartir ficha</button></div>`;
+  // Si la foto no carga, la ficha queda sin foto arriba.
+  if (fBig) { const im = new Image(); im.onerror = () => { document.querySelectorAll('.fhero,.famb').forEach((x) => x.remove()); $('.fi')?.classList.add('nof'); }; im.src = fBig; }
+  flot();
+}
+// Los tres textos, en una hoja: se leen enteros, se copian y se editan. sec: la parte de la dirección (#ficha/<propiedad>/cond).
+const FI_SEC = { desc: 'ds', cond: 'wa', datos: 'po' };
+function fiAbre(o, sec) {
+  if (sec === 'pub') { const m = $('.fmas'); if (m) { m.open = true; m.querySelector('[data-act=pub]')?.scrollIntoView({ block: 'center' }); } return; }
+  if (FI_SEC[sec]) openFiTxt(o, FI_SEC[sec]);
+}
+function openFiTxt(o, k) {
+  const e = fiEst(o, k), pub = PUB_OK.includes(o.status), f = hFalta(o), fal = k === 'po' ? portF(o).filter((x) => feFalta(o, x)).map((x) => feL(o, x).toLowerCase()) : pub ? f[k].map((x) => x.n) : [];
+  const avi = fal.length && pub ? `<a class="favi" href="${hIr(o.key)}"><span>Falta: ${esc(fal.slice(0, 3).join(', ') + (fal.length > 3 ? ` y ${fal.length - 3} más` : ''))}</span><b>Completar ›</b></a>` : '';
+  const pie = (b) => `<div class="fpg"><button class="fsh" data-act="fiCp" data-k="${k}">${ICON.copy}Copiar</button>${b}</div>`; let h;
+  if (k === 'po') h = `<p class="mu fsm">Todo lo que se carga en un aviso, junto. Tocá un renglón para cambiarlo.</p>${avi}<div>${portF(o).map((x) => fiRow(o, x)).join('')}</div>${pie('')}`;
+  else { const t = k === 'ds' ? String(o.desc || '').trim() : wrText(o), w = k === 'wa' ? numCheck(o) : [], n = wrLen(t);
+    h = `${avi}${w.length ? `<div class="warnbox"><p class="t">Revisá los números</p>${w.map((x) => `<p class="d">• ${esc(x.t)}</p>`).join('')}<div class="wbtns"><button class="wsend" data-act="avisar" ${avisoReciente(o, w) ? 'disabled' : ''}>${avisoReciente(o, w) ? 'Aviso enviado a ' + otroNombre() : 'Avisarle a ' + otroNombre()}</button></div></div>` : ''}
+      <p class="ftx">${t ? (k === 'wa' ? wrHtml(t) : esc(t)) : 'Todavía no hay texto.'}</p>${k === 'wa' && t ? `<p class="mu fsm" style="text-align:right;${n > QR_MAX ? 'color:#ff9a8a' : ''}">${n} de ${QR_MAX} caracteres${n > QR_MAX ? ' · se pasa' : ''}</p>${pub && S.wrOk ? `<a class="hlk" href="#rapidas/${encodeURIComponent(o.key)}">${e.ok || e.c ? esc(WR_P[wrPaso(o)].n) + '. ' : ''}Ver en Respuestas rápidas ›</a>` : ''}` : ''}
+      ${pie(k === 'ds' ? `<button class="cp" data-act="editWeb" data-k="description" data-l="Descripción comercial">${ICON.pen}Editar</button>` : t ? `<button class="cp" data-act="editDT" data-k="condiciones_requisitos" data-l="Respuesta de WhatsApp">${ICON.pen}Editar</button>` : '<button class="cp" data-act="condTpl">Armar</button>')}`; }
+  openSheet(`<div class="grab"></div><h3>${FI_T[k][0]}</h3>${h}`); if (k === 'po') $('#sheet').dataset.port = o.key;
+}
+async function fiCopia(o, k, b) { await copyText(k === 'po' ? portT(o) : k === 'ds' ? o.desc : wrText(o)); if (b.classList.contains('cp') && document.contains(b)) { const h = b.innerHTML; b.classList.add('ya'); b.textContent = '✓ Copiado'; setTimeout(() => { b.classList.remove('ya'); b.innerHTML = h; }, 1700); } }
+/* Guardar un dato: una bajada para no pisar lo recién cargado, y los textos se ponen al día igual que al contestar una pregunta
+   (solo se completa lo que falta). Queda "Deshacer" unos segundos: vuelve atrás todo lo que tocó, salvo que alguien lo haya cambiado después. */
+const OF_V = { price_label: (o) => o.price, description: (o) => o.desc, card_title: (o) => o.name, location: (o) => o.loc };
+async function feGuarda(o, pat, of = {}) {
+  let a = null, P, O, dice = [];
+  const ok = await run(async () => {
+    await loadAll(true); const y = S.byKey.get(o.key); if (!y) throw new Error('No encontré esta propiedad. Actualizá la pantalla.');
+    const z = hClon(y); Object.assign(z.d, pat); if (of.price_label != null) z.price = of.price_label; if (of.card_title) z.name = of.card_title; if (of.location != null) z.loc = of.location;
+    const s = PUB_OK.includes(o.status) ? txSync(z) : {};
+    P = { ...pat, ...(s.wa ? { condiciones_requisitos: s.wa } : {}) }; O = { ...of, ...(s.ds ? { description: s.ds } : {}) };
+    a = { d: Object.fromEntries(Object.keys(P).map((k) => [k, y.d[k] ?? ''])), of: Object.fromEntries(Object.keys(O).map((k) => [k, OF_V[k](y) || ''])) };
+    // El valor anterior sigue escrito en un texto: no se pisa, se avisa.
+    for (const [k, v] of Object.entries({ ...a.d, ...a.of })) { const g = GAPS.find((x) => x.f === k); if (!g || gVacio(v)) continue; const m = k === 'price_label' || k === 'expensas' ? (/\d[\d.]{3,}/.exec(money(v)) || [''])[0] : g.fr ? g.fr(v, y) : ''; if (m.length < 3) continue;
+      const en = [[z.desc, 'la descripción'], [wrText(z), 'el WhatsApp']].filter(([t]) => normTxt(t || '').includes(normTxt(m))).map((x) => x[1]); if (en.length) dice.push(`${cap(en.join(' y '))} todavía ${en.length > 1 ? 'dicen' : 'dice'} "${m}".`); }
+    if (Object.keys(P).length) await saveDetail(y, P); if (Object.keys(O).length) await saveOffer(y, O);
+  }, '');
+  if (!ok) return false;
+  const tx = [P.condiciones_requisitos && !pat.condiciones_requisitos ? 'WhatsApp' : '', O.description ? 'descripción' : ''].filter(Boolean);
+  fiUndo(dice.length ? 'Guardado. ' + dice[0] : tx.length ? `Guardado en la ficha. Se completó también: ${tx.join(' y ')}.` : 'Guardado en la ficha.', () => run(async () => {
+    await loadAll(true); const y = S.byKey.get(o.key);
+    if (!y || Object.keys(P).some((k) => String(y.d[k] ?? '') !== String(P[k] ?? '')) || Object.keys(O).some((k) => String(OF_V[k](y) || '') !== String(O[k] || ''))) throw new Error('Ese dato cambió de nuevo: no lo toqué.');
+    if (Object.keys(a.d).length) await saveDetail(y, a.d); if (Object.keys(a.of).length) await saveOffer(y, a.of);
+  }, 'Quedó como estaba'));
+  return true;
+}
+let fuT;
+function fiUndo(t, fn) {
+  $('#fundo')?.remove(); clearTimeout(fuT); const e = document.createElement('div'); e.id = 'fundo'; e.className = 'zpundo'; e.setAttribute('role', 'status'); e.innerHTML = `<span>${esc(t)}</span><button type="button">Deshacer</button>`;
+  e.querySelector('button').onclick = () => { e.remove(); fn(); }; document.body.appendChild(e); fuT = setTimeout(() => e.remove(), t.length > 60 ? 9000 : 6000);
+}
+// La hoja de un dato. Con un toque en una opción ya queda guardado. port: se abrió desde "Datos para los portales" y vuelve ahí.
+function openFe(o, f) {
+  const c = FE[f], cur = feV(o, f), port = $('#sheet').classList.contains('show') && $('#sheet').dataset.port;
+  const fin = () => { const y = S.byKey.get(o.key); if (port && y) openFiTxt(y, 'po'); else closeSheet(); };
+  let ocup = false; const guarda = async (pat, of) => { if (ocup) return; ocup = true; const nada = Object.entries(pat).every(([k, v]) => v === String(o.d[k] || '')) && Object.entries(of || {}).every(([k, v]) => v === String(OF_V[k](o) || '')); if (nada || await feGuarda(o, pat, of)) fin(); ocup = false; };
+  const os = c.o ? (typeof c.o === 'function' ? c.o() : c.o).slice() : [], sel = c.multi ? new Set(cur.split(/,\s*/).filter(Boolean)) : null; if (sel) for (const x of sel) if (!os.includes(x)) os.push(x);
+  const chips = (l, on, cl = '') => `<div class="fxs ${cl}">${l.map((x) => `<button type="button" class="fck ${on(x) ? 'on' : ''}" aria-pressed="${on(x)}" data-v="${esc(x)}">${esc(feT(f, x))}</button>`).join('')}</div>`;
+  const G = '<button class="fsh" type="submit">Guardar</button>', inp = (v, ph, mode = '', id = 'v') => `<input class="f" name="${id}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${esc(ph || feL(o, f))}" autocomplete="off" ${mode ? `inputmode="${mode}"` : ''}>`;
+  const m2 = c.m2 && ['sup_cubierta', 'sup_total', 'sup_terreno'].filter((k) => k === f || fiGrilla(o).includes(k) || feV(o, k)), lug = f === 'lugar' || f === 'zona'; let zona = o.d.zona || '';
+  const h = m2 ? m2.map((k) => `<label class="fm2"><span>${FE[k].m2}</span><input class="f" name="${k}" inputmode="decimal" value="${esc(feV(o, k).replace(/\s*m²$/, ''))}" placeholder="0" autocomplete="off"><em>m²</em></label>`).join('') + G
+    : lug ? `<label class="fl">Dirección o lugar${inp(o.loc, 'Calle y número, o el complejo')}</label><p class="fl" style="margin:0">Barrio</p>${chips([...new Set([...(zona ? [zona] : []), ...ZONAS])], (x) => x === zona)}${G}`
+    : f === 'nombre' ? `<textarea class="f" name="v" rows="2" aria-label="Título">${esc(o.name)}</textarea><p class="mu fsm">Se ve en la web.</p>${G}`
+    : c.ta ? `<textarea class="f" name="v" rows="5" aria-label="${esc(feL(o, f))}">${esc(cur)}</textarea>${G}`
+    : `${os.length ? chips(os, (x) => sel ? sel.has(x) : x === cur, c.n ? 'num' : '') : ''}${sel ? G : c.ph || c.url || !os.length ? inp(os.includes(cur) ? '' : f === 'price_label' && gVacio(cur) ? '' : cur, c.url ? 'https://…' : c.ph || '', c.num ? 'numeric' : c.url ? 'url' : '') + (c.h ? `<p class="mu fsm">${esc(c.h)}</p>` : '') + G : ''}${cur && !['price_label'].includes(f) ? '<button type="button" class="link" id="feX" style="align-self:center;min-height:40px">Dejar sin dato</button>' : ''}`;
+  openSheet(`<div class="grab"></div><h3>${esc(m2 ? 'Superficie' : lug ? 'Ubicación' : feL(o, f))}</h3><form id="fef" class="fef" novalidate>${h}</form>`); if (port) $('#sheet').dataset.sub = port;
+  const F = $('#fef'); if (!os.length && !lug) setTimeout(() => { const e = m2 ? F[f] : F.v; e?.focus({ preventScroll: true }); if (e?.tagName === 'INPUT') e.select(); }, 320);
+  const X = $('#feX'); if (X) X.onclick = () => guarda({ [f]: '' });
+  F.querySelectorAll('.fck').forEach((b) => { b.onclick = () => { const v = b.dataset.v, pinta = (on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
+    if (sel) { sel.has(v) ? sel.delete(v) : sel.add(v); return pinta(sel.has(v)); }
+    F.querySelectorAll('.fck.on').forEach((x) => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); }); pinta(true); if (lug) { zona = v; return; } guarda({ [f]: v }); }; });
+  F.onsubmit = (e) => { e.preventDefault(); let v = F.v ? F.v.value.trim() : '';
+    if (m2) { const p = {}; for (const k of m2) { const x = F[k].value.replace(/\s*m²?\s*$/i, '').trim(); if (x && !/\d/.test(x)) return toast('Poné solo el número.', true); if (x !== feV(o, k).replace(/\s*m²$/, '')) p[k] = x; } return guarda(p); }
+    if (sel) return guarda({ [f]: os.filter((x) => sel.has(x)).join(', ') });
+    if (lug) return guarda(zona !== (o.d.zona || '') ? { zona } : {}, v !== o.loc ? { location: v } : {});
+    if (f === 'nombre') return v ? guarda({}, { card_title: v }) : toast('El título no puede quedar vacío.', true);
+    if (f === 'price_label') { if (o.op === 'Venta' && /^[\d.,\s]+$/.test(v)) return toast('Poné si es en USD o en $.', true); return guarda({}, { price_label: v ? money(v) : 'Consultar precio' }); }
+    if (os.length && !v) return fin();
+    guarda({ [f]: f === 'expensas' ? money(v) : c.num ? v.replace(/^(\d+)\s*años?$/i, '$1') : v }); };
 }
 
 // Datos de la propiedad para el mensaje. Cada tipo de dato va en su renglón; los vacíos no se muestran.
@@ -1815,7 +1943,7 @@ function fotoUrl(pid, w, h) {
 }
 // Foto grande de la Ficha: más o menos media pantalla, pedida justa para que se vea nítida.
 function heroSize() {
-  const d = Math.min(window.devicePixelRatio || 1, 2), h = Math.round(Math.min(Math.max(window.innerHeight * 0.5, 260), 560));
+  const d = Math.min(window.devicePixelRatio || 1, 2), h = Math.round(Math.min(Math.max(window.innerHeight * 0.43, 230), 400));
   return [Math.round(Math.min(window.innerWidth, 900) * d), Math.round(h * d)];
 }
 function webLink(o) {
@@ -2070,7 +2198,7 @@ function wrPatch(o, k, v, fr) {
     case 'contrato': { const aj = o.d.ajuste && !gVacio(o.d.ajuste) ? ', ajuste ' + wrLow(o.d.ajuste) : '', x = (/convenir/i.test(v) ? 'Contrato: plazo a convenir' : 'Contrato de ' + wrLow(v)) + aj, j = idx(/^•\s*(?:Duración del )?contrato(?: y (?:actualización|ajuste))?:\s*(consultar|a confirmar)/i); if (j >= 0) { L[j] = '• ' + x; return out(); } if (idx(/^📑 \*Requisitos[^*]*\*\s*consultar/iu) >= 0) { return exp(idx(/^📑/u), '📑 *Requisitos*', '• Requisitos: consultar', '• ' + x); } return idx(/contrato/i) >= 0 ? null : bullet(/^📑/u, '📑 *Requisitos*', x); }
     case 'ajuste': { const j = idx(/^•\s*Contrato de (?!.*ajust)/i); if (j < 0 || /ajust|actualiz/i.test(t)) return null; L[j] = L[j].replace(/\.?\s*$/, '') + ', ajuste ' + wrLow(v); return out(); }
     case 'ingreso': { const j = idx(/^💰[^\n]*consultar/u); if (j >= 0) return exp(j, '💰 *Para ingresar*', '• ' + v); return idx(/para ingresar|gesti[oó]n/i) >= 0 ? null : bullet(/^💰/u, '💰 *Para ingresar*', v); }
-    case 'escritura': { let j = idx(/^📑 \*Escritura y forma de pago:\*\s*consultar/iu); if (j >= 0) return exp(j, '📑 *Condiciones*', '• ' + v, '• Forma de pago: consultar');
+    case 'escritura': { v = fr || v; let j = idx(/^📑 \*Escritura y forma de pago:\*\s*consultar/iu); if (j >= 0) return exp(j, '📑 *Condiciones*', '• ' + v, '• Forma de pago: consultar');
       j = idx(/^•\s*Escritura(?: y (forma de pago|planos))?:\s*consultar/i); if (j >= 0) { const m = /y (forma de pago|planos)/i.exec(L[j]); L.splice(j, 1, '• ' + v, ...(m ? ['• ' + cap(m[1]) + ': consultar'] : [])); return out(); } return idx(/escritura|boleto/i) >= 0 ? null : bullet(/^📑/u, '📑 *Condiciones*', v); }
     case 'estadia': if (iP < 0) return null; L.splice(iP + 1, 0, '🗓️ *Estadía mínima:* ' + v); return out();
     case 'serv': { const j = idx(/^💧[^\n]*consultar/iu), x = '💧 *Servicios a cargo del inquilino:* ' + wrLow(fr) + '.'; if (j >= 0) { L[j] = x; return out(); } if (iP < 0) return null; const e = idx(/^🧾/u); L.splice((e >= 0 ? e : iP) + 1, 0, x); return out(); }
@@ -2202,7 +2330,7 @@ async function wrAct(act, key) {
   if (act === 'wrCopyAt') return copyText(wrAtajo(o));
   if (act === 'wrOk') { if (await wrSave(o, { revisada_at: now, revisada_por: viewer(), revisada_texto: t }, 'Lista para copiar')) wrNext(o, 'revisar'); return; }
   if (act === 'wrDone') { const p = wrPaso(o); if (await wrSave(o, { revisada_at: now, revisada_por: viewer(), revisada_texto: t, cargada_at: now, cargada_por: viewer(), cargada_texto: t }, 'Anotada como cargada')) wrNext(o, p); return; }
-  if (act === 'wrEdit') return openEdit({ title: 'Respuesta para clientes', value: t.length >= 40 ? t : qrText(o), multi: true, hint: t.length >= 40 ? 'Lo que va entre *asteriscos* sale en negrita en WhatsApp.' : 'Armada con lo que ya está cargado en la ficha. Revisala y tocá Guardar.', onSave: (v) => run(() => saveDetail(o, { condiciones_requisitos: v })) });
+  if (act === 'wrEdit') return openEdit({ title: 'Respuesta de WhatsApp', value: t.length >= 40 ? t : qrText(o), multi: true, hint: t.length >= 40 ? 'Lo que va entre *asteriscos* sale en negrita en WhatsApp.' : 'Armada con lo que ya está cargado en la ficha. Revisala y tocá Guardar.', onSave: (v) => run(() => saveDetail(o, { condiciones_requisitos: v })) });
   if (act === 'wrAsk') return openEdit({ title: '¿Qué le cambiamos?', multi: true, placeholder: 'Escribí o dictá, por ejemplo: sacá lo del gas y poné que acepta mascotas.', hint: 'Claude lo aplica en la próxima pasada (8:43, 11:43, 14:43, 17:43 o 19:43).', onSave: (v) => run(async () => { const { error } = await sb.from('crm_info_nueva').insert({ property_id: o.pid, operation: o.op, texto: 'Respuesta rápida: ' + v, autor: viewer(), created_by: S.user?.email || '' }); if (error) throw error; }, 'Anotado') });
   if (act === 'wrAt') return openEdit({ title: 'Atajo en WhatsApp', value: wrAtajo(o), hint: 'Hasta 25 caracteres, sin espacios. Es lo que escribís en el chat para que aparezca la respuesta.', onSave: (v) => { const x = '/' + normTxt(v).replace(/[^a-z0-9]/g, '').slice(0, 24); if (x.length < 2) { toast('Escribí un atajo.', true); return false; } if (pubOffers().some((y) => y !== o && wrAtajo(y) === x)) { toast('Ese atajo ya lo usa otra propiedad.', true); return false; } return wrSave(o, { atajo: x }, 'Atajo guardado'); } });
 }
@@ -3008,19 +3136,21 @@ function vCambios() {
 
 /* ---------- hojas emergentes ---------- */
 function openSheet(html, { keep = false } = {}) {
+  clearTimeout(shT);
   const ov = $('#ov'), sh = $('#sheet'), y = sh.scrollTop, abierta = sh.classList.contains('show'), lead = abierta && (sh.dataset.person || sh.dataset.lead);
-  delete sh.dataset.person; delete sh.dataset.lead; if (lead) sh.dataset.lead = lead; // abierta desde un lead: "Volver" lleva de nuevo al lead
+  delete sh.dataset.person; delete sh.dataset.lead; delete sh.dataset.port; delete sh.dataset.sub; if (lead) sh.dataset.lead = lead; // abierta desde un lead: "Volver" lleva de nuevo al lead
   if (!(history.state && history.state.sheet)) { history.replaceState({ v: 1, base: 1 }, ''); history.pushState({ sheet: 1 }, ''); } else if (history.state.person) history.replaceState({ sheet: 1 }, '');
   sh.innerHTML = html.replace('<div class="grab"></div>', `<div class="shb"><button type="button" class="back" data-act="sheetBack">${ICON.back}Volver</button><span class="grab"></span></div>`); ov.classList.remove('hide'); sh.classList.remove('hide'); sh.scrollTop = keep ? y : 0;
   requestAnimationFrame(() => { ov.classList.add('show'); sh.classList.add('show'); });
 }
+let shT; // cierre pendiente: si se abre otra hoja antes, no la borra
 function closeSheet(instant = false) {
-  const ov = $('#ov'), sh = $('#sheet');
+  const ov = $('#ov'), sh = $('#sheet'); clearTimeout(shT);
   ov.classList.remove('show'); sh.classList.remove('show');
   const done = () => { if (sh.classList.contains('show')) return; ov.classList.add('hide'); sh.classList.add('hide'); sh.innerHTML = ''; };
-  if (instant) done(); else setTimeout(done, 300);
+  if (instant) done(); else shT = setTimeout(done, 300);
 }
-function sheetVolver() { const l = $('#sheet').dataset.lead; if (l && S.people.some((p) => p.id === l)) openPerson(l); else closeSheet(); }
+function sheetVolver() { const { lead: l, sub } = $('#sheet').dataset; if (sub && S.byKey.has(sub)) { openFiTxt(S.byKey.get(sub), 'po'); return; } if (l && S.people.some((p) => p.id === l)) openPerson(l); else closeSheet(); }
 $('#ov').addEventListener('click', () => closeSheet());
 function openEdit({ title, value = '', multi = false, hint = '', placeholder = '', mode = '', onSave }) {
   openSheet(`<div class="grab"></div><h3>${esc(title)}</h3>
@@ -3140,72 +3270,6 @@ async function copyText(t) {
 }
 
 /* ---------- selectores ---------- */
-function openPick(o, k) {
-  if (k === 'cochera') return openCochera(o);
-  if (k === 'antiguedad') return openAntig(o);
-  const c = OPTS[k], cur = o.d[k] || '';
-  const list = c.o.slice(); if (cur && !list.some(([v]) => v === cur)) list.unshift([cur, cur, true]);
-  openSheet(`<div class="grab"></div><h3>${esc(c.t)}</h3>
-    <div class="opts c${c.cols}">${list.map(([v, l, w]) => `<button class="opt ${v === cur ? 'on' : ''} ${w ? 'wide' : ''}" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>
-    <div class="grid2" style="${k === 'tipo' || cur ? '' : 'display:none'}">${cur ? '<button class="btn2" id="pkc">Dejar sin dato</button>' : ''}${k === 'tipo' ? '<button class="btn2" id="pko">Otro…</button>' : ''}</div>`);
-  const save = async (v) => { if (v === cur) { closeSheet(); return; } if (await run(() => saveDetail(o, { [k]: v }))) closeSheet(); };
-  $('#sheet').querySelectorAll('.opt').forEach((b) => { b.onclick = () => { b.classList.add('on'); save(b.dataset.v); }; });
-  const c1 = $('#pkc'); if (c1) c1.onclick = () => save('');
-  const c2 = $('#pko'); if (c2) c2.onclick = () => { closeSheet(); setTimeout(() => openEdit({ title: c.t, value: cur, onSave: (v) => run(() => saveDetail(o, { [k]: v })) }), 360); };
-}
-const COCH_T = ['Sin cochera', 'Cubierta', 'Semicubierta', 'Descubierta'];
-function parseCochera(v) {
-  const s = String(v || '').trim(); if (!s) return { t: '', n: '' };
-  if (/^sin cochera$/i.test(s)) return { t: 'Sin cochera', n: '' };
-  const m = s.match(/^(\d\+?)\s+(cubierta|semicubierta|descubierta)s?$/i);
-  return m ? { t: cap(m[2].toLowerCase()), n: m[1] } : { t: '', n: '', raw: s };
-}
-const fmtCochera = (t, n) => t === 'Sin cochera' ? 'Sin cochera' : `${n} ${t.toLowerCase()}${n === '1' ? '' : 's'}`;
-function openCochera(o) {
-  const cur = parseCochera(o.d.cochera); let t = cur.t, n = cur.n || '1';
-  openSheet(`<div class="grab"></div><h3>Cochera</h3>
-    ${cur.raw ? `<p class="mu" style="margin:0;font-size:13px">Actual: ${esc(cur.raw)}</p>` : ''}
-    <p class="lbl" style="margin:0">Tipo</p>
-    <div class="opts c2" id="ct">${COCH_T.map((x) => `<button class="opt ${x === t ? 'on' : ''}" data-v="${x}">${x}</button>`).join('')}</div>
-    <div id="cq" style="display:${t && t !== 'Sin cochera' ? 'flex' : 'none'};flex-direction:column;gap:10px"><p class="lbl" style="margin:0">Cantidad</p>
-      <div class="opts c4">${['1', '2', '3', '4+'].map((x) => `<button class="opt ${x === n ? 'on' : ''}" data-v="${x}">${x}</button>`).join('')}</div></div>
-    <div class="grid2"><button class="btn2" id="cc">Cancelar</button><button class="btn" id="cs">Guardar</button></div>`);
-  const sheet = $('#sheet');
-  sheet.querySelectorAll('#ct .opt').forEach((b) => { b.onclick = () => { t = b.dataset.v; sheet.querySelectorAll('#ct .opt').forEach((x) => x.classList.toggle('on', x === b)); $('#cq').style.display = t === 'Sin cochera' ? 'none' : 'flex'; }; });
-  sheet.querySelectorAll('#cq .opt').forEach((b) => { b.onclick = () => { n = b.dataset.v; sheet.querySelectorAll('#cq .opt').forEach((x) => x.classList.toggle('on', x === b)); }; });
-  $('#cc').onclick = () => closeSheet();
-  $('#cs').onclick = async () => { if (!t) { closeSheet(); return; } const v = fmtCochera(t, n); if (v === (o.d.cochera || '')) { closeSheet(); return; } if (await run(() => saveDetail(o, { cochera: v }))) closeSheet(); };
-}
-function openAntig(o) {
-  const cur = String(o.d.antiguedad || ''); let est = /^a estrenar$/i.test(cur);
-  openSheet(`<div class="grab"></div><h3>Antigüedad</h3><form id="af" style="display:flex;flex-direction:column;gap:12px" novalidate>
-    <label class="fl">Años de antigüedad<input class="f" name="n" type="text" inputmode="numeric" maxlength="3" placeholder="Ej: 12" value="${/^\d+$/.test(cur) ? esc(cur) : ''}"></label>
-    <div class="opts c2"><button type="button" class="opt ${est ? 'on' : ''}" id="ae">A estrenar</button></div>
-    <div class="grid2"><button type="button" class="btn2" id="ac">Cancelar</button><button class="btn" type="submit">Guardar</button></div></form>`);
-  const f = $('#af');
-  setTimeout(() => { if (!est) f.n.focus(); }, 320);
-  $('#ae').onclick = () => { est = !est; $('#ae').classList.toggle('on', est); if (est) f.n.value = ''; };
-  f.n.oninput = () => { f.n.value = f.n.value.replace(/\D/g, ''); if (f.n.value) { est = false; $('#ae').classList.remove('on'); } };
-  $('#ac').onclick = () => closeSheet();
-  f.onsubmit = async (ev) => { ev.preventDefault(); const v = est ? 'A estrenar' : f.n.value.trim(); if (v === cur) { closeSheet(); return; } if (await run(() => saveDetail(o, { antiguedad: v }))) closeSheet(); };
-}
-
-function openNameEdit(o) {
-  openSheet(`<div class="grab"></div><h3>Nombre y ubicación</h3><form id="nf" style="display:flex;flex-direction:column;gap:12px" novalidate>
-    <label class="fl">Nombre<input class="f" name="n" value="${esc(o.name)}"></label><label class="fl">Ubicación<input class="f" name="l" value="${esc(o.loc)}"></label>
-    <p class="mu" style="margin:-4px 0 0;font-size:12px">El nombre y la ubicación se publican en la web.</p>
-    <div class="grid2"><button type="button" class="btn2" id="nfc">Cancelar</button><button class="btn" type="submit">Guardar</button></div></form>`);
-  const f = $('#nf');
-  $('#nfc').onclick = () => closeSheet();
-  f.onsubmit = async (ev) => {
-    ev.preventDefault();
-    const n = f.n.value.trim(), l = f.l.value.trim();
-    if (!n) { toast('El nombre no puede quedar vacío.', true); return; }
-    const fields = {}; if (n !== o.name) fields.card_title = n; if (l !== o.loc) fields.location = l;
-    if (!Object.keys(fields).length) { closeSheet(); return; }
-    if (await run(() => saveOffer(o, fields), 'Guardado. Se ve en la web.')) closeSheet();
-  };
-}
 /* Salud del sistema: muestra si cada conexión automática está viva. Solo lee datos ya cargados. */
 function minsAgo(iso) { return iso ? Math.round((Date.now() - new Date(iso)) / 60000) : null; }
 function agoText(m) {
@@ -3388,10 +3452,7 @@ document.addEventListener('click', async (e) => {
     case 'leadsOf': S.personOffer = arg; S.fProp = arg; S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fInmo = ''; S.fWhen = ''; S.pq = ''; location.hash = 'personas'; break;
     case 'share': if (o) openShare(o); break;
     case 'status': if (o && b.dataset.v !== o.status) run(() => saveOffer(o, { commercial_status: b.dataset.v }), 'Estado guardado. Se ve en la web.'); break;
-    case 'editPrice': if (o) openEdit({ title: o.op === 'Venta' ? 'Precio de venta' : o.op === 'Temporal' ? 'Precio por noche' : 'Alquiler mensual', value: o.price, placeholder: 'USD 110.000 o $500.000', hint: 'Escribilo como querés que aparezca en la web. Ej: USD 110.000, $500.000 o Consultar precio.', onSave: (v) => run(() => saveOffer(o, { price_label: v || 'Consultar precio' }), 'Precio guardado. Se ve en la web.') }); break;
-    case 'editName': if (o) openNameEdit(o); break;
-    case 'editD': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l || DETAIL_LABEL[k] || k, value: o.d[k] || '', placeholder: k.endsWith('_url') ? 'https://…' : '', mode: /^sup_/.test(k) ? 'decimal' : '', onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;
-    case 'editDT': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l || DETAIL_LABEL[k], value: o.d[k] || '', multi: true, onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;
+    case 'editDT': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l, value: o.d[k] || '', multi: true, onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;
     case 'editWeb': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l, value: k === 'description' ? o.desc : o.contract, multi: true, hint: 'Este texto se publica en la web.', onSave: (v) => run(() => saveOffer(o, { [k]: v }), 'Guardado. Se ve en la web.') }); } break;
     case 'matches': location.hash = 'matches'; break;
     case 'mf': S.mf = b.dataset.v; vMatches(); break;
@@ -3420,7 +3481,9 @@ document.addEventListener('click', async (e) => {
     case 'eop': S.eop = b.dataset.v; render(); break;
     case 'newExt': openExternal(); break;
     case 'ext': openExternal(b.dataset.id); break;
-    case 'goCond': goSec('cond'); break;
+    case 'fe': if (o) openFe(o, b.dataset.k); break;
+    case 'fiTxt': if (o) openFiTxt(o, b.dataset.k); break;
+    case 'fiCp': if (o) fiCopia(o, b.dataset.k, b); break;
     case 'statusPick': if (o) openStatusPick(o); break;
     case 'pregAns': { const q = pqFind(b.dataset.id); if (q) pregTap(q, +b.dataset.i); break; }
     case 'pregNum': { const q = pqFind(b.dataset.id); if (q) pregNumOk(q, +b.dataset.i); break; }
@@ -3438,12 +3501,9 @@ document.addEventListener('click', async (e) => {
     case 'infoSend': if (o) { if (!viewer()) askViewer(() => sendInfo(o)); else sendInfo(o); } break;
     case 'infoMore': S.infoSent = ''; render(); setTimeout(() => $('#infoTxt')?.focus(), 50); break;
     case 'infoDrop': dropInfo(b.dataset.id); break;
-    case 'full': if (o) { S.fOpen[o.key + '|full-' + b.dataset.k] = !S.fOpen[o.key + '|full-' + b.dataset.k]; render(); } break;
     case 'avisar': if (o) { if (!viewer()) askViewer(() => avisarRevisar(o)); else avisarRevisar(o); } break;
-    case 'condTpl': if (o) openEdit({ title: 'Respuesta para clientes', value: qrText(o), multi: true, hint: 'Armada con lo que ya está cargado en la ficha. Revisala, corregí lo que haga falta y tocá Guardar. Lo que no está cargado no aparece.', onSave: (v) => run(() => saveDetail(o, { condiciones_requisitos: v })) }); break;
+    case 'condTpl': if (o) openEdit({ title: 'Respuesta de WhatsApp', value: qrText(o), multi: true, hint: 'Armada con lo que ya está cargado en la ficha. Revisala, corregí lo que haga falta y tocá Guardar. Lo que no está cargado no aparece.', onSave: (v) => run(() => saveDetail(o, { condiciones_requisitos: v })) }); break;
     case 'copyTxt': if (o) copyText(b.dataset.k === 'description' ? o.desc : (o.d[b.dataset.k] || '')); break;
-    case 'pick': if (o) openPick(o, b.dataset.k); break;
-    case 'masc': if (o) { const v = b.dataset.v; run(() => saveDetail(o, { mascotas: o.d.mascotas === v ? '' : v })); } break;
     case 'amen': if (o) { const set = new Set(o.d.comodidades || []); set.has(b.dataset.v) ? set.delete(b.dataset.v) : set.add(b.dataset.v); b.classList.toggle('x-on'); b.classList.toggle('x-off'); run(() => saveDetail(o, { comodidades: [...set] })); } break;
     case 'pub': if (o) {
       const both = o.p.operation === 'Venta Alquiler';

@@ -162,3 +162,21 @@ Al terminar, contarle a Uriel en la respuesta, corto, qué respondieron y qué s
 ## Pedidos sobre la respuesta rápida
 
 Si el texto de `crm_info_nueva` empieza con "Respuesta rápida:", es un pedido de cambio sobre ese texto puntual: tocar solo `condiciones_requisitos` (salvo que además diga un dato nuevo de la propiedad), respetando el modelo y el límite de caracteres. No tocar `crm_respuestas_rapidas`: la app detecta sola que el texto cambió y avisa que hay que actualizarlo en WhatsApp.
+
+## Datos sueltos para los portales (desde la 1.73.0)
+
+Si la info nueva o una respuesta escrita trae alguno de estos datos, cargarlo también en su campo de `detalle` (los aceptan `crm_info_apply` y `crm_pregunta_aplicar`). Solo si está claro; si no, dejarlo vacío. No calcularlos ni deducirlos.
+
+| Campo | Cómo se escribe |
+|---|---|
+| `ambientes` | `3`, `4`, `8+` |
+| `sup_total` | solo el número: `95` |
+| `piso` | `Planta baja`, `1.º`, `4.º` |
+| `orientacion` | `Frente`, `Contrafrente`, `Lateral`, `Interno` |
+| `estado_inmueble` | `A estrenar`, `Reciclado a nuevo`, `Excelente estado`, `Muy buen estado`, `Para refaccionar` |
+| `gas` | `Gas natural`, `Gas envasado`, `Todo eléctrico (sin gas)` |
+| `apto_credito` | `Sí`, `No`, `Consultar` |
+| `escritura` | `Tiene escritura`, `Cesión de boleto`, `Apto escritura` |
+| `forma_pago` | con comas: `Contado, Permuta, Financiación, Se escuchan propuestas` |
+
+En la app, la "Respuesta para clientes" ahora se llama **Respuesta de WhatsApp**: es el mismo campo (`condiciones_requisitos`).
