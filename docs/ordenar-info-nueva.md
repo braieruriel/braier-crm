@@ -149,9 +149,10 @@ Es la lista que usa la app (`GAPS` en `app.js`) para preguntar. Si el dato no es
 | Vivienda | dormitorios, baños, m², living y cocina, balcón/patio/terraza, cochera, equipamiento (placares, aire, calefacción), edificio o complejo, gas; suma: frente/contrafrente, estado, lo mejor que tiene | dormitorios, baños, m², living y cocina, balcón/patio/terraza, gas, mascotas |
 | Local | m², qué tiene (vidriera, baño, entrepiso), rubros | lo mismo |
 | Nave o predio | m², terreno, qué tiene (oficinas, portones, playón), altura, luz trifásica | m², terreno, qué tiene |
+| Todas menos lotes | antigüedad (los portales la piden) | |
 | Lote | m², servicios, frente y fondo, forma de pago | m², servicios |
 | Alquiler | (además de lo anterior) mascotas si ya las nombra | precio, expensas, qué paga aparte el inquilino, fecha de ingreso, requisitos, contrato y ajuste, gastos de ingreso |
-| Venta | escritura, forma de pago, antigüedad | precio, expensas, escritura, forma de pago |
+| Venta | escritura, forma de pago | precio, expensas, escritura, forma de pago |
 | Temporario | para cuántas personas, qué incluye | precio por noche, estadía mínima, para cuántas personas, qué incluye |
 
 En la descripción cada dato va en su sección (CARACTERÍSTICAS, AMENITIES, CONDICIONES). No agregar precios ni requisitos donde no estaban.

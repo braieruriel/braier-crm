@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.70.0';
+const VERSION = '1.71.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -314,7 +314,7 @@ const offerName = (pid, op) => S.byKey.get(pid + '|' + op)?.name || S.props.get(
 let mirarAlVolver = false;
 const reloadSoon = debounce(async () => { const m = mirarAlVolver; mirarAlVolver = false; try { await loadAll(m); sinPisar(); } catch (e) { console.warn(e); } }, 700);
 // Si están escribiendo en Inicio, se espera a que terminen para volver a dibujar: así no se corta lo que escriben.
-const sinPisar = () => { const e = document.activeElement; if (e && e.matches('#gq,#infoTxt,[data-pqn]') && route().view === 'inicio') e.addEventListener('blur', () => setTimeout(render, 400), { once: true }); else render(); };
+const sinPisar = () => { const e = document.activeElement; if (e && e.matches('#gq,#infoTxt,[data-pqn],[data-hd]') && ['inicio', 'ficha'].includes(route().view)) e.addEventListener('blur', () => setTimeout(render, 400), { once: true }); else render(); };
 
 async function saveOffer(o, fields) {
   tocar('braier_properties'); tocar('crm_offer_details');
@@ -420,7 +420,7 @@ function bandify() {
 
 /* ---------- Inicio: tres pestañas (Leads, Completar y Números) ----------
    Cada una tiene su dirección (#inicio, #inicio/completar, #inicio/completar/<propiedad>, #inicio/numeros): así anda el "atrás" del celular. */
-const H = { lf: 'todos', vi: 'prop', ab: null, mas: {}, yo: new Set(), set: null, undo: null, cf: 'falta', tx: 'ds', q: null, cola: null, snap: null, nw: null, ns: 'leads', per: 0, op: '', det: null, bus: '' };
+const H = { lf: 'todos', vi: 'prop', ab: null, mas: {}, yo: new Set(), set: null, undo: null, cf: 'falta', tx: 'ds', cola: null, snap: null, nw: null, dn: null, ns: 'leads', per: 0, op: '', det: null, bus: '' };
 const hTab = (arg) => /^completar/.test(arg) ? 'comp' : /^numeros/.test(arg) ? 'num' : 'leads';
 const hKey = (arg) => (/^completar\/(.+)$/.exec(arg) || [])[1] || null;
 const hIr = (k) => '#inicio/completar/' + encodeURIComponent(k);
@@ -523,7 +523,7 @@ function hVa(q) {
   const g = q.gap ? GAPS.find((x) => x.k === q.gap.k) : null; if (!g) return q.gap ? ['wa'] : null;
   return ['ds', 'wa', 'fi', 'we'].filter((t) => t === 'fi' ? g.f : t === 'wa' ? g.wa || !g.ds : t === 'ds' ? g.ds : g.ds || H_WEB.includes(g.k));
 }
-const hEst = (o) => { const Q = pqOf(o), n = Q.filter((q) => !hSuma(q)).length, f = hFalta(o), ok = !n && Object.keys(HT).every((t) => hLista(o, f, t)); return { o, n, f, ok, Q, pc: ok ? 100 : Math.min(99, pqComp(o).pc) }; };
+const hEst = (o) => { const Q = pqOf(o, true), n = Q.filter((q) => !hSuma(q)).length, f = hFalta(o), ok = !n && Object.keys(HT).every((t) => hLista(o, f, t)); return { o, n, f, ok, Q, pc: ok ? 100 : Math.min(99, pqComp(o).pc) }; };
 // Verde: completa. Amarillo: falta poco. Rojo: falta mucho (4 datos o más, o menos de la mitad cargada).
 const hNiv = (n, pc, ok) => ok ? 'v' : n >= 4 || pc < 50 ? 'r' : 'a';
 const N_C = { v: 've', a: 'am', r: 'ro' };
@@ -531,14 +531,14 @@ const hPz = (o, f, t) => hNiv(f[t].length, (t === 'wa' && f.sinWa) || (t === 'ds
 const hProps = () => { const n = new Map(S.offers.map((o) => [o.key, clientsOf(o).length])); return pubOffers().sort((a, b) => (a.status === 'Reservada') - (b.status === 'Reservada') || n.get(b.key) - n.get(a.key)).map(hEst); };
 function hComp(key) {
   if (key) { const o = S.byKey.get(key); return o ? hProp(o) : '<p class="empty">No se encontró esta propiedad.</p>'; }
-  H.snap = H.nw = H.q = null;
+  H.snap = H.nw = null;
   const a = hProps(), li = (t) => a.filter((x) => hLista(x.o, x.f, t)).length, g = { falta: a.filter((x) => !x.ok), lista: a.filter((x) => x.ok), todas: a }, l = g[H.cf], tot = pqTotal(), dt = hSum(a, (x) => x.n);
   H.cola = l.map((x) => x.o.key);
   return `<div class="hpan hpad"><div class="hlin"><p><b class="hbig">${tot.pc}%</b> completo</p><p class="hs">${dt ? `${hPl(dt, 'dato', 'datos')} por completar` : 'No queda nada por contestar'}</p></div>${pqBar(tot.pc)}
       <div class="hk4">${Object.keys(HT).map((t) => `<div><b class="${li(t) === a.length ? 've' : ''}">${li(t)}<small> de ${a.length}</small></b>${HT[t]}</div>`).join('')}</div></div>
     <p class="hley"><span class="v">Completa</span><span class="a">Falta poco</span><span class="r">Falta mucho</span></p>
     <div class="hseg">${[['falta', 'Incompletas'], ['lista', 'Completas'], ['todas', 'Todas']].map(([k, n]) => `<button class="${H.cf === k ? 'on' : ''}" aria-pressed="${H.cf === k}" data-act="hCf" data-v="${k}">${n} ${g[k].length}</button>`).join('')}</div>
-    <div class="hpan hlis">${l.map(({ o, n, f, ok, pc }) => `<div class="hgr"><a class="hgb hfill n-${hNiv(n, pc, ok)}" style="--p:${pc}%" href="${hIr(o.key)}"><span class="hgt"><b>${esc(o.name)}</b><small>${esc(o.op)}${o.status === 'Reservada' ? ' · <span class="am">Reservada</span>' : ''} · ${pc}% completo</small><span class="hpi">${Object.keys(HT).map((t) => { const y = hLista(o, f, t); return `<i class="n-${hPz(o, f, t)}">${y ? '✓ ' : ''}${HT[t]}</i>`; }).join('')}</span></span><span class="hnu">${ok ? '<b class="ve">✓</b><small>lista</small>' : n ? `<b class="${N_C[hNiv(n, pc)]}">${n}</b><small>${n === 1 ? 'dato falta' : 'datos faltan'}</small>` : '<b class="mu">…</b><small>en revisión</small>'}</span><em>›</em></a></div>`).join('') || '<p class="hs" style="padding:14px 2px">Ninguna en este grupo.</p>'}</div>
+    <div class="hpan hlis">${l.map(({ o, n, f, ok, pc }) => `<div class="hgr"><a class="hgb hfill n-${hNiv(n, pc, ok)}" style="--p:${pc}%" href="${hIr(o.key)}"><span class="hgt"><b>${esc(o.name)}</b><small>${esc(o.op)}${o.status === 'Reservada' ? ' · <span class="am">Reservada</span>' : ''} · ${pc}% completo${hItems(o).length ? ` · <span class="ve">${hItems(o).length} sin guardar</span>` : ''}</small><span class="hpi">${Object.keys(HT).map((t) => { const y = hLista(o, f, t); return `<i class="n-${hPz(o, f, t)}">${y ? '✓ ' : ''}${HT[t]}</i>`; }).join('')}</span></span><span class="hnu">${ok ? '<b class="ve">✓</b><small>lista</small>' : n ? `<b class="${N_C[hNiv(n, pc)]}">${n}</b><small>${n === 1 ? 'dato falta' : 'datos faltan'}</small>` : '<b class="mu">…</b><small>en revisión</small>'}</span><em>›</em></a></div>`).join('') || '<p class="hs" style="padding:14px 2px">Ninguna en este grupo.</p>'}</div>
     <a class="hlk" href="#preguntas">Ver todas las preguntas juntas ›</a>`;
 }
 const hMk = (k) => '⟦' + k + '⟧';
@@ -575,34 +575,160 @@ function hVista(o, t, f, Q) {
   return `${foto ? `<img class="hfoto" src="${esc(foto)}" alt="Foto de portada">` : '<p class="hvac">Sin foto de portada</p>'}<p class="hs2">${esc(o.d.tipo || 'Propiedad')} en ${esc(o.op.toLowerCase())}${gVacio(o.d.zona) ? '' : ' · ' + esc(o.d.zona)}</p><p class="hpre">${pm ? hHueco(pm, Q) : mk(wrGapF('precio'), o.price || 'Consultar precio')}</p>${chips ? `<div class="hchi">${chips}</div>` : ''}
     ${D ? D.split('\n').map((l) => `<p class="${dsHead(l) ? 'hti' : ''}">${l.trim() && nd.has(l) ? `<mark>${esc(l)}</mark>` : esc(l)}</p>`).join('') : '<p class="hvac">Sin descripción todavía</p>'}${resto.map((m) => `<p>${hHueco(m, Q)}</p>`).join('')}`;
 }
-// Compara con lo último que se vio de esta propiedad: lo que apareció nuevo se resalta y se avisa en qué piezas cayó.
+/* Las preguntas de una propiedad, todas juntas en renglones. Lo que se va contestando queda en este celular (HD) hasta tocar Guardar:
+   se guarda todo de una vez, y mientras tanto la vista de abajo muestra cómo van a quedar los cuatro lugares.
+   Respuesta a medio hacer: t opción elegida · m varias elegidas · n número · u en qué unidad · w casillero de texto abierto · x lo escrito */
+let HD = {}; try { HD = JSON.parse(store.get('crm-hdr')) || {}; } catch {}
+const hDr = (o) => HD[o.key] || {};
+function hDrSet(o, id, d) {
+  const l = { ...hDr(o) }; if (d && (d.t || d.n || d.w || (d.m || []).length)) l[id] = d; else delete l[id];
+  if (Object.keys(l).length) HD[o.key] = l; else delete HD[o.key]; store.set('crm-hdr', JSON.stringify(HD));
+}
+const hOpts = (q) => pqOpts(q).filter((x) => !q.gap || x.t !== 'No sé');
+// Lo contestado, listo para guardar: resp (lo que se anota) y val (lo que va a la ficha y a los textos; sin val lo redacta Claude).
+function hItem(q, d) {
+  if (!d) return null; const os = hOpts(q), x = d.w ? String(d.x || '').trim() : '';
+  const uno = d.t && os.find((y) => y.t === d.t); if (uno) return { q, resp: uno.t, val: uno.v, tap: true };
+  if (q.multi) {
+    const l = os.filter((y) => (d.m || []).includes(y.t)).map((y) => y.t); if (!l.length && !x) return null;
+    const corto = !x || (x.length <= 40 && !/\n|\b(no|sin|pero|creo|consultar|preguntar)\b/i.test(x)), v = [...l, x].filter(Boolean).join(', ');
+    return { q, resp: v, val: corto ? v : undefined, tap: corto };
+  }
+  if (d.n) { const ns = os.filter((y) => y.num), y = ns.find((z) => z.t === d.u) || ns[0], n = +String(d.n).replace(/\D/g, ''); if (!y || !n) return null;
+    const v = y.fmt ? y.fmt(n) : '$' + pqMiles(n); return { q, resp: q.gap ? v : y.t + ': ' + v, val: q.gap ? v : undefined, tap: true }; }
+  if (!x) return null; const y = os.find((z) => z.t === d.w); return { q, resp: y && !q.gap ? y.t + ': ' + x : x, val: y && y.save && q.gap ? x : undefined, tap: false };
+}
+const hItems = (o, Q) => HD[o.key] ? (Q || pqOf(o, true)).map((q) => hItem(q, HD[o.key][q.id])).filter(Boolean) : [];
+const hClon = (o) => ({ ...o, d: { ...o.d } });
+// Aplica una respuesta sobre una copia. La usan la vista previa y el guardado: lo que se ve es lo que se guarda.
+function hAplica(y, it) {
+  const g = it.q.gap; let s = {};
+  if (!g) { const p = it.tap && wrDeClaude(y, it.q, it.resp); if (!p) return; Object.assign(y.d, p); s = txSync(y); }
+  else {
+    if (it.val == null) return;
+    if (g.patch) s.wa = it.tap && g.patch(y, it.val);
+    if (g.f) { if (g.w === 'o') y.price = it.val; else y.d[g.f] = it.val; }
+    if (!g.patch) s = txSync(y, {}, it.tap ? g.k : '', it.tap ? it.val : '');
+  }
+  if (s.wa) y.d.condiciones_requisitos = s.wa; if (s.ds) y.desc = s.ds;
+}
+async function hGuardar(o) {
+  if (!o) return; if (!viewer()) { askViewer(() => hGuardar(o)); return; }
+  const its = hItems(o); if (!its.length || H.gu) return; H.gu = true; hRefr(o);
+  const hoy = new Date().toISOString(), va = {}, ya = []; let ok = false;
+  try { ok = await run(async () => {
+    await loadAll(true); // por si la otra persona cargó algo recién: no se pisa
+    const M = new Map(), de = (k) => { if (!M.has(k)) { const a = S.byKey.get(k); if (!a) return null; M.set(k, { a, y: hClon(a) }); } return M.get(k); }, filas = [];
+    if (!de(o.key)) throw new Error('No encontré esta propiedad. Actualizá la pantalla.');
+    for (const it of its) { const q = it.q, g = q.gap;
+      if (g && it.val != null && !g.miss(de(o.key).a)) { ya.push(g.n || 'un dato'); continue; }
+      if (!g && !S.preg.some((r) => r.id === q.id && r.estado === 'pendiente')) { ya.push('una pregunta'); continue; }
+      for (const k of [o.key, ...(q.also || []).map((x) => x.key)]) { const e = de(k); if (!e || (k !== o.key && it.val != null && !g.miss(e.a))) continue;
+        hAplica(e.y, it); if (g) filas.push({ property_id: e.a.pid, operation: e.a.op, pregunta: gapPregunta(g, e.a), opciones: q.os.map((x) => x.t), para: viewer(), estado: 'respondida', respuesta: it.resp, respondida_por: viewer(), respondida_at: hoy, created_by: 'app' }); }
+    }
+    for (const { a, y } of M.values()) {
+      const of = {}, pat = {}; if (y.price !== a.price) of.price_label = y.price; if (y.desc !== a.desc) of.description = y.desc;
+      for (const k of Object.keys(y.d)) if (y.d[k] !== a.d[k]) pat[k] = y.d[k];
+      if (Object.keys(pat).length) await saveDetail(a, pat); if (Object.keys(of).length) await saveOffer(a, of);
+      if (pat.condiciones_requisitos) va.wa = 1; if (of.description || of.price_label) va.ds = 1; if (of.price_label || Object.keys(pat).some((k) => k !== 'condiciones_requisitos')) va.fi = 1;
+    }
+    if (filas.length) { const { error } = await sb.from('crm_preguntas').insert(filas); if (error) throw error; }
+    for (const it of its) if (!it.q.gap && S.preg.some((r) => r.id === it.q.id && r.estado === 'pendiente')) {
+      const { error } = await sb.from('crm_preguntas').update({ estado: 'respondida', respuesta: it.resp, respondida_por: viewer(), respondida_at: hoy }).eq('id', it.q.id).eq('estado', 'pendiente'); if (error) throw error;
+      await sb.from('crm_changes').insert({ property_id: o.pid, operation: o.op, bp_offer_id: o.d.bp_offer_id || '', categoria: 'Respuesta', concepto: 'Respondió una pregunta', valor_anterior: short(it.q.pregunta, 200), valor_nuevo: short(it.resp, 80), observaciones: it.q.pregunta + ' → ' + it.resp, created_by: S.user?.email || '' });
+    }
+    for (const it of its) hDrSet(o, it.q.id, null);
+    H.gu = false;
+  }, () => { const n = its.length - ya.length, l = [va.fi ? 'ficha' : '', va.wa ? 'WhatsApp' : '', va.ds ? 'descripción y web' : ''].filter(Boolean);
+    return (n ? hPl(n, 'respuesta guardada', 'respuestas guardadas') + '.' : '') + (l.length ? ' Se actualizó: ' + l.join(', ') + '.' : '') + (ya.length ? ` Ya estaba cargado: ${ya.join(', ')}.` : ''); });
+  } finally { H.gu = false; }
+  if (!ok) { hRefr(o); return; }
+  for (const it of its) if (!it.tap && estadoDe(it.resp, o.op)) { await estadoResp(S.byKey.get(o.key), it.resp); break; }
+}
+// Un renglón: la pregunta y todas las formas de contestarla a la vista (número, opciones o texto).
+function hRow(o, q) {
+  const d = hDr(o)[q.id] || {}, os = hOpts(q), ns = os.filter((x) => x.num), it = hItem(q, d), k = `data-k="${esc(o.key)}" data-id="${esc(q.id)}"`;
+  const ch = (c, t, on, cl = '', n = t) => `<button class="hch ${cl} ${on ? 'sel' : ''}" aria-pressed="${!!on}" data-act="hA" ${k} data-c="${c}" data-v="${esc(t)}">${on ? '✓ ' : ''}${esc(n)}</button>`;
+  const u = ns.find((x) => x.t === d.u) || ns[0], post = u && (u.num === 'm²' || u.num === 'años'), nose = (S.pregBy.get(o.key) || []).find((r) => r.respuesta === 'No sé' && r.pregunta === q.pregunta), va = hVa(q);
+  const num = u ? `<label class="hnm">${ns.length === 1 && !/^Poner/.test(u.t) ? `<span>${esc(u.t)}</span>` : ''}${post ? '' : `<span>${u.num === 'USD' ? 'USD' : '$'}</span>`}<input data-hd="n" ${k} inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="${u.num === 'años' ? 3 : 13}" placeholder="${u.num === 'años' ? 'Ej: 12' : post ? 'Número' : 'Monto'}" aria-label="${esc(q.pregunta)}" value="${esc(d.n || '')}">${post ? `<span>${u.num}</span>` : ''}</label>` : '';
+  const txt = os.filter((x) => x.txt), abre = txt.length ? txt.map((x) => ch('w', x.t, d.w === x.t, 'wri', x.t)).join('') : ch('w', '~', d.w === '~', 'wri', q.multi ? 'Agregar otra…' : 'Otra…');
+  return `<div class="hqr ${it ? 'ok' : ''}" data-q="${esc(q.id)}"><b>${esc(pqText(q.pregunta))}</b>
+    <small>${nose ? `<em>${esc(pqWho(nose.respondida_por))} puso "No sé" ${pqAgo(nose.respondida_at || nose.created_at)}.</em> ` : ''}${va ? 'Completa ' + va.map((x) => HT[x]).join(', ') : 'Claude la reparte en la próxima pasada'}</small>
+    <div class="hcs">${num}${ns.length > 1 ? ns.map((x) => ch('u', x.t, u === x, 'uni')).join('') : ''}${os.filter((x) => !x.num && !x.txt).map((x) => { const m = q.multi && x.v && !x.no && !x.dir; return ch(m ? 'm' : 't', x.t, m ? (d.m || []).includes(x.t) : d.t === x.t); }).join('')}${abre}</div>
+    ${d.w ? `<textarea data-hd="x" ${k} rows="2" placeholder="Escribí o dictá" aria-label="Tu respuesta">${esc(d.x || '')}</textarea>` : ''}</div>`;
+}
+const hBarra = (o) => { const n = hItems(o).length; return n ? `<button class="btn wa" data-act="hGu" data-k="${esc(o.key)}" ${H.gu ? 'disabled' : ''}>${H.gu ? 'Guardando…' : n === 1 ? 'Guardar la respuesta' : `Guardar las ${n} respuestas`}</button>` : ''; };
+function hForm(o, Q) {
+  const a = Q.filter((q) => !hSuma(q)), b = Q.filter(hSuma);
+  return `<div class="hq" id="hq">${a.map((q) => hRow(o, q)).join('')}${b.length ? `<p class="hop">Opcional, para que quede más linda</p>${b.map((q) => hRow(o, q)).join('')}` : ''}<div id="hbar" class="hba2">${hBarra(o)}</div></div>`;
+}
+// Se tocó una opción: se redibuja solo ese renglón, sin mover la pantalla.
+function hTap(b) {
+  const o = S.byKey.get(b.dataset.k), q = o && pqOf(o, true).find((x) => x.id === b.dataset.id); if (!q) return;
+  const { c, v } = b.dataset, d = { ...(hDr(o)[q.id] || {}) };
+  if (c === 't') { const on = d.t === v; for (const k of ['m', 'n', 'w']) delete d[k]; d.t = on ? '' : v; }
+  if (c === 'm') { d.t = ''; d.m = (d.m || []).includes(v) ? d.m.filter((x) => x !== v) : [...(d.m || []), v]; }
+  if (c === 'u') { d.u = v; d.t = ''; }
+  if (c === 'w') { d.w = d.w === v ? '' : v; d.t = ''; if (!q.multi) d.n = ''; }
+  if (c === 'u' && !d.n) (HD[o.key] = hDr(o))[q.id] = d; else hDrSet(o, q.id, d);
+  const r = b.closest('.hqr'); r.outerHTML = hRow(o, q); const nr = document.querySelector(`.hqr[data-q="${CSS.escape(q.id)}"]`);
+  if (c === 'w' && d.w) nr?.querySelector('textarea')?.focus({ preventScroll: true }); if (c === 'u') nr?.querySelector('input')?.focus({ preventScroll: true });
+  hRefr(o);
+}
+document.addEventListener('input', (e) => {
+  const t = e.target; if (!t || !t.dataset || !t.dataset.hd) return;
+  const o = S.byKey.get(t.dataset.k), q = o && pqOf(o, true).find((x) => x.id === t.dataset.id); if (!q) return;
+  if (t.dataset.hd === 'n') t.value = t.value.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const d = { ...(hDr(o)[q.id] || {}), [t.dataset.hd]: t.value }, r = t.closest('.hqr');
+  if (t.dataset.hd === 'n' && t.value) { d.t = d.w = ''; r.querySelectorAll('.hch.sel:not(.uni)').forEach((b) => { b.classList.remove('sel'); b.setAttribute('aria-pressed', 'false'); b.textContent = b.textContent.replace('✓ ', ''); }); r.querySelector('textarea')?.remove(); }
+  hDrSet(o, q.id, d); r.classList.toggle('ok', !!hItem(q, d)); hRefr(o);
+});
+function hRefr(o) {
+  const set = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h; }; set('hbar', hBarra(o));
+  if (document.getElementById('hprev')) { const v = hVer(o); set('hcab', hCab(o, v)); set('hprev', hPrev(o, v)); }
+}
+// Foto de los cuatro lugares y qué cambió entre dos fotos: lo nuevo se resalta.
+const hFoto = (o) => { const l = (s) => String(s || '').split('\n'); return { k: o.key, ds: l(String(o.desc || '').trim()), wa: l(wrText(o)), fi: Object.fromEntries(GAPS.filter((g) => g.f).map((g) => [g.k, String((g.w === 'o' ? o.price : o.d[g.f]) || '')])) }; };
+function hDif(p, c) { const d = { ds: c.ds.filter((x) => !p.ds.includes(x)), wa: c.wa.filter((x) => !p.wa.includes(x)), fi: Object.keys(c.fi).filter((k) => c.fi[k] !== p.fi[k]) }; d.we = [...d.ds, ...d.fi.filter((k) => H_WEB.includes(k))]; return d.ds.length || d.wa.length || d.fi.length ? d : null; }
 function hNuevo(o) {
-  const l = (s) => String(s || '').split('\n'), cur = { k: o.key, ds: l(String(o.desc || '').trim()), wa: l(wrText(o)), fi: Object.fromEntries(GAPS.filter((g) => g.f).map((g) => [g.k, String((g.w === 'o' ? o.price : o.d[g.f]) || '')])) }, p = H.snap;
-  if (!p || p.k !== o.key) H.nw = null;
-  else { const dif = { ds: cur.ds.filter((x) => !p.ds.includes(x)), wa: cur.wa.filter((x) => !p.wa.includes(x)), fi: Object.keys(cur.fi).filter((k) => cur.fi[k] !== p.fi[k]) }; dif.we = [...dif.ds, ...dif.fi.filter((k) => H_WEB.includes(k))]; if (dif.ds.length || dif.wa.length || dif.fi.length) H.nw = { ...dif, ya: true }; else if (H.nw) H.nw.ya = false; }
-  H.snap = cur;
+  const c = hFoto(o), p = H.snap, d = p && p.k === o.key ? hDif(p, c) : null;
+  if (!p || p.k !== o.key) H.nw = null; else if (d) H.nw = { ...d, ya: true }; else if (H.nw) H.nw.ya = false;
+  H.snap = c;
+}
+// Cómo queda la propiedad sumando lo contestado sin guardar (y: copia con las respuestas puestas).
+function hVer(o) {
+  const e = hEst(o), its = hItems(o, e.Q); if (!its.length) return { ...e, y: o, its, enc: [] };
+  const y = hClon(o); its.forEach((it) => hAplica(y, it));
+  const f = hFalta(y), enc = [], hecho = new Set(its.map((it) => it.q));
+  for (const t of Object.keys(HT)) f[t] = f[t].filter((m) => { const q = hPreg(m, e.Q); if (!q || !hecho.has(q)) return true; if (its.find((i) => i.q === q).val == null && !enc.includes(m.n)) enc.push(m.n); return false; });
+  const n = e.Q.filter((q) => !hSuma(q) && !hecho.has(q)).length, c = pqComp(o), ok = !n && !enc.length && Object.keys(HT).every((t) => hLista(y, f, t));
+  return { ...e, y, f, n, its, enc, ok, pc: ok ? 100 : Math.min(99, Math.floor((c.ok + e.n - n) / c.n * 100)) };
+}
+const hCab = (o, { n, pc, ok, its }) => `<div class="hpan hpad hfill n-${hNiv(n, pc, ok)}" style="--p:${pc}%"><h3>${esc(o.name)}</h3><p class="hs">${esc(o.op)} · <button class="hun" data-act="statusPick">${esc(o.status)}</button> · ${pc}% · ${ok ? '<span class="ve">todo completo</span>' : n ? `<span class="${N_C[hNiv(n, pc)]}">${n === 1 ? 'falta 1 dato' : `faltan ${n} datos`}</span>` : 'sin preguntas, falta un repaso'}${its.length ? ' <span class="ve">(sin guardar)</span>' : ''}</p></div>`;
+function hPrev(o, { y, f, Q, its, enc }) {
+  const t = H.tx, li = hLista(y, f, t), txt = t === 'ds' ? String(y.desc || '').trim() : t === 'wa' ? wrText(y) : '', paso = wrPaso(o), nw = its.length ? hDif(hFoto(o), hFoto(y)) : H.nw, g0 = H.nw; H.nw = nw;
+  const h = `<h2>${its.length ? 'Así va a quedar' : 'Así va quedando'}</h2>
+    <div class="hseg hpie">${Object.keys(HT).map((x) => { const m = f[x].length, ya = hLista(y, f, x), nu = nw && nw.ya && nw[x].length; return `<button class="${t === x ? 'on' : ''} ${ya ? 'ok' : 'n-' + hPz(y, f, x)} ${nu ? 'nu' : ''}" aria-pressed="${t === x}" data-act="hTx" data-v="${x}">${HT[x]}<small>${ya ? '✓ lista' : m ? (m === 1 ? 'falta 1' : 'faltan ' + m) : 'sin armar'}</small></button>`; }).join('')}</div>
+    <div class="hpap ${li ? 'ok' : ''}">${t === 'wa' && f.sinWa ? '<p class="hvac">Borrador con lo que ya está cargado. Todavía no está guardado.</p>' : ''}${hVista(y, t, f, Q)}</div>
+    ${enc.length ? `<p class="hs">Lo que escribiste de ${esc(enc.join(', '))} lo pasa Claude a los textos en la próxima pasada.</p>` : ''}
+    ${t === 'wa' && txt ? `<p class="hs" style="text-align:right">${wrLen(txt)} de 1.024 caracteres${its.length ? '' : paso === 'cargada' ? ' · <span class="ve">ya está en WhatsApp Business</span>' : paso === 'cambio' ? ' · <span class="am">cambió: actualizala en WhatsApp</span>' : ''}</p>` : ''}
+    ${its.length ? '' : `<div class="hbt">${t === 'fi' ? `<button class="btn ${li ? 'wa' : ''}" data-act="share">Compartir ficha</button><a class="btn2" href="#ficha/${encodeURIComponent(o.key)}">Abrir la ficha</a>`
+      : t === 'we' ? (o.p.published ? `<a class="btn ${li ? 'wa' : ''}" href="${esc(webLink(o))}" target="_blank" rel="noopener">Ver en la web</a>` : `<a class="btn2" href="#ficha/${encodeURIComponent(o.key)}/pub">Está oculta en la web. Abrir la ficha</a>`)
+      : `${txt ? `<button class="${li ? 'btn wa' : 'btn2'}" data-act="copyTxt" data-k="${t === 'ds' ? 'description' : 'condiciones_requisitos'}">${ICON.copy}${li ? 'Copiar' : 'Copiar así'}</button>` : ''}${t === 'ds' ? '<button class="btn2" data-act="editWeb" data-k="description" data-l="Descripción comercial">Editar a mano</button>' : txt ? '<button class="btn2" data-act="editDT" data-k="condiciones_requisitos" data-l="Respuesta para clientes">Editar a mano</button>' : '<button class="btn2" data-act="condTpl">Revisar y guardar el borrador</button>'}`}</div>
+    ${t === 'wa' && li && S.wrOk && paso !== 'cargada' ? `<button class="hlk" data-act="hCarg" data-k="${esc(o.key)}">Ya la cargué en WhatsApp Business</button>` : ''}`}`;
+  H.nw = g0; return h;
 }
 function hProp(o) {
   hNuevo(o);
-  const e = hEst(o), { f, Q, n } = e, t = H.tx, ks = Object.keys(HT), i = (H.cola || []).indexOf(o.key), C = i >= 0 ? H.cola : hProps().map((x) => x.o.key), j = C.indexOf(o.key), otra = (d) => C[(j + d + C.length) % C.length];
-  const q = Q.find((x) => x.id === H.q) || Q[0], va = q && hVa(q), pos = q ? Q.indexOf(q) : 0, li = hLista(o, f, t), txt = t === 'ds' ? String(o.desc || '').trim() : t === 'wa' ? wrText(o) : '';
-  const queda = [['WhatsApp', f.wa], ['Descripción', f.ds], ['Ficha', f.fi.filter((x) => !f.ds.some((y) => y.k === x.k) && !f.wa.some((y) => y.k === x.k))]].filter((x) => x[1].length).map(([a, l]) => `${a}: ${l.map((x) => x.k === 'largo' ? 'pasa los 1.024 caracteres' : x.n).join(', ')}`).join('. ');
-  const s = n || e.ok ? {} : txSync(o), pasar = s.wa || s.ds, paso = wrPaso(o);
-  return `<div class="hnav"><a class="back" data-volver href="#inicio/completar">${ICON.back}Todas</a><span class="hs">${j + 1} de ${C.length}</span><span><a class="hx" href="${hIr(otra(-1))}" aria-label="Propiedad anterior">‹</a><a class="hx" href="${hIr(otra(1))}" aria-label="Propiedad siguiente">›</a></span></div>
-    <div class="hpan hpad hfill n-${hNiv(n, e.pc, e.ok)}" style="--p:${e.pc}%"><h3>${esc(o.name)}</h3><p class="hs">${esc(o.op)} · <button class="hun" data-act="statusPick">${esc(o.status)}</button> · ${e.pc}% · ${e.ok ? '<span class="ve">todo completo</span>' : n ? `<span class="${N_C[hNiv(n, e.pc)]}">${n === 1 ? 'falta 1 dato' : `faltan ${n} datos`}</span>` : 'sin preguntas, falta un repaso'}</p></div>
-    ${q ? `<div class="hq" id="hq"><div class="hlin"><p class="hs">${hSuma(q) ? 'Opcional, para que quede más linda' : n > 1 ? `Dato ${Math.min(pos + 1, n)} de ${n}` : 'Último dato'}</p>${Q.length > 1 ? `<button class="hlk" data-act="hQ" data-s="1" data-v="${esc(Q[(pos + 1) % Q.length].id)}">Saltar ›</button>` : ''}</div>
-      <b>${esc(pqText(q.pregunta))}</b><p class="hva">${va ? `Con una respuesta se completa: ${va.map((x) => `<i>${HT[x]}</i>`).join('')}` : 'Claude lo reparte en la próxima pasada'}</p>
-      <div class="popts">${pqBtns(q)}</div>${pqNumRow(q)}<button class="hlk" data-act="pregOtra" data-id="${esc(q.id)}">Escribir otra respuesta</button></div>`
-    : e.ok ? `<div class="hok"><b class="ve">Todo completo</b><p class="hs">Los cuatro lugares quedaron listos.</p><a class="btn" href="${hIr(otra(1))}">Siguiente propiedad ›</a></div>` : `<div class="hok gris"><b>No quedan preguntas</b>${queda ? `<p class="hs">Queda por resolver. ${esc(queda)}.</p>` : ''}${pasar ? `<p class="hs">Parte ya está cargada en otro lado.</p><button class="btn" data-act="wrFill" data-k="${esc(o.key)}">Pasarla a los textos</button>` : `<p class="hs">Lo que ya contestaste se pasa a los textos en la próxima pasada (8:43, 11:43, 14:43, 17:43 o 19:43). Los "No sé" vuelven a la semana.</p>`}<button class="btn2" data-act="wrAsk" data-k="${esc(o.key)}">Pedir un cambio</button></div>`}
-    <h2>Así va quedando</h2>
-    <div class="hseg hpie">${ks.map((x) => { const m = f[x].length, y = hLista(o, f, x), nu = H.nw && H.nw.ya && H.nw[x].length; return `<button class="${t === x ? 'on' : ''} ${y ? 'ok' : 'n-' + hPz(o, f, x)} ${nu ? 'nu' : ''}" aria-pressed="${t === x}" data-act="hTx" data-v="${x}">${HT[x]}<small>${y ? '✓ lista' : m ? (m === 1 ? 'falta 1' : 'faltan ' + m) : 'sin armar'}</small></button>`; }).join('')}</div>
-    <div class="hpap ${li ? 'ok' : ''}">${t === 'wa' && f.sinWa ? '<p class="hvac">Borrador con lo que ya está cargado. Todavía no está guardado.</p>' : ''}${hVista(o, t, f, Q)}</div>
-    ${t === 'wa' && txt ? `<p class="hs" style="text-align:right">${wrLen(txt)} de 1.024 caracteres${paso === 'cargada' ? ' · <span class="ve">ya está en WhatsApp Business</span>' : paso === 'cambio' ? ' · <span class="am">cambió: actualizala en WhatsApp</span>' : ''}</p>` : ''}
-    <div class="hbt">${t === 'fi' ? `<button class="btn ${li ? 'wa' : ''}" data-act="share">Compartir ficha</button><a class="btn2" href="#ficha/${encodeURIComponent(o.key)}">Abrir la ficha</a>`
-      : t === 'we' ? (o.p.published ? `<a class="btn ${li ? 'wa' : ''}" href="${esc(webLink(o))}" target="_blank" rel="noopener">Ver en la web</a>` : `<a class="btn2" href="#ficha/${encodeURIComponent(o.key)}/pub">Está oculta en la web. Abrir la ficha</a>`)
-      : `${txt ? `<button class="${li ? 'btn wa' : 'btn2'}" data-act="copyTxt" data-k="${t === 'ds' ? 'description' : 'condiciones_requisitos'}">${ICON.copy}${li ? 'Copiar' : 'Copiar así'}</button>` : ''}${t === 'ds' ? '<button class="btn2" data-act="editWeb" data-k="description" data-l="Descripción comercial">Editar a mano</button>' : txt ? '<button class="btn2" data-act="editDT" data-k="condiciones_requisitos" data-l="Respuesta para clientes">Editar a mano</button>' : '<button class="btn2" data-act="condTpl">Revisar y guardar el borrador</button>'}`}</div>
-    ${t === 'wa' && li && S.wrOk && paso !== 'cargada' ? `<button class="hlk" data-act="hCarg" data-k="${esc(o.key)}">Ya la cargué en WhatsApp Business</button>` : ''}
-    ${infoBox(o)}<a class="btn2" href="${hIr(otra(1))}">Siguiente propiedad ›</a>`;
+  const v = hVer(o), e = hEst(o), { f, Q } = e, C = (H.cola || []).includes(o.key) ? H.cola : hProps().map((x) => x.o.key), j = C.indexOf(o.key), otra = (d) => C[(j + d + C.length) % C.length];
+  // Lo que falta y no tiene pregunta: ya está contestado y espera la próxima pasada, o hay que pedirlo.
+  const sin = [...new Set([...f.wa, ...f.ds, ...f.fi].filter((m) => !hPreg(m, Q)).map((m) => m.k === 'largo' ? 'la respuesta de WhatsApp pasa los 1.024 caracteres' : m.n))], s = e.ok ? {} : txSync(o), sig = hIr(otra(1));
+  const resto = e.ok ? `<div class="hok"><b class="ve">Todo completo</b><p class="hs">Los cuatro lugares quedaron listos.</p><a class="btn" href="${sig}">Siguiente propiedad ›</a></div>`
+    : sin.length || !Q.length ? `<div class="hok gris"><b>${Q.length ? 'Además' : 'No quedan preguntas'}</b>${s.wa || s.ds ? `<p class="hs">Hay datos que ya están cargados en un lado y faltan en otro${sin.length ? ': ' + esc(sin.join(', ')) : ''}.</p><button class="btn" data-act="wrFill" data-k="${esc(o.key)}">Pasarlos a los textos</button>`
+      : `<p class="hs">${sin.length ? 'Queda por repasar: ' + esc(sin.join(', ')) + '. ' : ''}Lo ya contestado se pasa a los textos en la próxima pasada (8:43, 11:43, 14:43, 17:43 o 19:43).</p>`}<button class="btn2" data-act="wrAsk" data-k="${esc(o.key)}">Pedir un cambio</button></div>` : '';
+  return `<div class="hnav"><a class="back" data-volver href="#inicio/completar">${ICON.back}Todas</a><span class="hs">${j + 1} de ${C.length}</span><span><a class="hx" href="${hIr(otra(-1))}" aria-label="Propiedad anterior">‹</a><a class="hx" href="${sig}" aria-label="Propiedad siguiente">›</a></span></div>
+    <div id="hcab">${hCab(o, v)}</div>${Q.length ? hForm(o, Q) : ''}${resto}<div id="hprev">${hPrev(o, v)}</div>
+    ${infoBox(o)}<a class="btn2" href="${sig}">Siguiente propiedad ›</a>`;
 }
 
 /* --- Números --- */
@@ -1317,7 +1443,7 @@ const GAPS = [
   { k: 'altura', n: 'altura', pr: 2, fis: true, app: isNave, re: /altura|m de alto/i, ds: true, fr: (v) => 'Altura libre: ' + v, lt: '¿Qué altura tienen?', q: () => '¿Qué altura libre tiene?', op: () => [...ops('6 m', '7 m', '8 m', '10 m'), { t: 'Otra', txt: true }] },
   { k: 'fuerza', n: 'qué luz tiene', pr: 2, fis: true, app: isNave, re: /trif[aá]sic|monof[aá]sic|\bkva\b|\bkw\b/i, ds: true, fr: (v) => v, lt: '¿Qué luz tienen?', q: () => '¿Tiene luz trifásica?', op: () => [{ t: 'Sí, trifásica', v: 'Luz trifásica' }, { t: 'No, común', v: 'Luz monofásica' }, { t: 'Hay que pedirla', v: 'Luz trifásica a gestionar' }] },
   { k: 'lmed', n: 'frente y fondo', pr: 2, app: isLote, re: /\d\s*(?:m\s*)?[x×]\s*\d|metros de frente/i, ds: true, fr: () => '', lt: '¿Cuánto miden de frente y fondo?', q: () => '¿Cuánto mide de frente y de fondo?', op: () => [{ t: 'Poner las medidas', txt: true }] },
-  { k: 'antig', n: 'antigüedad', pr: 2, f: 'antiguedad', fis: true, app: (o) => o.op === 'Venta' && !isLote(o), re: /antig[uü]edad|a estrenar|\baños\b/i, ds: true, fr: (v) => /^\d+$/.test(v) ? 'Antigüedad: ' + plural(v, 'año', 'años') : v, miss: (o) => gVacio(o.d.antiguedad) && !dice(o, /antig[uü]edad|a estrenar|\baños\b/i), lt: '¿Qué antigüedad tienen?', q: () => '¿Cuántos años tiene?', op: () => [{ t: 'A estrenar', v: 'A estrenar' }, { t: 'Poner los años', num: 'años', fmt: String }] },
+  { k: 'antig', n: 'antigüedad', pr: 1, f: 'antiguedad', fis: true, app: (o) => !isLote(o), re: /antig[uü]edad|a estrenar|\baños\b/i, no: /contrato|garant/i, ds: true, fr: (v) => /^\d+$/.test(v) ? 'Antigüedad: ' + plural(v, 'año', 'años') : v, miss: (o) => gVacio(o.d.antiguedad) && !sabe(o, 'antig') && !/a estrenar/i.test(o.name), lt: '¿Qué antigüedad tienen?', q: () => '¿Cuántos años tiene?', op: () => [{ t: 'A estrenar', v: 'A estrenar' }, { t: 'Poner los años', num: 'años', fmt: String }] },
   { k: 'orient', n: 'frente o contrafrente', pr: 3, fis: true, app: (o) => o.d.tipo === 'Departamento', re: /al frente|contrafrente|lateral|intern[oa]s?\b|vistas?\b/i, ds: true, fr: (v) => v, lt: '¿Frente o contrafrente?', q: () => '¿Da al frente o al contrafrente?', op: () => [{ t: 'Al frente', v: 'Ubicado al frente' }, { t: 'Contrafrente', v: 'Ubicado al contrafrente' }, { t: 'Interno', v: 'Departamento interno' }] },
   { k: 'estado', n: 'en qué estado está', pr: 3, fis: true, app: (o) => (isViv(o) && !isTemp(o)) || isLocal(o), re: /a estrenar|reciclad|refaccion|\bestado\b|poco uso|nunca habitad|categor[ií]a|modern|calidad/i, no: /estado jur/i, ds: true, fr: (v) => v, lt: '¿En qué estado están?', q: () => '¿En qué estado está?', op: () => ops('A estrenar', 'Reciclado a nuevo', 'Excelente estado', 'Muy buen estado', 'Para refaccionar') },
   { k: 'dest', n: 'lo mejor que tiene', pr: 3, fis: true, multi: true, app: (o) => isViv(o) || isLocal(o), re: /lumino|vista|tranquil|silencios|amplio|amplia|pr[oó]xim|cerca|a metros|pleno centro/i, ds: true, fr: lista, lt: '¿Qué es lo mejor que tienen?', q: () => '¿Qué es lo mejor que tiene?', op: () => [...ops('Muy luminoso', 'Linda vista', 'Tranquilo', 'Ambientes amplios', 'Cerca de comercios y transporte'), { t: 'Contarlo', txt: true }] },
@@ -1328,7 +1454,7 @@ const wrap = (x) => typeof x === 'function' ? x : () => !!x;
 const CONS = /consultar|a confirmar/i, PROX = /\s*(?:informaci[oó]n adicional|m[aá]s informaci[oó]n) pr[oó]ximamente\.?/ig, sinPar = (l) => l.replace(/\([^)]*\)/g, '');
 const txLines = (g, t) => String(t || '').replace(PROX, '').split('\n').filter((l) => g.re.test(l) && !(g.no && g.no.test(l)) && !CONS.test(sinPar(l)));
 const txIn = (g, t) => !g.re || txLines(g, t).length > 0;
-const sibsOf = (o) => pubOffers().filter((x) => x.pid === o.pid && x !== o);
+const sibsOf = (o) => pubOffers().filter((x) => x.pid === o.pid && x.key !== o.key);
 const sabe = (o, k) => { const g = GAPS.find((x) => x.k === k); return [o, ...(g.fis ? sibsOf(o) : [])].some((x) => txIn(g, wrText(x)) || txIn(g, x.desc)); };
 for (const g of GAPS) if (!g.miss) g.miss = (o) => !sabe(o, g.k);
 const gUse = (g) => { const a = [g.wa || !g.ds ? 'WhatsApp' : '', ...(g.ds || g.w === 'o' ? ['descripción', 'web'] : [])].filter(Boolean); return 'Va a ' + (a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : a[0]); };
@@ -1368,7 +1494,7 @@ const dsHead = (l) => { const b = qrLead(String(l).trim()); return b.length >= 4
 function dsPatch(o, g, txt) {
   let t = String(o.desc || '').replace(PROX, '').trim(); if (!txt) return o.desc;
   if (!t) t = `${o.d.tipo || 'Propiedad'} en ${o.op === 'Venta' ? 'venta' : o.op === 'Temporal' ? 'alquiler temporario' : 'alquiler'}${gVacio(o.d.zona) ? '' : ' en ' + o.d.zona}.`;
-  const L = t.split('\n'), con = { mascotas: /^\W*mascotas:\s*consultar/i, escritura: /^\W*escritura[^:]*:\s*consultar/i, pago: /^\W*forma de pago:\s*consultar/i }[g.k];
+  const L = t.split('\n'), con = { mascotas: /^\W*mascotas:\s*consultar/i, escritura: /^\W*escritura[^:]*:\s*consultar/i, pago: /^\W*forma de pago:\s*consultar/i, antig: /^\W*antig[uü]edad[^:]*:\s*(consultar|a confirmar)/i }[g.k];
   if (con) { const j = L.findIndex((x) => con.test(x)); if (j >= 0) { const pl = /planos/i.test(L[j]); L.splice(j, 1, '• ' + txt + '.', ...(pl ? ['• Planos: consultar.'] : [])); return L.join('\n'); } } if (g.k === 'mascotas') return o.desc;
   const [re, head] = DS_SEC[g.sec || 'car']; let j = L.findIndex((x) => re.test(dsHead(x)));
   if (j < 0) { // la sección no está: se crea en su lugar
@@ -1403,28 +1529,33 @@ function pqTemas(t) { const l = PQ_TEMAS.filter((x) => x[1].test(t)); return l[0
 const pqPri = (o, p) => Math.min(3, p + (o.status === 'Reservada' ? 1 : 0));
 const gapPregunta = (g, o) => g.q(o);
 // Ya contestada: "No sé" vuelve a aparecer a la semana; el resto no se repite.
-const pqYa = (rows, t) => rows.some((r) => r.pregunta === t && r.estado !== 'pendiente' && (r.respuesta !== 'No sé' || Date.now() - new Date(r.respondida_at || r.created_at) < 7 * 864e5));
-function gapsOf(o) {
+const pqYa = (rows, t, todo) => rows.some((r) => r.pregunta === t && r.estado !== 'pendiente' && (r.respuesta !== 'No sé' || !todo && Date.now() - new Date(r.respondida_at || r.created_at) < 7 * 864e5));
+const enUno = (o, g) => !!g.re && g.pr !== 3 && (!g.f || gVacio(o.d[g.f])) && ((g.ds && !txIn(g, o.desc)) || (g.wa && wrText(o).length >= 40 && !txIn(g, wrText(o)))) && !txVal(o, g);
+// todo: adentro de una propiedad se muestra todo lo que falta, también lo que quedó en "No sé" y lo que ya se pregunta en su otra operación.
+function gapsOf(o, todo) {
   const rows = S.pregBy.get(o.key) || [], abiertas = rows.filter((r) => r.estado === 'pendiente' || (r.estado === 'respondida' && r.respuesta !== 'No sé'));
   const temas = new Set(abiertas.filter((r) => r.created_by !== 'app' ).flatMap((r) => pqTemas(r.pregunta).map((x) => x[0])));
   const sib = sibsOf(o), out = [];
-  for (const g of GAPS) {
-    if (!g.app(o) || !g.miss(o) || temas.has(g.k) || gCerrado(o, g)) continue;
-    const t = gapPregunta(g, o); if (pqYa(rows, t)) continue;
+  for (let g of GAPS) {
+    if (!g.app(o) || temas.has(g.k) || gCerrado(o, g)) continue;
+    // Un texto lo nombra, pero no de una forma que se pueda copiar al otro: también se pregunta, para escribirlo donde falta.
+    if (!g.miss(o) && todo && enUno(o, g)) g = { ...g, miss: (y) => enUno(y, g) };
+    if (!g.miss(o)) continue;
+    const t = gapPregunta(g, o); if (pqYa(rows, t, todo)) continue;
     let opts = g.op(o); const also = [];
     if (g.k === 'expensas') { const x = sib.find((y) => !gVacio(y.d.expensas) && String(y.d.expensas).length < 40); if (x) opts = [{ t: `Igual que en ${x.op.toLowerCase()}: ${money(x.d.expensas)}`, v: x.d.expensas }, ...opts]; }
     if (g.edi) { const l = txVecino(o, g); if (l) opts = [{ t: 'Igual que el resto: ' + wrLow(l), v: '=' + l, dir: true }, ...opts]; }
     if (g.fis) { const lleno = sib.find((x) => g.app(x) && !g.miss(x)), vacios = sib.filter((x) => g.app(x) && g.miss(x));
-      if (vacios.some((x) => S.offers.indexOf(x) < S.offers.indexOf(o))) continue; // la misma propiedad se pregunta una sola vez
+      if (!todo && vacios.some((x) => S.offers.indexOf(x) < S.offers.indexOf(o))) continue; // la misma propiedad se pregunta una sola vez
       also.push(...vacios); if (lleno && g.f) opts = [{ t: `Igual que en ${lleno.op.toLowerCase()}: ${lleno.d[g.f]}`, v: lleno.d[g.f] }, ...opts]; }
     out.push({ id: 'gap~' + g.k + '~' + o.key, gap: g, also, property_id: o.pid, operation: o.op, pregunta: t, os: opts, multi: g.multi, pri: pqPri(o, typeof g.pr === 'function' ? g.pr(o) : g.pr), use: gUse(g) });
   }
-  return [...out, ...wrExtras(o)];
+  return [...out, ...wrExtras(o, todo)];
 }
 const pqOpts = (q) => [...(q.os || (Array.isArray(q.opciones) ? q.opciones : []).map((t) => ({ t: pqLabel(t), raw: t, num: PQ_NUM(t) ? '$' : '', txt: !PQ_NUM(t) && PQ_TXT(t) }))), { t: 'No sé', dim: true }];
 function pqDeco(r, o) { const te = pqTemas(r.pregunta); let p = te.length ? Math.min(...te.map((x) => x[2])) : 2; if (te.length && te.every((x) => x[0] === 'expensas') && o.op !== 'Alquiler') p = 2;
   return Object.assign(r, { pri: pqPri(o, p), tema: te.length === 1 ? te[0][0] : '' }); }
-const pqOf = (o) => [...pregPend(o).map((r) => pqDeco(r, o)), ...(PUB_OK.includes(o.status) && !o.p.catalog_archived ? gapsOf(o) : [])].sort((a, b) => a.pri - b.pri);
+const pqOf = (o, todo) => [...pregPend(o).map((r) => pqDeco(r, o)), ...(PUB_OK.includes(o.status) && !o.p.catalog_archived ? gapsOf(o, todo) : [])].sort((a, b) => a.pri - b.pri);
 // Todas, de la más importante a la menos: prioridad → propiedades con más interesados → primero las dudas de Claude.
 function pqPending() {
   const n = new Map(S.offers.map((o) => [o.key, clientsOf(o).length]));
@@ -1587,10 +1718,10 @@ function pregNumOk(q, i) {
   if (!viewer()) askViewer(go); else go();
 }
 function pregBox(o) {
-  const ps = pqOf(o); if (!ps.length) return '';
-  const all = S.pqOpen.has('f|' + o.key), c = pqComp(o);
-  return `<div class="g pregbox"><p class="lbl">✍️ Para completarla (${ps.length})</p><div class="pqtot in"><p><b>${c.pc}%</b> de los datos completos</p>${pqBar(c.pc)}</div>${pqTextos(o)}${(all ? ps : ps.slice(0, 2)).map((q) => pqCard(q, { name: false, pill: true })).join('')}
-    ${!all && ps.length > 2 ? `<button class="scall" data-act="pqOpen" data-v="f|${esc(o.key)}">Ver las ${ps.length} ›</button>` : ''}</div>`;
+  const Q = pqOf(o, true); if (!Q.length) return '';
+  const k = 'f|' + o.key, all = S.pqOpen.has(k), c = pqComp(o);
+  return `<div class="g pregbox"><p class="lbl">✍️ Para completarla (${Q.length})</p><div class="pqtot in"><p><b>${c.pc}%</b> de los datos completos</p>${pqBar(c.pc)}</div>${pqTextos(o)}</div>
+    ${hForm(o, all ? Q : Q.filter((q, i) => i < 3 || hItem(q, hDr(o)[q.id])))}${!all && Q.length > 3 ? `<button class="scall" data-act="pqOpen" data-v="${esc(k)}">Ver las ${Q.length} preguntas ›</button>` : ''}`;
 }
 function openStatusPick(o) {
   openSheet(`<div class="grab"></div><h3>Estado</h3><div class="g" style="padding:2px 16px">${STATUS_OPTS(o.op).map((s) => `<button class="lrow" data-st="${esc(s)}"><span>${esc(s)}</span>${s === o.status ? '<span class="mu">Actual</span>' : ''}</button>`).join('')}</div>`);
@@ -1880,12 +2011,12 @@ function wrMatch(i, r) {
   return ws.some((w) => p.includes(w) || (w === 'servicios' && /rentas|municipal/.test(p)));
 }
 // Preguntas que no salen del catálogo: renglones sueltos en "consultar", día exacto y números que no cierran.
-function wrExtras(o) {
+function wrExtras(o, todo) {
   if (!PUB_OK.includes(o.status) || o.p.catalog_archived) return [];
   const rows = wrRows(o), out = [], keep = { t: WR_KEEP, keep: true };
   const cl = S.preg.filter((r) => r.created_by !== 'app' && r.property_id === o.pid && (r.estado === 'pendiente' || (r.estado === 'respondida' && r.respuesta !== 'No sé')));
-  const push = (k, pregunta, os, pr, patch, f) => { if (pqYa(rows, pregunta)) return;
-    out.push({ id: 'gap~' + k + '~' + o.key, gap: { k, f, q: () => pregunta, patch, miss: (y) => wrExtras(y).some((z) => z.pregunta === pregunta) }, also: [], property_id: o.pid, operation: o.op, pregunta, os, pri: pqPri(o, pr), use: 'Para WhatsApp' }); };
+  const push = (k, pregunta, os, pr, patch, f) => { if (pqYa(rows, pregunta, todo)) return;
+    out.push({ id: 'gap~' + k + '~' + o.key, gap: { k, f, q: () => pregunta, patch, miss: (y) => wrExtras(y, true).some((z) => z.pregunta === pregunta) }, also: [], property_id: o.pid, operation: o.op, pregunta, os, pri: pqPri(o, pr), use: 'Para WhatsApp' }); };
   wrAudit(o).l.forEach((i) => {
     if (i.k === 'num') { if (S.preg.some((r) => r.created_by !== 'app' && r.estado !== 'aplicada' && wrMatch(i, r))) return;
       push('num-' + i.w.k, i.w.q, [{ t: 'Corregir a ' + fmtARS(i.w.n[1]), v: 'ok' }, { t: `${fmtARS(i.w.n[0])} está bien así` }], 1, (y) => { const w = numCheck(y).find((z) => z.q === i.w.q), L = wrText(y).split('\n'), j = w ? L.findIndex((x) => x === w.line) : -1; if (j < 0) return null; L[j] = L[j].replace(pqMiles(w.n[0]), pqMiles(w.n[1])); return L.join('\n'); }); return; }
@@ -3243,7 +3374,9 @@ document.addEventListener('click', async (e) => {
     case 'hUndo': { const u = H.undo; if (!u) break; H.undo = null; H.yo.delete(u.id); run(() => savePerson(u.id, u.patch), 'Vuelve a sin contestar'); break; }
     case 'hCf': H.cf = b.dataset.v; hRe(); break;
     case 'hTx': H.tx = b.dataset.v; hRe(); break;
-    case 'hQ': H.q = b.dataset.v; S.pqNum = S.pqMul = null; hRe(); if (!b.dataset.s) document.getElementById('hq')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); break;
+    case 'hQ': { const r = document.querySelector(`.hqr[data-q="${CSS.escape(b.dataset.v)}"]`); if (!r) break; r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.remove('mira'); void r.offsetWidth; r.classList.add('mira'); r.querySelector('input')?.focus({ preventScroll: true }); break; }
+    case 'hA': hTap(b); break;
+    case 'hGu': hGuardar(S.byKey.get(b.dataset.k)); break;
     case 'hCarg': { const x = S.byKey.get(b.dataset.k); if (x) { const t = wrText(x), now = new Date().toISOString(), v = viewer(); wrSave(x, { revisada_at: now, revisada_por: v, revisada_texto: t, cargada_at: now, cargada_por: v, cargada_texto: t }, 'Anotada como cargada'); } break; }
     case 'hNs': H.ns = b.dataset.v; H.det = null; hRe(); break;
     case 'hPer': H.per = +b.dataset.v; H.det = null; hRe(); break;
