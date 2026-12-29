@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v87`, versión 1.66.0).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v88`, versión 1.67.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -115,3 +115,5 @@ Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones we
 **Menú flotante que se subía (CRM 1.65.0, 27/12/2026, publicado):** en el iPhone instalado, al cerrarse el teclado la pantalla a veces queda "achicada" y el menú de abajo (y el +) aparecen a media pantalla. `app.js` (solo si `navigator.standalone`) mide el corrimiento y lo compensa con la variable `--kbfix`. No se puede reproducir fuera de un iPhone: confirmar con Uriel que no volvió a pasar. En la misma versión, menú nuevo (**opción B**, elegida por Uriel): cápsula de vidrio líquido oscuro y el botón "+" redondo al costado, siempre visible (crea propiedad en Propiedades, captación en Captaciones y lead en el resto; ya no se usan los colores verde/azul del +).
 
 **Menú de abajo, opción A (CRM 1.66.0, 27/12/2026, publicado):** a Uriel no le gustó el + al costado (1.65.0). Queda la cápsula de vidrio oscuro a todo el ancho y el + vuelve a flotar arriba a la derecha, solo en Propiedades (azul), Personas (verde) y Captaciones (petróleo). El arreglo `--kbfix` sigue igual.
+
+**Baja solo lo que cambió (CRM 1.67.0, 29/12/2026, en la rama, falta publicar):** antes cada cambio, propio o del otro celular, y cada vuelta a la app bajaban todas las tablas de nuevo (cerca de 1 MB). Ahora `FUENTES` (en `app.js`) dice cómo se baja cada tabla y `traer(k, mirar)` guarda lo bajado en memoria (`guardado`) y pide solo los renglones nuevos o tocados (`at`: `updated_at`, `created_at` o `fecha_registro`, con 2 minutos de margen), que mezcla por clave. Las tablas chicas o sin fecha confiable se bajan enteras. `sb.from` está envuelto: toda escritura marca sola la tabla que tocó (`tocar`) y las que la base cambia con triggers (`ARRASTRA`); los avisos en vivo marcan la suya (`ensuciar`). Al volver a la app, al reconectar o antes de no pisar un dato se usa `loadAll(true)`, que mira todo. Cada 12 horas baja de cero. **Si se suma una tabla a `loadAll`, agregarla a `FUENTES`; si se suma un trigger que escribe en otra tabla, agregarlo a `ARRASTRA`; si se escribe con una función (`rpc`), llamar a `tocar`.**

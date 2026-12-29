@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.66.0';
+const VERSION = '1.67.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -185,20 +185,67 @@ function waLink(tel, text) {
 }
 function openWa(url) { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
 
-/* ---------- datos ---------- */
-async function loadAll() {
-  const [p, d, pe, l, c, mt, ex, nt, inf, prg] = await Promise.all([
-    sb.from('braier_properties').select('id,card_title,title,location,price_label,operation,property_type,commercial_status,commercial_offers,published,catalog_archived,description,contract,created_at'),
-    sb.from('crm_offer_details').select('*'),
-    sb.from('crm_people').select('*').eq('activo', true).order('created_at', { ascending: false }),
-    sb.from('crm_person_offers').select('*'),
-    sb.from('crm_changes').select('*').order('fecha_registro', { ascending: false }).limit(400),
-    sb.from('crm_matches').select('*').order('created_at', { ascending: false }),
-    sb.from('crm_external_listings').select('*').order('created_at', { ascending: false }),
-    sb.from('crm_person_notes').select('*').order('created_at', { ascending: false }).limit(5000),
-    sb.from('crm_info_nueva').select('*').order('created_at', { ascending: false }).limit(600),
-    sb.from('crm_preguntas').select('*').order('created_at', { ascending: false }).limit(1000),
-  ]);
+/* ---------- datos: se baja solo lo que cambió ----------
+   Cada tabla se baja entera una vez y queda guardada en memoria. Después, si alguien la cambia (acá o en otro celular),
+   se piden solo los renglones nuevos o tocados desde la última vez (`at` es la fecha que lo dice) y se mezclan con lo guardado.
+   Sin `at` (tablas chicas) se vuelve a bajar entera. `viva`: la base avisa sola cuando cambia. `ttl`: cada cuánto se vuelve a mirar si no avisa. */
+const FUENTES = {
+  props: { t: 'braier_properties', viva: true, pk: ['id'], at: 'updated_at', q: () => sb.from('braier_properties').select('id,card_title,title,location,price_label,operation,property_type,commercial_status,commercial_offers,published,catalog_archived,description,contract,created_at,updated_at') },
+  details: { t: 'crm_offer_details', viva: true, pk: ['property_id', 'operation'], at: 'updated_at', q: () => sb.from('crm_offer_details').select('*') },
+  people: { t: 'crm_people', viva: true, pk: ['id'], at: 'updated_at', ord: 'created_at', solo: (r) => r.activo, q: (d) => { const q = sb.from('crm_people').select('*'); return (d ? q : q.eq('activo', true)).order('created_at', { ascending: false }); } },
+  links: { t: 'crm_person_offers', viva: true, borra: true, pk: ['person_id', 'property_id', 'operation'], at: 'created_at', q: () => sb.from('crm_person_offers').select('*') },
+  changes: { t: 'crm_changes', viva: true, pk: ['id'], at: 'fecha_registro', ord: 'fecha_registro', max: 400, q: () => sb.from('crm_changes').select('*').order('fecha_registro', { ascending: false }).limit(400) },
+  precio: { t: 'crm_changes', viva: true, pk: ['id'], at: 'fecha_registro', ord: 'fecha_registro', max: 2000, q: () => sb.from('crm_changes').select('id,property_id,operation,fecha_registro').or('categoria.eq.Precio,concepto.ilike.*precio*').order('fecha_registro', { ascending: false }).limit(2000) },
+  notes: { t: 'crm_person_notes', viva: true, pk: ['id'], at: 'created_at', ord: 'created_at', max: 5000, q: () => sb.from('crm_person_notes').select('*').order('created_at', { ascending: false }).limit(5000) },
+  matches: { t: 'crm_matches', viva: true, q: () => sb.from('crm_matches').select('*').order('created_at', { ascending: false }) },
+  externals: { t: 'crm_external_listings', viva: true, q: () => sb.from('crm_external_listings').select('*').order('created_at', { ascending: false }) },
+  preg: { t: 'crm_preguntas', ttl: 15e3, pk: ['id'], at: 'created_at', ord: 'created_at', max: 1000, desde: (q, x) => q.or(`created_at.gte."${x}",respondida_at.gte."${x}",aplicada_at.gte."${x}",estado.neq.aplicada`), q: () => sb.from('crm_preguntas').select('*').order('created_at', { ascending: false }).limit(1000) },
+  info: { t: 'crm_info_nueva', ttl: 15e3, q: () => sb.from('crm_info_nueva').select('*').order('created_at', { ascending: false }).limit(600) },
+  owners: { t: 'crm_owners', ttl: 15e3, q: () => sb.from('crm_owners').select('*').order('nombre') },
+  visitas: { t: 'crm_visitas', ttl: 15e3, q: () => sb.from('crm_visitas').select('*').order('fecha_hora') },
+  wr: { t: 'crm_respuestas_rapidas', ttl: 15e3, q: () => sb.from('crm_respuestas_rapidas').select('*') },
+  pubs: { t: 'crm_publications', ttl: 15e3, q: () => sb.from('crm_publications').select('*') },
+  imgs: { t: 'braier_property_images', ttl: 6e5, q: () => sb.from('braier_property_images').select('property_id,url,sort_order') },
+  drive: { t: 'crm_drive_fotos', ttl: 6e5, q: () => sb.from('crm_drive_fotos').select('*') },
+};
+// Lo que la base cambia sola (con sus triggers) cuando la app escribe en una tabla.
+const ARRASTRA = { crm_people: ['crm_person_offers', 'crm_matches'], crm_person_notes: ['crm_people'], crm_visitas: ['crm_people'], crm_person_offers: ['crm_matches'], crm_external_listings: ['crm_matches'],
+  crm_offer_details: ['braier_properties', 'crm_changes', 'crm_matches'], braier_properties: ['crm_changes', 'crm_matches'] };
+const guardado = {}; // por fuente: { rows, last, t: cuándo se bajó, sucia, entera }
+const tocadas = []; let enVivo = false, bajadaEntera = 0;
+// Avisa que una tabla cambió. entera: no alcanza con pedir lo nuevo (se borró o se cambió algo que no deja fecha).
+function ensuciar(tabla, entera) { for (const k in FUENTES) if (FUENTES[k].t === tabla && guardado[k]) { guardado[k].sucia = true; if (entera) guardado[k].entera = true; } }
+function tocar(tabla, borra) { tocadas.push([tabla, borra]); ensuciar(tabla, borra || tabla === 'crm_person_offers'); for (const t of ARRASTRA[tabla] || []) ensuciar(t); }
+// Toda escritura de la app pasa por acá y deja anotada la tabla que tocó.
+{ const from = sb.from.bind(sb); sb.from = (t) => { const b = from(t); for (const m of ['insert', 'update', 'upsert', 'delete']) { const f = b[m].bind(b); b[m] = (...a) => { tocar(t, m === 'delete'); return f(...a); } } return b; }; }
+const copia = (x) => typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x));
+async function traer(k, mirar) {
+  const F = FUENTES[k], g = guardado[k], vieja = g && F.ttl && Date.now() - g.t > F.ttl;
+  if (g && !g.sucia && !vieja && !(mirar && F.viva)) return { data: copia(g.rows), error: null };
+  if (g && mirar && F.borra) g.entera = true; // tabla donde se borra: lo borrado no se ve pidiendo solo lo nuevo
+  const parcial = g && !g.entera && F.at && g.last;
+  if (g) { g.sucia = false; g.entera = false; } // si cambia de nuevo mientras baja, vuelve a quedar marcada
+  let q = F.q(parcial);
+  // Dos minutos de margen: un cambio que tardó en guardarse no se pierde (se mezcla por clave, no se repite).
+  if (parcial) { const x = new Date(new Date(g.last) - 12e4).toISOString(); q = F.desde ? F.desde(q, x) : q.gte(F.at, x); }
+  let r; try { r = await q; } catch (error) { r = { data: null, error }; }
+  if (r.error) { if (g) { g.sucia = true; if (!parcial) g.entera = true; } return r; }
+  let rows = r.data;
+  if (parcial) {
+    const id = (x) => F.pk.map((c) => x[c]).join('|'), m = new Map((guardado[k] || g).rows.map((x) => [id(x), x]));
+    for (const x of rows) m.set(id(x), x);
+    rows = [...m.values()]; if (F.solo) rows = rows.filter(F.solo);
+    if (F.ord) rows.sort((a, b) => new Date(b[F.ord]) - new Date(a[F.ord])); if (F.max) rows = rows.slice(0, F.max);
+  }
+  let last = parcial ? g.last : null; if (F.at) for (const x of r.data) if (x[F.at] && (!last || new Date(x[F.at]) > new Date(last))) last = x[F.at];
+  const h = guardado[k] || {}; guardado[k] = { rows, last, t: Date.now(), sucia: !!h.sucia, entera: !!h.entera };
+  return { data: copia(rows), error: null };
+}
+// mirar: pregunta también por lo que no avisó (al volver a la app o si se cortó el aviso en vivo).
+async function loadAll(mirar) {
+  if (Date.now() - bajadaEntera > 432e5) { for (const k in guardado) delete guardado[k]; bajadaEntera = Date.now(); } // cada 12 horas, de cero
+  const ver = mirar === true || !enVivo, de = (k) => traer(k, ver);
+  const [p, d, pe, l, c, mt, ex, nt, inf, prg] = await Promise.all(['props', 'details', 'people', 'links', 'changes', 'matches', 'externals', 'notes', 'info', 'preg'].map(de));
   for (const r of [p, d, pe, l, c, mt, ex]) if (r.error) throw r.error;
   S.notes = nt.error ? [] : [...nt.data].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   S.notesBy = new Map(); for (const n of S.notes) { if (!S.notesBy.has(n.person_id)) S.notesBy.set(n.person_id, []); S.notesBy.get(n.person_id).push(n); }
@@ -216,27 +263,27 @@ async function loadAll() {
       contract: o.contract ?? pr.contract ?? '' };
   }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   S.byKey = new Map(S.offers.map((o) => [o.key, o]));
-  try { const ow = await sb.from('crm_owners').select('*').order('nombre'); if (ow.error) throw ow.error; S.owners = ow.data; S.ownOk = true; }
+  try { const ow = await de('owners'); if (ow.error) throw ow.error; S.owners = ow.data; S.ownOk = true; }
   catch (e) { console.warn('owners', e); S.owners = []; S.ownOk = false; }
-  try { const vi = await sb.from('crm_visitas').select('*').order('fecha_hora'); if (vi.error) throw vi.error; S.visitas = vi.data; S.visOk = true; }
+  try { const vi = await de('visitas'); if (vi.error) throw vi.error; S.visitas = vi.data; S.visOk = true; }
   catch (e) { console.warn('visitas', e); S.visitas = []; S.visOk = false; }
-  try { const wr = await sb.from('crm_respuestas_rapidas').select('*'); if (wr.error) throw wr.error; S.wr = new Map(wr.data.map((r) => [r.property_id + '|' + r.operation, r])); S.wrOk = true; }
+  try { const wr = await de('wr'); if (wr.error) throw wr.error; S.wr = new Map(wr.data.map((r) => [r.property_id + '|' + r.operation, r])); S.wrOk = true; }
   catch (e) { console.warn('rapidas', e); S.wr = new Map(); S.wrOk = false; }
-  await loadPubs();
+  await loadPubs(ver);
   await loadSync();
   S.ready = true;
 }
 /* Publicaciones: dónde está publicada cada oferta (Zona Prop, La Voz, etc.). Si falla no rompe el resto. */
-async function loadPubs() {
+async function loadPubs(ver) {
   try {
-    const [pb, im, pc] = await Promise.all([sb.from('crm_publications').select('*'), sb.from('braier_property_images').select('property_id,url,sort_order'), sb.from('crm_changes').select('property_id,operation,fecha_registro').or('categoria.eq.Precio,concepto.ilike.*precio*').order('fecha_registro', { ascending: false }).limit(2000)]);
+    const [pb, im, pc] = await Promise.all(['pubs', 'imgs', 'precio'].map((k) => traer(k, ver)));
     S.priceAt = new Map(); if (pc && !pc.error) for (const r of pc.data) { const k = r.property_id + '|' + r.operation; if (!S.priceAt.has(k)) S.priceAt.set(k, r.fecha_registro); }
     if (pb.error) throw pb.error;
     S.pubs = new Map(pb.data.map((r) => [r.property_id + '|' + r.operation + '|' + r.lugar, r])); S.pubOk = true;
     S.imgs = new Map(); S.foto = new Map(); if (!im.error) for (const r of im.data) { S.imgs.set(r.property_id, (S.imgs.get(r.property_id) || 0) + 1); const f = S.foto.get(r.property_id); if (r.url && (!f || (r.sort_order ?? 0) < (f.sort_order ?? 0))) S.foto.set(r.property_id, r); }
   } catch (e) { console.warn('pubs', e); S.pubOk = false; }
   try {
-    const dr = await sb.from('crm_drive_fotos').select('*');
+    const dr = await traer('drive', ver);
     if (dr.error) throw dr.error;
     S.drive = new Map(dr.data.map((r) => [r.property_id + '|' + r.operation, r])); S.driveOk = true;
   } catch (e) { console.warn('drive', e); S.drive = new Map(); S.driveOk = false; }
@@ -244,9 +291,10 @@ async function loadPubs() {
 /* Copia automática a la planilla y a los Docs (la hace un script de Google; acá solo se muestra el estado). */
 async function loadSync() {
   try {
+    if (S.sync && Date.now() - S.sync.t < 15e3) return;
     const { data, error } = await sb.rpc('crm_sync_overview');
     if (error) throw error;
-    S.sync = { lastPull: data?.last_pull || null, byKey: new Map((data?.items || []).map((x) => [x.property_id + '|' + x.operation, x])) };
+    S.sync = { t: Date.now(), lastPull: data?.last_pull || null, byKey: new Map((data?.items || []).map((x) => [x.property_id + '|' + x.operation, x])) };
   } catch (e) { console.warn('sync', e); S.sync = null; }
 }
 function syncLine(o) {
@@ -262,9 +310,11 @@ const clientsOf = (o) => leadsOf(o).filter((p) => !isInmo(p));
 const leadsOf = (o) => S.links.filter((l) => l.property_id === o.pid && l.operation === o.op).map((l) => S.people.find((p) => p.id === l.person_id)).filter(Boolean);
 const offersOf = (person) => S.links.filter((l) => l.person_id === person.id).map((l) => S.byKey.get(l.property_id + '|' + l.operation)).filter(Boolean);
 const offerName = (pid, op) => S.byKey.get(pid + '|' + op)?.name || S.props.get(pid)?.card_title || 'Propiedad';
-const reloadSoon = debounce(async () => { try { await loadAll(); render(); } catch (e) { console.warn(e); } }, 700);
+let mirarAlVolver = false;
+const reloadSoon = debounce(async () => { const m = mirarAlVolver; mirarAlVolver = false; try { await loadAll(m); render(); } catch (e) { console.warn(e); } }, 700);
 
 async function saveOffer(o, fields) {
+  tocar('braier_properties'); tocar('crm_offer_details');
   const { error } = await sb.rpc('crm_update_offer', { p_property_id: o.pid, p_operation: o.op, p_fields: fields });
   if (error) throw error;
 }
@@ -273,7 +323,8 @@ async function saveDetail(o, patch) {
   if (error) throw error;
 }
 async function run(task, okMsg = 'Guardado') {
-  try { await task(); toast(typeof okMsg === 'function' ? okMsg() : okMsg); await loadAll(); render(); return true; }
+  const desde = tocadas.length;
+  try { await task(); for (const [t, borra] of tocadas.slice(desde)) tocar(t, borra); toast(typeof okMsg === 'function' ? okMsg() : okMsg); await loadAll(); render(); return true; }
   catch (e) { console.warn(e); toast(errMsg(e), true); return false; }
 }
 
@@ -1256,7 +1307,7 @@ async function answerGap(q, resp, val, tap) {
   const g = q.gap, o = S.byKey.get(pqKey(q)), all = [o, ...q.also], hoy = new Date().toISOString(), hecho = {};
   return run(async () => {
     if (val != null) {
-      await loadAll(); // por si la otra persona lo cargó recién: no se pisa
+      await loadAll(true); // por si la otra persona lo cargó recién: no se pisa
       for (const x of all) { const y = S.byKey.get(x.key); if (!y || !g.miss(y)) { if (x === o) throw new Error('Ese dato ya lo cargaron recién. Actualicé la pantalla.'); continue; }
         const f = g.f, pat = {}, igual = f && String((g.w === 'o' ? y.price : y.d[f]) || '') === val;
         if (f && !igual) { if (g.w === 'o') { await saveOffer(y, { [f]: val }); y.price = val; } else pat[f] = val; }
@@ -1779,7 +1830,7 @@ async function wrAct(act, key) {
   if (act === 'wrDel') { const [pid, op] = key.split('|'); await run(async () => { const { error } = await sb.from('crm_respuestas_rapidas').update({ cargada_at: null, cargada_texto: null, updated_at: new Date().toISOString() }).eq('property_id', pid).eq('operation', op); if (error) throw error; }, 'Listo'); return; }
   if (!o) return;
   const t = wrText(o), now = new Date().toISOString();
-  if (act === 'wrFill') return run(async () => { await loadAll(); const y = S.byKey.get(key); if (y) await txSave(y, {}); }, 'Textos completados con lo que ya estaba cargado');
+  if (act === 'wrFill') return run(async () => { await loadAll(true); const y = S.byKey.get(key); if (y) await txSave(y, {}); }, 'Textos completados con lo que ya estaba cargado');
   if (act === 'wrCopy') return copyText(t);
   if (act === 'wrCopyAt') return copyText(wrAtajo(o));
   if (act === 'wrOk') { if (await wrSave(o, { revisada_at: now, revisada_por: viewer(), revisada_texto: t }, 'Lista para copiar')) wrNext(o, 'revisar'); return; }
@@ -3062,7 +3113,7 @@ document.addEventListener('click', async (e) => {
     case 'mdone': run(() => setMatch(b.dataset.id, 'enviado'), 'Marcado como enviado'); break;
     case 'mdisc': run(() => setMatch(b.dataset.id, 'descartado'), 'Match descartado'); break;
     case 'mrec': run(() => setMatch(b.dataset.id, 'nuevo'), 'Match recuperado'); break;
-    case 'mrefresh': run(async () => { const { error } = await sb.rpc('crm_match_refresh'); if (error) throw error; }, 'Matches actualizados'); break;
+    case 'mrefresh': run(async () => { const { error } = await sb.rpc('crm_match_refresh'); ensuciar('crm_matches'); if (error) throw error; }, 'Matches actualizados'); break;
     case 'seg': location.hash = b.dataset.v; break;
     case 'ownf': openOwnerFilter(); break;
     case 'pord': { S.pOrd = S.pOrd === 'nuevas' ? 'leads' : 'nuevas'; try { localStorage.setItem('crm-pord', S.pOrd); } catch {} toast(S.pOrd === 'nuevas' ? 'Ordenadas por últimas adquisiciones' : 'Ordenadas por más interesados'); vProps(); break; }
@@ -3134,17 +3185,14 @@ async function start(session) {
   }
   try { await loadAll(); } catch (e) { console.warn(e); $('#main').innerHTML = '<p class="empty">No se pudieron cargar los datos. Revisá la conexión y recargá.</p>'; return; }
   render();
-  sb.channel('crm-live')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_people' }, reloadSoon)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_person_offers' }, reloadSoon)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'crm_person_notes' }, reloadSoon)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_offer_details' }, reloadSoon)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_matches' }, reloadSoon)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_external_listings' }, reloadSoon)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'crm_changes' }, reloadSoon)
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'braier_properties' }, reloadSoon)
-    .subscribe();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reloadSoon(); });
+  // La base avisa qué tabla cambió: se marca y se baja solo eso.
+  const aviso = (e) => { ensuciar(e.table, e.eventType === 'DELETE' || (e.table === 'crm_person_offers' && e.eventType === 'UPDATE')); reloadSoon(); };
+  const canal = sb.channel('crm-live');
+  for (const [event, table] of [['*', 'crm_people'], ['*', 'crm_person_offers'], ['INSERT', 'crm_person_notes'], ['*', 'crm_offer_details'], ['*', 'crm_matches'], ['*', 'crm_external_listings'], ['INSERT', 'crm_changes'], ['UPDATE', 'braier_properties']])
+    canal.on('postgres_changes', { event, schema: 'public', table }, aviso);
+  // Si el aviso en vivo se cortó, al reconectar se mira todo por si se perdió algo.
+  canal.subscribe((st) => { const ok = st === 'SUBSCRIBED'; if (ok && !enVivo) { mirarAlVolver = true; reloadSoon(); } enVivo = ok; });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { mirarAlVolver = true; reloadSoon(); } });
 }
 $('#loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
