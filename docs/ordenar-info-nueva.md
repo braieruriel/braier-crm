@@ -1,7 +1,7 @@
 # Ordenar la "Info nueva" (rutina de Claude)
 
 Bernardo o Uriel escriben o dictan en la caja **Info nueva** de una Ficha. Eso queda en `crm_info_nueva` con `estado='pendiente'`.
-Esta rutina la corre Claude: a demanda ("ordená lo pendiente") o programada 3 veces por día.
+Esta rutina la corre Claude: a demanda ("ordená lo pendiente") o programada 5 veces por día (8:43, 11:43, 14:43, 17:43 y 19:43).
 Uriel la autorizó el 12/12/2026: **aplicar directo solo lo que el texto dice**, sin pedir confirmación por cada cambio.
 
 Proyecto Supabase: `mgoffihhtcnksdhsqpyp`. Todo se hace con `execute_sql`.

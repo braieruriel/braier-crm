@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.68.0';
+const VERSION = '1.69.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -337,7 +337,7 @@ function route() {
   const [view, ...rest] = h.split('/');
   return { view, arg: rest.join('/') };
 }
-window.addEventListener('hashchange', () => { closeSheet(true); render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { closeSheet(true); render(); window.scrollTo(0, 0); flot(); });
 
 function render() {
   if (!S.ready) return;
@@ -372,10 +372,35 @@ function top(title, sub = '', opts = {}) {
     ${opts.right || ''}`;
 }
 // Propiedades y sus secciones: el panel de filtros pasa a ser parte de la franja de arriba (no una burbuja aparte).
+
+/* Filtros elegidos, flotando arriba cuando el panel de filtros ya no se ve. Lee el panel de la franja, así sirve para todas las secciones.
+   Tocar el nombre vuelve a los filtros; la cruz saca ese filtro. */
+function flotL() {
+  const fp = $('#top .topf'), L = []; if (!fp) return L;
+  const inp = fp.querySelector('input'); if (inp && inp.value.trim()) L.push({ k: 'Buscar', v: inp.value.trim(), off: () => { inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); } });
+  fp.querySelectorAll('.chips').forEach((g) => { const on = g.querySelector('.chip.on'), uno = g.querySelector('.chip'); if (!on || on === uno) return; const c = on.cloneNode(true); c.querySelector('.cnt')?.remove(); L.push({ k: '', v: c.textContent.trim(), op: on.dataset.v, off: () => uno.click() }); });
+  fp.querySelectorAll('.fsel.on').forEach((f) => { const sl = f.querySelector('select'); L.push({ k: f.querySelector('.fk').textContent, v: f.querySelector('.fv').textContent, off: () => { sl.selectedIndex = 0; sl.dispatchEvent(new Event('change', { bubbles: true })); } }); });
+  if (S.ownF !== 'todos' && fp.querySelector('[data-act=ownf]')) L.push({ k: 'Propietario', v: ownFLabel(), off: () => { S.ownF = 'todos'; render(); } });
+  if (fp.querySelector('.ordb.on')) L.push({ k: 'Orden', v: 'Últimas', off: () => fp.querySelector('.ordb').click() });
+  return L;
+}
+let flotOn = false;
+function flot() {
+  const el = $('#flot'); if (!el) return;
+  const ver = $('#top').getBoundingClientRect().bottom < 60, L = ver ? flotL() : [];
+  el.innerHTML = L.map((x, i) => `<span class="fpill"><button data-fl="up">${x.k ? `<small>${esc(x.k)}</small>` : ''}<b>${esc(x.v)}</b></button><button class="fx" data-fl="${i}" aria-label="Quitar ${esc(x.v)}">×</button></span>`).join('');
+  el.classList.toggle('show', !!L.length); flotOn = ver;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-fl]'); if (!b) return;
+  if (b.dataset.fl === 'up') return window.scrollTo({ top: 0, behavior: 'smooth' });
+  const x = flotL()[+b.dataset.fl]; if (!x) return; x.off(); window.scrollTo(0, 0); flot();
+});
+window.addEventListener('scroll', () => { if (($('#top')?.getBoundingClientRect().bottom < 60) !== flotOn) flot(); }, { passive: true });
 function bandify() {
   const t = $('#top'), fp = $('#main .view > .fpanel');
   if (!fp) return;
-  fp.classList.add('topf'); t.classList.add('topx'); t.appendChild(fp);
+  fp.classList.add('topf'); t.classList.add('topx'); t.appendChild(fp); flot();
 }
 
 /* ---------- Inicio: tres pestañas (Leads, Completar y Números) ----------
@@ -395,7 +420,7 @@ function vInicio(arg = '') {
   const tb = (id, href, n, sub) => `<a href="${href}" role="tab" aria-selected="${tab === id}" class="${tab === id ? 'on' : ''}"><b>${n}</b>${sub}</a>`;
   $('#main').innerHTML = `<div class="view hview"><div class="htabs" role="tablist" aria-label="Inicio">
       ${tb('leads', '#inicio', 'Leads', nSin ? `<em class="am"><i>${nSin}</i> sin contestar</em>` : '<em class="ve">Todo contestado</em>')}
-      ${tb('comp', '#inicio/completar', 'Completar', `<em class="ve"><i>${pc}%</i> completo</em>`)}
+      ${tb('comp', '#inicio/completar', 'Completar', `<em class="${N_C[hNiv(0, pc, pc === 100)]}"><i>${pc}%</i> completo</em>`)}
       ${tb('num', '#inicio/numeros', 'Números', '')}</div>
     <div id="hbody">${H.bus ? hBuscar() : healthAlert() + (tab === 'comp' ? hComp(k) : tab === 'num' ? hNum() : hVLeads())}</div></div>`;
   $('#gq').addEventListener('input', debounce((e) => { H.bus = e.target.value.trim(); $('#hbody').innerHTML = H.bus ? hBuscar() : ''; if (!H.bus) vInicio(route().arg); }, 180));
@@ -484,6 +509,10 @@ function hVa(q) {
   return ['ds', 'wa', 'fi', 'we'].filter((t) => t === 'fi' ? g.f : t === 'wa' ? g.wa || !g.ds : t === 'ds' ? g.ds : g.ds || H_WEB.includes(g.k));
 }
 const hEst = (o) => { const Q = pqOf(o), n = Q.filter((q) => !hSuma(q)).length, f = hFalta(o), ok = !n && Object.keys(HT).every((t) => hLista(o, f, t)); return { o, n, f, ok, Q, pc: ok ? 100 : Math.min(99, pqComp(o).pc) }; };
+// Verde: completa. Amarillo: falta poco. Rojo: falta mucho (4 datos o más, o menos de la mitad cargada).
+const hNiv = (n, pc, ok) => ok ? 'v' : n >= 4 || pc < 50 ? 'r' : 'a';
+const N_C = { v: 've', a: 'am', r: 'ro' };
+const hPz = (o, f, t) => hNiv(f[t].length, (t === 'wa' && f.sinWa) || (t === 'ds' && !String(o.desc || '').trim()) ? 0 : 100, hLista(o, f, t));
 const hProps = () => { const n = new Map(S.offers.map((o) => [o.key, clientsOf(o).length])); return pubOffers().sort((a, b) => (a.status === 'Reservada') - (b.status === 'Reservada') || n.get(b.key) - n.get(a.key)).map(hEst); };
 function hComp(key) {
   if (key) { const o = S.byKey.get(key); return o ? hProp(o) : '<p class="empty">No se encontró esta propiedad.</p>'; }
@@ -492,8 +521,9 @@ function hComp(key) {
   H.cola = l.map((x) => x.o.key);
   return `<div class="hpan hpad"><div class="hlin"><p><b class="hbig">${tot.pc}%</b> completo</p><p class="hs">${dt ? `${hPl(dt, 'dato', 'datos')} por completar` : 'No queda nada por contestar'}</p></div>${pqBar(tot.pc)}
       <div class="hk4">${Object.keys(HT).map((t) => `<div><b class="${li(t) === a.length ? 've' : ''}">${li(t)}<small> de ${a.length}</small></b>${HT[t]}</div>`).join('')}</div></div>
+    <p class="hley"><span class="v">Completa</span><span class="a">Falta poco</span><span class="r">Falta mucho</span></p>
     <div class="hseg">${[['falta', 'Incompletas'], ['lista', 'Completas'], ['todas', 'Todas']].map(([k, n]) => `<button class="${H.cf === k ? 'on' : ''}" aria-pressed="${H.cf === k}" data-act="hCf" data-v="${k}">${n} ${g[k].length}</button>`).join('')}</div>
-    <div class="hpan hlis">${l.map(({ o, n, f, ok, pc }) => `<div class="hgr"><a class="hgb hfill" style="--p:${pc}%" href="${hIr(o.key)}"><span class="hgt"><b>${esc(o.name)}</b><small>${esc(o.op)}${o.status === 'Reservada' ? ' · <span class="am">Reservada</span>' : ''} · ${pc}% completo</small><span class="hpi">${Object.keys(HT).map((t) => { const y = hLista(o, f, t); return `<i class="${y ? 'ok' : ''}">${y ? '✓ ' : ''}${HT[t]}</i>`; }).join('')}</span></span><span class="hnu">${ok ? '<b class="ve">✓</b><small>lista</small>' : n ? `<b class="am">${n}</b><small>${n === 1 ? 'dato falta' : 'datos faltan'}</small>` : '<b class="mu">…</b><small>en revisión</small>'}</span><em>›</em></a></div>`).join('') || '<p class="hs" style="padding:14px 2px">Ninguna en este grupo.</p>'}</div>
+    <div class="hpan hlis">${l.map(({ o, n, f, ok, pc }) => `<div class="hgr"><a class="hgb hfill n-${hNiv(n, pc, ok)}" style="--p:${pc}%" href="${hIr(o.key)}"><span class="hgt"><b>${esc(o.name)}</b><small>${esc(o.op)}${o.status === 'Reservada' ? ' · <span class="am">Reservada</span>' : ''} · ${pc}% completo</small><span class="hpi">${Object.keys(HT).map((t) => { const y = hLista(o, f, t); return `<i class="n-${hPz(o, f, t)}">${y ? '✓ ' : ''}${HT[t]}</i>`; }).join('')}</span></span><span class="hnu">${ok ? '<b class="ve">✓</b><small>lista</small>' : n ? `<b class="${N_C[hNiv(n, pc)]}">${n}</b><small>${n === 1 ? 'dato falta' : 'datos faltan'}</small>` : '<b class="mu">…</b><small>en revisión</small>'}</span><em>›</em></a></div>`).join('') || '<p class="hs" style="padding:14px 2px">Ninguna en este grupo.</p>'}</div>
     <a class="hlk" href="#preguntas">Ver todas las preguntas juntas ›</a>`;
 }
 const hMk = (k) => '⟦' + k + '⟧';
@@ -544,13 +574,13 @@ function hProp(o) {
   const queda = [['WhatsApp', f.wa], ['Descripción', f.ds], ['Ficha', f.fi.filter((x) => !f.ds.some((y) => y.k === x.k) && !f.wa.some((y) => y.k === x.k))]].filter((x) => x[1].length).map(([a, l]) => `${a}: ${l.map((x) => x.k === 'largo' ? 'pasa los 1.024 caracteres' : x.n).join(', ')}`).join('. ');
   const s = n || e.ok ? {} : txSync(o), pasar = s.wa || s.ds, paso = wrPaso(o);
   return `<div class="hnav"><a class="hlk" href="#inicio/completar">‹ Todas</a><span class="hs">${j + 1} de ${C.length}</span><span><a class="hx" href="${hIr(otra(-1))}" aria-label="Propiedad anterior">‹</a><a class="hx" href="${hIr(otra(1))}" aria-label="Propiedad siguiente">›</a></span></div>
-    <div class="hpan hpad hfill" style="--p:${e.pc}%"><h3>${esc(o.name)}</h3><p class="hs">${esc(o.op)} · <button class="hun" data-act="statusPick">${esc(o.status)}</button> · ${e.pc}% · ${e.ok ? '<span class="ve">todo completo</span>' : n ? `<span class="am">${n === 1 ? 'falta 1 dato' : `faltan ${n} datos`}</span>` : 'sin preguntas, falta un repaso'}</p></div>
+    <div class="hpan hpad hfill n-${hNiv(n, e.pc, e.ok)}" style="--p:${e.pc}%"><h3>${esc(o.name)}</h3><p class="hs">${esc(o.op)} · <button class="hun" data-act="statusPick">${esc(o.status)}</button> · ${e.pc}% · ${e.ok ? '<span class="ve">todo completo</span>' : n ? `<span class="${N_C[hNiv(n, e.pc)]}">${n === 1 ? 'falta 1 dato' : `faltan ${n} datos`}</span>` : 'sin preguntas, falta un repaso'}</p></div>
     ${q ? `<div class="hq" id="hq"><div class="hlin"><p class="hs">${hSuma(q) ? 'Opcional, para que quede más linda' : n > 1 ? `Dato ${Math.min(pos + 1, n)} de ${n}` : 'Último dato'}</p>${Q.length > 1 ? `<button class="hlk" data-act="hQ" data-s="1" data-v="${esc(Q[(pos + 1) % Q.length].id)}">Saltar ›</button>` : ''}</div>
       <b>${esc(pqText(q.pregunta))}</b><p class="hva">${va ? `Con una respuesta se completa: ${va.map((x) => `<i>${HT[x]}</i>`).join('')}` : 'Claude lo reparte en la próxima pasada'}</p>
       <div class="popts">${pqBtns(q)}</div>${pqNumRow(q)}<button class="hlk" data-act="pregOtra" data-id="${esc(q.id)}">Escribir otra respuesta</button></div>`
-    : e.ok ? `<div class="hok"><b class="ve">Todo completo</b><p class="hs">Los cuatro lugares quedaron listos.</p><a class="btn" href="${hIr(otra(1))}">Siguiente propiedad ›</a></div>` : `<div class="hok gris"><b>No quedan preguntas</b>${queda ? `<p class="hs">Queda por resolver. ${esc(queda)}.</p>` : ''}${pasar ? `<p class="hs">Parte ya está cargada en otro lado.</p><button class="btn" data-act="wrFill" data-k="${esc(o.key)}">Pasarla a los textos</button>` : `<p class="hs">Lo que ya contestaste se pasa a los textos en la próxima pasada (8:43, 15:43 o 19:43). Los "No sé" vuelven a la semana.</p>`}<button class="btn2" data-act="wrAsk" data-k="${esc(o.key)}">Pedir un cambio</button></div>`}
+    : e.ok ? `<div class="hok"><b class="ve">Todo completo</b><p class="hs">Los cuatro lugares quedaron listos.</p><a class="btn" href="${hIr(otra(1))}">Siguiente propiedad ›</a></div>` : `<div class="hok gris"><b>No quedan preguntas</b>${queda ? `<p class="hs">Queda por resolver. ${esc(queda)}.</p>` : ''}${pasar ? `<p class="hs">Parte ya está cargada en otro lado.</p><button class="btn" data-act="wrFill" data-k="${esc(o.key)}">Pasarla a los textos</button>` : `<p class="hs">Lo que ya contestaste se pasa a los textos en la próxima pasada (8:43, 11:43, 14:43, 17:43 o 19:43). Los "No sé" vuelven a la semana.</p>`}<button class="btn2" data-act="wrAsk" data-k="${esc(o.key)}">Pedir un cambio</button></div>`}
     <h2>Así va quedando</h2>
-    <div class="hseg hpie">${ks.map((x) => { const m = f[x].length, y = hLista(o, f, x), nu = H.nw && H.nw.ya && H.nw[x].length; return `<button class="${t === x ? 'on' : ''} ${y ? 'ok' : ''} ${nu ? 'nu' : ''}" aria-pressed="${t === x}" data-act="hTx" data-v="${x}">${HT[x]}<small>${y ? '✓ lista' : m ? (m === 1 ? 'falta 1' : 'faltan ' + m) : 'sin armar'}</small></button>`; }).join('')}</div>
+    <div class="hseg hpie">${ks.map((x) => { const m = f[x].length, y = hLista(o, f, x), nu = H.nw && H.nw.ya && H.nw[x].length; return `<button class="${t === x ? 'on' : ''} ${y ? 'ok' : 'n-' + hPz(o, f, x)} ${nu ? 'nu' : ''}" aria-pressed="${t === x}" data-act="hTx" data-v="${x}">${HT[x]}<small>${y ? '✓ lista' : m ? (m === 1 ? 'falta 1' : 'faltan ' + m) : 'sin armar'}</small></button>`; }).join('')}</div>
     <div class="hpap ${li ? 'ok' : ''}">${t === 'wa' && f.sinWa ? '<p class="hvac">Borrador con lo que ya está cargado. Todavía no está guardado.</p>' : ''}${hVista(o, t, f, Q)}</div>
     ${t === 'wa' && txt ? `<p class="hs" style="text-align:right">${wrLen(txt)} de 1.024 caracteres${paso === 'cargada' ? ' · <span class="ve">ya está en WhatsApp Business</span>' : paso === 'cambio' ? ' · <span class="am">cambió: actualizala en WhatsApp</span>' : ''}</p>` : ''}
     <div class="hbt">${t === 'fi' ? `<button class="btn ${li ? 'wa' : ''}" data-act="share">Compartir ficha</button><a class="btn2" href="#ficha/${encodeURIComponent(o.key)}">Abrir la ficha</a>`
@@ -836,7 +866,7 @@ function openOwnerFilter() {
     <button class="lrow" data-f="todos"><span>Todos</span></button>
     ${S.owners.map((x) => `<button class="lrow" data-f="${esc(x.id)}"><span>${esc(x.nombre)}</span><span class="mu">${physCount(S.offers.filter((o) => o.d.owner_id === x.id))}</span></button>`).join('')}
     <button class="lrow" data-f="sin"><span>Sin definir</span></button></div>`);
-  document.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { S.ownF = b.dataset.f; closeSheet(); vProps(); }; });
+  document.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { S.ownF = b.dataset.f; closeSheet(); render(); }; });
 }
 
 /* ---------- Publicaciones ---------- */
@@ -1306,7 +1336,18 @@ function txVecino(o, g) {
     const l = txLines(g, x.desc).filter((y) => /^\s*•/.test(y) && !/piso/i.test(y)).map((y) => qrLead(y).replace(/\.$/, '')).filter((y) => y.length <= 60).sort((a, b) => b.length - a.length)[0]; if (l) return l; }
   return null;
 }
-const DS_SEC = { car: [/^CARACTER/, () => 'CARACTERÍSTICAS DE LA PROPIEDAD'], ame: [/^AMENIT/, () => 'AMENITIES Y SEGURIDAD'], cond: [/^(CONDICIONES|PRECIO Y COND)/, (o) => 'CONDICIONES DE ' + (o.op === 'Venta' ? 'VENTA' : 'ALQUILER')] };
+// El título de esa sección dice qué es el lugar, no qué tiene ("Amenities y seguridad" queda mal en un edificio que solo tiene ascensor).
+function dsLugar(o) {
+  const t = normTxt([o.name, o.loc, String(o.desc || '').split('CARACTER')[0]].join(' ')), T = o.d.tipo || '';
+  if (/galpon|predio|nave/i.test(normTxt(T))) return /parque industrial|\bpolo\b/.test(t) ? 'EL PARQUE INDUSTRIAL' : 'EL PREDIO';
+  if (/terreno|lote/i.test(T)) return 'EL BARRIO';
+  if (/\bcountry\b/.test(t)) return 'EL COUNTRY';
+  if (/\bhousing\b/.test(t)) return 'EL HOUSING';
+  if (/predio (cerrado|privado)/.test(t)) return 'EL PREDIO';
+  if (/\bcomplejo\b/.test(t) || T === 'Dúplex') return 'EL COMPLEJO';
+  return T === 'Casa' ? 'EL ENTORNO' : 'EL EDIFICIO';
+}
+const DS_SEC = { car: [/^CARACTER/, () => 'CARACTERÍSTICAS DE LA PROPIEDAD'], ame: [/^(AMENIT|INFRAESTRUCTURA|EL (COMPLEJO|EDIFICIO|HOUSING|COUNTRY|PREDIO|PARQUE|BARRIO|ENTORNO)\b)/, dsLugar], cond: [/^(CONDICIONES|PRECIO Y COND)/, (o) => 'CONDICIONES DE ' + (o.op === 'Venta' ? 'VENTA' : 'ALQUILER')] };
 const dsHead = (l) => { const b = qrLead(String(l).trim()); return b.length >= 4 && /^[A-ZÁÉÍÓÚÑ0-9 ,.\-–/|()º]+$/.test(b) && /[A-ZÁÉÍÓÚÑ]{3}/.test(b) ? b : ''; };
 // Agrega un renglón a la descripción, en su sección, sin tocar el resto. Si no hay descripción, arranca una con lo que dice la ficha.
 function dsPatch(o, g, txt) {
@@ -2026,7 +2067,7 @@ async function wrAct(act, key) {
   if (act === 'wrOk') { if (await wrSave(o, { revisada_at: now, revisada_por: viewer(), revisada_texto: t }, 'Lista para copiar')) wrNext(o, 'revisar'); return; }
   if (act === 'wrDone') { const p = wrPaso(o); if (await wrSave(o, { revisada_at: now, revisada_por: viewer(), revisada_texto: t, cargada_at: now, cargada_por: viewer(), cargada_texto: t }, 'Anotada como cargada')) wrNext(o, p); return; }
   if (act === 'wrEdit') return openEdit({ title: 'Respuesta para clientes', value: t.length >= 40 ? t : qrText(o), multi: true, hint: t.length >= 40 ? 'Lo que va entre *asteriscos* sale en negrita en WhatsApp.' : 'Armada con lo que ya está cargado en la ficha. Revisala y tocá Guardar.', onSave: (v) => run(() => saveDetail(o, { condiciones_requisitos: v })) });
-  if (act === 'wrAsk') return openEdit({ title: '¿Qué le cambiamos?', multi: true, placeholder: 'Escribí o dictá, por ejemplo: sacá lo del gas y poné que acepta mascotas.', hint: 'Claude lo aplica en la próxima pasada (8:43, 15:43 o 19:43).', onSave: (v) => run(async () => { const { error } = await sb.from('crm_info_nueva').insert({ property_id: o.pid, operation: o.op, texto: 'Respuesta rápida: ' + v, autor: viewer(), created_by: S.user?.email || '' }); if (error) throw error; }, 'Anotado') });
+  if (act === 'wrAsk') return openEdit({ title: '¿Qué le cambiamos?', multi: true, placeholder: 'Escribí o dictá, por ejemplo: sacá lo del gas y poné que acepta mascotas.', hint: 'Claude lo aplica en la próxima pasada (8:43, 11:43, 14:43, 17:43 o 19:43).', onSave: (v) => run(async () => { const { error } = await sb.from('crm_info_nueva').insert({ property_id: o.pid, operation: o.op, texto: 'Respuesta rápida: ' + v, autor: viewer(), created_by: S.user?.email || '' }); if (error) throw error; }, 'Anotado') });
   if (act === 'wrAt') return openEdit({ title: 'Atajo en WhatsApp', value: wrAtajo(o), hint: 'Hasta 25 caracteres, sin espacios. Es lo que escribís en el chat para que aparezca la respuesta.', onSave: (v) => { const x = '/' + normTxt(v).replace(/[^a-z0-9]/g, '').slice(0, 24); if (x.length < 2) { toast('Escribí un atajo.', true); return false; } if (pubOffers().some((y) => y !== o && wrAtajo(y) === x)) { toast('Ese atajo ya lo usa otra propiedad.', true); return false; } return wrSave(o, { atajo: x }, 'Atajo guardado'); } });
 }
 // Prepara la foto de portada que ve WhatsApp en la vista previa del link (la web la genera la primera vez que alguien la pide).
@@ -2217,7 +2258,7 @@ function vPersonas() {
       case 'inmo': S.fInmo = v; break;
       case 'tipo': S.fTipo = v || null; break;
     }
-    vPersonas();
+    render();
   }));
   listPeople();
   $('#shareBar').innerHTML = `<button class="fab fab-lead" data-act="newLead" aria-label="Nuevo lead">${ICON.plus}</button>`;
@@ -2247,12 +2288,12 @@ function listPeople() {
     return `<div class="card pcard ${inmo ? 'inmo' : ''} ${prob ? 'prob' : ''}">
       <div class="pband ${({ papa: 'b', uriel: 'u', ambos: 'a' })[p.responsable] || 'n'}"><span>${prob ? '⛔ No seguir la conversación' : esc(band)}</span><span class="pagot">${esc(fmtAgo(lm.at))}</span></div>
       <div class="prow">
-      <button class="pmain" data-act="person" data-id="${esc(p.id)}">
+      <button class="pmain" data-act="person" data-id="${esc(p.id)}"><i class="pwsp" aria-hidden="true"></i>
         <span class="ph"><span class="pn">${esc(p.nombre)}</span>${p.telefono?.trim() ? `<span class="ptel">${esc(telLegible(p.telefono))}</span>` : ''}</span>
         ${inmo ? '<span class="inmob">Inmobiliaria · no contestar</span>' : ''}${prob ? `<span class="probb">Problemático${probWhy(p) ? ': ' + esc(probWhy(p)) : ''}</span>` : ''}
         <span class="pchips"><span class="porig o-${origenKey(p.origen)}">${esc(origenLabel(p))}</span><span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span>${late ? `<span class="pnext">${esc(p.proxima_accion || 'Seguimiento')}</span>` : ''}${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>
-        <span class="pcons ${cp ? '' : 'none'}"><span class="plb">Consultó por</span><span class="pct">${esc(cp || 'sin propiedad asociada')}</span></span>
-        ${hum ? `<span class="pnote"><b>${esc(who(hum.autor).label)}:</b> ${esc(noteText(hum.texto))}</span>` : msg ? `<span class="pnote"><b>Mensaje:</b> ${esc(msg)}</span>` : ''}
+        <span class="pcons ${cp ? '' : 'none'}"><span class="plb">Consultó por</span><span class="pct">${esc(short(cp || 'sin propiedad asociada', 90))}</span></span>
+        ${hum ? `<span class="pnote"><b>${esc(who(hum.autor).label)}:</b> ${esc(short(noteText(hum.texto), 150))}</span>` : msg ? `<span class="pnote"><b>Mensaje:</b> ${esc(short(msg, 150))}</span>` : ''}
       </button>
       ${wa ? `<button class="pwab ${inmo ? 'off' : ''}" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}${inmo ? ' (es inmobiliaria)' : ''}"><span class="pwi">${ICON.waLogo}</span></button>` : '<span class="pnowa">Sin WhatsApp</span>'}
       </div></div>`;
@@ -3163,9 +3204,9 @@ document.addEventListener('click', async (e) => {
   switch (act) {
     case 'back': if (view === 'rapidas') location.hash = 'rapidas'; else if (view === 'personas') { S.personOffer = null; S.fProp = null; render(); } else history.length > 1 ? history.back() : (location.hash = view === 'matches' ? 'inicio' : 'propiedades'); break;
     case 'settings': openSettings(); break;
-    case 'op': S.op = b.dataset.v; vProps(); break;
+    case 'op': S.op = b.dataset.v; render(); break;
     case 'pf': S.pf = b.dataset.v; S.personOffer = null; S.fProp = null; break;
-    case 'fclear': S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fProp = null; S.fInmo = ''; S.fWhen = ''; S.personOffer = null; vPersonas(); break;
+    case 'fclear': S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fProp = null; S.fInmo = ''; S.fWhen = ''; S.personOffer = null; render(); break;
     case 'pwa': { const p = S.people.find((x) => x.id === b.dataset.id); if (!p) break; if (!viewer()) askViewer(() => openWaSheet(p, true)); else openWaSheet(p, true); break; }
     case 'viewer': setViewer(b.dataset.v); render(); toast('Usando como ' + WHO[b.dataset.v].label); break;
     case 'laVoz': openLaVoz(); break;
@@ -3223,7 +3264,7 @@ document.addEventListener('click', async (e) => {
     case 'mrefresh': run(async () => { const { error } = await sb.rpc('crm_match_refresh'); ensuciar('crm_matches'); if (error) throw error; }, 'Matches actualizados'); break;
     case 'seg': location.hash = b.dataset.v; break;
     case 'ownf': openOwnerFilter(); break;
-    case 'pord': { S.pOrd = S.pOrd === 'nuevas' ? 'leads' : 'nuevas'; try { localStorage.setItem('crm-pord', S.pOrd); } catch {} toast(S.pOrd === 'nuevas' ? 'Ordenadas por últimas adquisiciones' : 'Ordenadas por más interesados'); vProps(); break; }
+    case 'pord': { S.pOrd = S.pOrd === 'nuevas' ? 'leads' : 'nuevas'; try { localStorage.setItem('crm-pord', S.pOrd); } catch {} toast(S.pOrd === 'nuevas' ? 'Ordenadas por últimas adquisiciones' : 'Ordenadas por más interesados'); render(); break; }
     case 'ownNew': openOwnerForm(null); break;
     case 'own': openOwner(b.dataset.id); break;
     case 'pickOwner': if (o) openPickOwner(o); break;
@@ -3238,7 +3279,7 @@ document.addEventListener('click', async (e) => {
     case 'zpAdd': zpAdd(b.dataset.c); break;
     case 'zpNew': { const c = zpPide(); if (c) zpAdd(c); break; }
     case 'pubTap': pubTap(b.dataset.key, b.dataset.l); break;
-    case 'eop': S.eop = b.dataset.v; vExternas(); break;
+    case 'eop': S.eop = b.dataset.v; render(); break;
     case 'newExt': openExternal(); break;
     case 'ext': openExternal(b.dataset.id); break;
     case 'goCond': goSec('cond'); break;
