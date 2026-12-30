@@ -208,6 +208,7 @@ const FUENTES = {
   owners: { t: 'crm_owners', ttl: 15e3, q: () => sb.from('crm_owners').select('*').order('nombre') },
   visitas: { t: 'crm_visitas', ttl: 15e3, q: () => sb.from('crm_visitas').select('*').order('fecha_hora') },
   wr: { t: 'crm_respuestas_rapidas', ttl: 15e3, q: () => sb.from('crm_respuestas_rapidas').select('*') },
+  wa: { t: 'crm_wa_chats', ttl: 15e3, pk: ['tel_key'], at: 'updated_at', q: () => sb.from('crm_wa_chats').select('tel_key,person_id,estado,resumen,resumen_at,ultimo_in,ultimo_out,updated_at') },
   pubs: { t: 'crm_publications', ttl: 15e3, q: () => sb.from('crm_publications').select('*') },
   imgs: { t: 'braier_property_images', ttl: 6e5, q: () => sb.from('braier_property_images').select('property_id,url,sort_order') },
   drive: { t: 'crm_drive_fotos', ttl: 6e5, q: () => sb.from('crm_drive_fotos').select('*') },
@@ -273,6 +274,8 @@ async function loadAll(mirar) {
   catch (e) { console.warn('visitas', e); S.visitas = []; S.visOk = false; }
   try { const wr = await de('wr'); if (wr.error) throw wr.error; S.wr = new Map(wr.data.map((r) => [r.property_id + '|' + r.operation, r])); S.wrOk = true; }
   catch (e) { console.warn('rapidas', e); S.wr = new Map(); S.wrOk = false; }
+  try { const wa = await de('wa'); if (wa.error) throw wa.error; S.wa = new Map(wa.data.filter((c) => c.person_id).map((c) => [c.person_id, c])); }
+  catch (e) { console.warn('whatsapp', e); S.wa = new Map(); }
   await loadPubs(ver);
   await loadSync();
   S.ready = true;
@@ -2850,6 +2853,25 @@ function openWaSheet(p, fromList = false) {
   $('#waNo').onclick = () => fromList ? closeSheet() : openPerson(p.id);
   $('#waGo').onclick = abrir;
 }
+/* WhatsApp (solo lectura): resumen de la charla y los últimos mensajes. La app no puede mandar nada desde acá. */
+function waBox(p) {
+  const c = S.wa?.get(p.id); if (!c || !(c.ultimo_in || c.ultimo_out)) return '';
+  const espera = c.ultimo_in && (!c.ultimo_out || c.ultimo_in > c.ultimo_out);
+  return `<div class="g wabox"><div class="row"><p class="lbl" style="margin:0">WhatsApp</p><span class="wast ${espera ? 'esp' : ''}">${espera ? 'Espera tu respuesta' : 'Le contestaste'} · ${esc(fmtAgo(espera ? c.ultimo_in : c.ultimo_out))}</span></div>
+    ${c.resumen ? `<p class="wares">${esc(c.resumen)}</p>` : '<p class="mu" style="margin:0;font-size:13px">Todavía sin resumen: se arma en la próxima revisión.</p>'}
+    <details id="waDet"><summary>Ver últimos mensajes</summary><div class="wamsgs" id="waMsgs"><p class="mu" style="margin:0;font-size:13px">Cargando…</p></div></details></div>`;
+}
+function wireWaBox(p) {
+  const d = $('#waDet'); if (!d) return;
+  d.ontoggle = async () => {
+    if (!d.open || d.dataset.ok) return; d.dataset.ok = 1;
+    const { data, error } = await sb.from('crm_wa_mensajes').select('id,direccion,texto,fecha,borrado').eq('tel_key', S.wa.get(p.id).tel_key).order('fecha', { ascending: false }).limit(40);
+    const box = $('#waMsgs'); if (!box) return;
+    if (error) { delete d.dataset.ok; box.innerHTML = '<p class="mu" style="margin:0;font-size:13px">No se pudieron cargar. Cerrá y volvé a abrir.</p>'; return; }
+    box.innerHTML = [...data].reverse().map((m) => `<div class="wam ${m.direccion}"><span>${m.borrado ? '<i>Mensaje borrado</i>' : esc(m.texto)}</span><small>${esc(fmtAgo(m.fecha))}</small></div>`).join('') || '<p class="mu" style="margin:0;font-size:13px">Sin mensajes.</p>';
+    box.scrollTop = box.scrollHeight;
+  };
+}
 function openPerson(id, keep = false) {
   const p = S.people.find((x) => x.id === id); if (!p) return;
   if (!viewer()) { askViewer(() => openPerson(id)); return; }
@@ -2868,6 +2890,7 @@ function openPerson(id, keep = false) {
       ${summary ? `<p class="mu" style="margin:2px 0 0;font-size:13px">Busca: ${esc(summary)}</p>` : ''}</div>
     ${p.telefono ? `<div class="grid2"><button class="btn wa ${inmo ? 'dim' : ''}" id="pWa">WhatsApp</button><a class="btn2 ${inmo ? 'dim' : ''}" id="pCall" href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">Llamar</a></div>`
       : '<p class="mu" style="margin:0;font-size:13px">Sin teléfono cargado. Agregalo en "Editar datos" para poder escribirle.</p>'}
+    ${waBox(p)}
     ${S.visOk ? `<div class="g pvis" style="padding:10px 14px;display:flex;flex-direction:column;gap:8px"><div class="row"><p class="lbl" style="margin:0">Visitas</p>${visPend().some((v) => v.person_id === p.id) ? '' : '<button class="vbtn" id="vAgendar">📅 Agendar visita</button>'}</div>
       ${visPend().filter((v) => v.person_id === p.id).map((v) => `<div class="vrow p"><span class="vtx"><b>${esc(visLabel(v))}</b>${visProp(v) ? ' · ' + esc(visProp(v)) : ''}<small>Va ${esc(WHO[v.quien]?.label || '')}</small></span><span class="vact"><button class="vtag ${v.confirmada ? 'ok' : ''}" data-vconf="${esc(v.id)}">${v.confirmada ? 'Confirmó ✓' : 'Sin confirmar'}</button><button class="link" data-vcancel="${esc(v.id)}">Cancelar</button></span></div>`).join('')}
       ${visPend().some((v) => v.person_id === p.id) ? '<button class="btn2" id="vAgendar">📅 Agendar visita</button>' : ''}</div>` : ''}
@@ -2897,6 +2920,7 @@ function openPerson(id, keep = false) {
       <button class="btn" type="submit">Guardar cambios</button></form></details>
     <button class="btn2" id="deact" style="color:#FFC9C9">Archivar persona</button>`, { keep });
   $('#sheet').dataset.person = p.id; delete $('#sheet').dataset.lead; history.replaceState({ sheet: 1, person: p.id }, '');
+  wireWaBox(p);
   const again = () => openPerson(p.id, true);
   const wa = $('#pWa'); if (wa) wa.onclick = () => openWaSheet(p);
   const qOn = $('#probOn'); if (qOn) qOn.onclick = async () => { if (await setProb(p, true)) again(); };
