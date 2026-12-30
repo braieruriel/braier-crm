@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.76.0';
+const VERSION = '1.77.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -20,7 +20,7 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const S = { wr: new Map(), wrOk: false, wrF: { q: null, p: null, op: 'Todas' }, pOrd: (() => { try { return localStorage.getItem('crm-pord') === 'nuevas' ? 'nuevas' : 'leads'; } catch { return 'leads'; } })(), owners: [], ownOk: false, ownF: 'todos', user: null, props: new Map(), details: [], offers: [], byKey: new Map(), people: [], links: [], changes: [],
   op: 'Todas', q: '', pf: 'Todos', pq: '', personOffer: null, ready: false,
   matches: [], externals: [], mf: 'nuevo', eop: 'Todas', eq: '',
-  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, fInmo: '', fWhen: '', viewer: null, info: [], infoBy: new Map(), preg: [], pregBy: new Map(), infoDraft: {}, infoSent: '', fOpen: {},
+  notes: [], notesBy: new Map(), fResp: 'todos', fTag: null, fInt: 'Todas', fTipo: null, fOrig: null, fProp: null, fInmo: '', fWa: '', fWhen: '', viewer: null, info: [], infoBy: new Map(), preg: [], pregBy: new Map(), infoDraft: {}, infoSent: '', fOpen: {},
   pubs: new Map(), imgs: new Map(), pubOk: false, pubF: { miss: false, old: false, op: 'Todas', zona: 'Todas', vista: 'tabla', cta: '' },
   drive: new Map(), driveOk: false, falF: { miss: false, col: null, op: 'Todas' }, pqF: { tab: 'pend', modo: 'prop', sec: {} }, pqOpen: new Set(), pqNum: null, pqMul: null };
 S.viewer = (() => { const v = store.get('crm-viewer'); return v === 'uriel' || v === 'papa' ? v : null; })();
@@ -208,7 +208,7 @@ const FUENTES = {
   owners: { t: 'crm_owners', ttl: 15e3, q: () => sb.from('crm_owners').select('*').order('nombre') },
   visitas: { t: 'crm_visitas', ttl: 15e3, q: () => sb.from('crm_visitas').select('*').order('fecha_hora') },
   wr: { t: 'crm_respuestas_rapidas', ttl: 15e3, q: () => sb.from('crm_respuestas_rapidas').select('*') },
-  wa: { t: 'crm_wa_chats', ttl: 15e3, pk: ['tel_key'], at: 'updated_at', q: () => sb.from('crm_wa_chats').select('tel_key,person_id,estado,resumen,resumen_at,ultimo_in,ultimo_out,updated_at') },
+  wa: { t: 'crm_wa_chats', ttl: 15e3, pk: ['tel_key'], at: 'updated_at', q: () => sb.from('crm_wa_chats').select('tel_key,person_id,estado,resumen,resumen_at,avance,avance_motivo,avance_at,ultimo_in,ultimo_out,updated_at') },
   pubs: { t: 'crm_publications', ttl: 15e3, q: () => sb.from('crm_publications').select('*') },
   imgs: { t: 'braier_property_images', ttl: 6e5, q: () => sb.from('braier_property_images').select('property_id,url,sort_order') },
   drive: { t: 'crm_drive_fotos', ttl: 6e5, q: () => sb.from('crm_drive_fotos').select('*') },
@@ -2512,6 +2512,8 @@ function vPersonas() {
         ['orig', 'Origen', S.fOrig || '', [['', 'Todos', base.length], ...origs.map((o) => [o, origenName(o === '__sin' ? '' : o), base.filter((p) => ofOrig(p, o)).length])], !!S.fOrig],
       ];
       cells.push(['inmo', 'Lead o inmobiliaria', S.fInmo, [['', 'Todos', base.length], ['cli', 'Leads', base.filter((p) => !isInmo(p)).length], ['inmo', 'Inmobiliarias', base.filter(isInmo).length]], !!S.fInmo]);
+      const waF = [['escribio', 'Te escribieron', waEscribio], ...Object.entries(WA_AV).map(([k, v]) => [k, v[0], (p) => waAvance(p) === k])].map(([k, l, f]) => [k, l, base.filter(f).length]).filter(([k, , n]) => n || S.fWa === k);
+      if (waF.length) cells.push(['wa', 'WhatsApp', S.fWa, [['', 'Todos', null], ...waF], !!S.fWa]);
       if (ts.length) cells.push(['tipo', 'Tipo', S.fTipo || '', [['', 'Todos', null], ...ts.map(([t, n]) => [t, t, n])], !!S.fTipo]);
       const optHtml = (opts, val) => { let g = null, h = '';
         for (const [k, l, n, grp] of opts) {
@@ -2520,7 +2522,7 @@ function vPersonas() {
         }
         return h + (g ? '</optgroup>' : ''); };
       // Los de nombre largo ocupan el renglón entero; si queda uno solo suelto al final, también.
-      const ORD = ['prop', 'cuando', 'inmo', 'int', 'resp', 'est', 'orig', 'tipo']; cells.sort((x, y) => ORD.indexOf(x[0]) - ORD.indexOf(y[0]));
+      const ORD = ['prop', 'cuando', 'inmo', 'wa', 'int', 'resp', 'est', 'orig', 'tipo']; cells.sort((x, y) => ORD.indexOf(x[0]) - ORD.indexOf(y[0]));
       let col = 0; const wideOf = cells.map(([id], i) => { if (['prop', 'cuando', 'inmo'].includes(id)) { col = 0; return true; } col ^= 1; return i === cells.length - 1 && col === 1; });
       return `<div class="fgrid">${cells.map(([id, lb, val, opts, on], i) => {
         const cur = opts.find(([k]) => k === val) || opts[0];
@@ -2539,6 +2541,7 @@ function vPersonas() {
       case 'cuando': S.fWhen = v; break;
       case 'resp': S.fResp = v; break;
       case 'int': S.fInt = v; S.fTipo = null; break;
+      case 'wa': S.fWa = v; break;
       case 'tag': S.fTag = v || null; break;
       case 'est': S.pf = v; break;
       case 'orig': S.fOrig = v || null; break;
@@ -2557,19 +2560,20 @@ function listPeople() {
   const ofProp = (p) => !S.fProp || (S.fProp === '__sin' ? !offersOf(p).length : offersOf(p).some((o) => o.key === S.fProp));
   rows = rows.filter((p) => (S.pf === 'Todos' || p.estado === S.pf)
     && (S.fResp === 'todos' || (p.responsable || '') === S.fResp || ((S.fResp === 'uriel' || S.fResp === 'papa') && p.responsable === 'ambos'))
+    && (!S.fWa || (S.fWa === 'escribio' ? waEscribio(p) : waAvance(p) === S.fWa))
     && (!S.fTag || (p.etiquetas || []).includes(S.fTag))
     && (!S.fOrig || (p.origen || '__sin') === S.fOrig) && ofProp(p) && ofWhen(p, S.fWhen)
     && ofInt(p, S.fInt) && ofTipo(p, S.fTipo)
     && (!S.fInmo || (S.fInmo === 'inmo') === isInmo(p))
     && (!q || (p.nombre + ' ' + p.telefono + (isInmo(p) ? ' inmobiliaria' : '') + ' ' + searchSummary(p) + ' ' + p.busca + ' ' + consultoPor(p)).toLowerCase().includes(q)));
   const withMove = rows.map((p) => ({ p, lm: lastMove(p) })).sort((a, b) => new Date(b.lm.at) - new Date(a.lm.at));
-  const hay = S.pf !== 'Todos' || S.fResp !== 'todos' || S.fTag || S.fOrig || S.fInt !== 'Todas' || S.fTipo || S.fProp || S.fInmo || S.fWhen;
+  const hay = S.pf !== 'Todos' || S.fResp !== 'todos' || S.fTag || S.fOrig || S.fInt !== 'Todas' || S.fTipo || S.fProp || S.fInmo || S.fWa || S.fWhen;
   $('#pcount').innerHTML = esc(rows.length === 1 ? '1 persona' : rows.length + ' personas') + (hay ? ' · <button class="fclr" data-act="fclear">Quitar filtros</button>' : '');
   $('#perlist').innerHTML = withMove.length ? withMove.map(({ p, lm }) => {
     const r = who(p.responsable || ''), tags = shownTags(p);
     const late = p.proxima_fecha && new Date(p.proxima_fecha) < today0() && !['cerrado', 'descartado'].includes(p.estado) && !isProb(p);
     const wa = waNumber(p.telefono).length >= 10, inmo = isInmo(p), prob = isProb(p);
-    const cp = consultoPor(p), hum = notesOf(p).find((n) => n.autor !== 'registro'), msg = !hum ? mensajeDe(p) : '';
+    const cp = consultoPor(p), hum = notesOf(p).find((n) => n.autor !== 'registro'), msg = !hum ? mensajeDe(p) : '', falta = !inmo && !prob && !['cerrado', 'descartado'].includes(p.estado) && (!hum || hum.created_at < (waDe(p)?.resumen_at || '')) ? waFalta(p) : '';
     const owner = p.responsable === 'ambos' ? 'Uriel y Bernardo' : r.label;
     const band = p.responsable ? 'Cliente de ' + owner : 'Sin responsable';
     return `<div class="card pcard ${inmo ? 'inmo' : ''} ${prob ? 'prob' : ''}">
@@ -2578,9 +2582,9 @@ function listPeople() {
       <button class="pmain" data-act="person" data-id="${esc(p.id)}"><i class="pwsp" aria-hidden="true"></i>
         <span class="ph"><span class="pn">${esc(p.nombre)}</span>${p.telefono?.trim() ? `<span class="ptel">${esc(telLegible(p.telefono))}</span>` : ''}</span>
         ${inmo ? '<span class="inmob">Inmobiliaria · no contestar</span>' : ''}${prob ? `<span class="probb">Problemático${probWhy(p) ? ': ' + esc(probWhy(p)) : ''}</span>` : ''}
-        <span class="pchips"><span class="porig o-${origenKey(p.origen)}">${esc(origenLabel(p))}</span><span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span>${late ? `<span class="pnext">${esc(p.proxima_accion || 'Seguimiento')}</span>` : ''}${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>
+        <span class="pchips"><span class="porig o-${origenKey(p.origen)}">${esc(origenLabel(p))}</span>${waEscribio(p) && !/^WhatsApp/.test(p.origen || '') ? `<span class="porig o-whatsapp pwaq">${ICON.waLogo}Te escribió</span>` : ''}<span class="ipill" ${p.interes ? '' : 'style="opacity:.6"'}>${esc(p.interes || 'Sin definir')}</span><span class="badge e-${esc(p.estado)}">${esc(cap(p.estado))}</span>${waChip(p)}${late && !waDe(p) ? `<span class="pnext">${esc(p.proxima_accion || 'Seguimiento')}</span>` : ''}${tags.map((t) => `<span class="tag t-${esc(t)}">${esc(TAG_LABEL[t])}</span>`).join('')}</span>
         <span class="pcons ${cp ? '' : 'none'}"><span class="plb">Consultó por</span><span class="pct">${esc(short(cp || 'sin propiedad asociada', 90))}</span></span>
-        ${hum ? `<span class="pnote"><b>${esc(who(hum.autor).label)}:</b> ${esc(short(noteText(hum.texto), 150))}</span>` : msg ? `<span class="pnote"><b>Mensaje:</b> ${esc(short(msg, 150))}</span>` : ''}
+        ${falta ? `<span class="pnote"><b>Falta:</b> ${esc(short(falta, 150))}</span>` : hum ? `<span class="pnote"><b>${esc(who(hum.autor).label)}:</b> ${esc(short(noteText(hum.texto), 150))}</span>` : msg ? `<span class="pnote"><b>Mensaje:</b> ${esc(short(msg, 150))}</span>` : ''}
       </button>
       ${wa ? `<button class="pwab ${inmo ? 'off' : ''}" data-act="pwa" data-id="${esc(p.id)}" aria-label="WhatsApp a ${esc(firstName(p.nombre))}${inmo ? ' (es inmobiliaria)' : ''}"><span class="pwi">${ICON.waLogo}</span></button>` : '<span class="pnowa">Sin WhatsApp</span>'}
       </div></div>`;
@@ -2872,11 +2876,27 @@ function openWaSheet(p, fromList = false) {
   $('#waNo').onclick = () => fromList ? closeSheet() : openPerson(p.id);
   $('#waGo').onclick = abrir;
 }
+/* Cómo viene el lead según la charla: quién escribió último y cuándo (al instante) más lo que leyó la rutina (avance). Una sola burbuja. */
+const waDe = (p) => { const c = S.wa?.get(p.id); return c && (c.ultimo_in || c.ultimo_out) ? c : null; };
+const waEscribio = (p) => !!waDe(p)?.ultimo_in;
+const WA_AV = { toca: ['Te toca contestar', 'am'], interesado: ['Muestra interés', 've'], pensando: ['Lo está pensando', 'ce'], espera: ['Esperando que conteste', 'gr'], nocontesto: ['No contestó', 'gr'], frio: ['Se enfrió', 'az'], no_interesa: ['No le interesa', 'gr'], complicado: ['Ojo, complicado', 'ro'] };
+function waAvance(p) {
+  const c = waDe(p); if (!c || isInmo(p) || p.tipo === 'Propietario' || ['cerrado', 'descartado'].includes(p.estado)) return '';
+  const te = c.ultimo_in && (!c.ultimo_out || c.ultimo_in > c.ultimo_out), dias = (Date.now() - new Date(te ? c.ultimo_in : c.ultimo_out)) / 864e5;
+  const vale = c.avance && (!c.ultimo_in || c.avance_at >= c.ultimo_in);  // si después escribió otra vez, lo leído quedó viejo
+  if (c.avance === 'complicado' || isProb(p)) return 'complicado';
+  if (vale && (c.avance === 'no_interesa' || c.avance === 'frio')) return c.avance;
+  if (te) return 'toca';
+  return dias >= 10 ? 'frio' : c.avance === 'pensando' ? 'pensando' : dias >= 3 ? 'nocontesto' : c.avance === 'interesado' ? 'interesado' : 'espera';
+}
+const waChip = (p) => { const k = waAvance(p); return k ? `<span class="wav2 ${WA_AV[k][1]}">${WA_AV[k][0]}</span>` : ''; };
+const waFalta = (p) => /^Falta: (.+)$/m.exec(waDe(p)?.resumen || '')?.[1] || '';
 /* WhatsApp (solo lectura): resumen de la charla y los últimos mensajes. La app no puede mandar nada desde acá. */
 function waBox(p) {
   const c = S.wa?.get(p.id); if (!c || !(c.ultimo_in || c.ultimo_out)) return '';
   const espera = c.ultimo_in && (!c.ultimo_out || c.ultimo_in > c.ultimo_out);
   return `<div class="g wabox"><div class="row"><p class="lbl" style="margin:0">WhatsApp</p><span class="wast ${espera ? 'esp' : ''}">${espera ? 'Espera tu respuesta' : 'Le contestaste'} · ${esc(fmtAgo(espera ? c.ultimo_in : c.ultimo_out))}</span></div>
+    ${(() => { const k = waAvance(p) === 'toca' ? c.avance : waAvance(p); return WA_AV[k] ? `<div class="wavr"><span class="wav2 ${WA_AV[k][1]}">${WA_AV[k][0]}</span>${c.avance_motivo && k === c.avance ? `<span>${esc(c.avance_motivo)}</span>` : ''}</div>` : ''; })()}
     ${c.resumen ? `<p class="wares">${esc(c.resumen)}</p>` : '<p class="mu" style="margin:0;font-size:13px">Todavía sin resumen: se arma en la próxima revisión.</p>'}
     <details id="waDet"><summary>Ver últimos mensajes</summary><div class="wamsgs" id="waMsgs"><p class="mu" style="margin:0;font-size:13px">Cargando…</p></div></details></div>`;
 }
@@ -3453,7 +3473,7 @@ document.addEventListener('click', async (e) => {
     case 'settings': openSettings(); break;
     case 'op': S.op = b.dataset.v; render(); break;
     case 'pf': S.pf = b.dataset.v; S.personOffer = null; S.fProp = null; break;
-    case 'fclear': S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fProp = null; S.fInmo = ''; S.fWhen = ''; S.personOffer = null; render(); break;
+    case 'fclear': S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fProp = null; S.fInmo = ''; S.fWa = ''; S.fWhen = ''; S.personOffer = null; render(); break;
     case 'pwa': { const p = S.people.find((x) => x.id === b.dataset.id); if (!p) break; if (!viewer()) askViewer(() => openWaSheet(p, true)); else openWaSheet(p, true); break; }
     case 'viewer': setViewer(b.dataset.v); render(); toast('Usando como ' + WHO[b.dataset.v].label); break;
     case 'laVoz': openLaVoz(); break;
@@ -3488,13 +3508,13 @@ document.addEventListener('click', async (e) => {
       e.preventDefault(); e.stopPropagation();
       const co = S.byKey.get(b.dataset.k); if (!co) break;
       if (act === 'cardDrive') { if (co.d.drive_url) window.open(co.d.drive_url, '_blank', 'noopener'); else location.hash = 'ficha/' + encodeURIComponent(co.key); break; }
-      if (act === 'cardLeads') { S.personOffer = co.key; S.fProp = co.key; S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fInmo = ''; S.fWhen = ''; S.pq = ''; location.hash = 'personas'; }
+      if (act === 'cardLeads') { S.personOffer = co.key; S.fProp = co.key; S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fInmo = ''; S.fWa = ''; S.fWhen = ''; S.pq = ''; location.hash = 'personas'; }
       else if (act === 'cardPubs') { Object.assign(S.pubF, { miss: false, old: false, op: 'Todas', zona: 'Todas', vista: 'tabla' }); S.pubFocus = { k: co.key, l: e.target.closest('.prport i')?.className.match(/pp-(\w+)/)?.[1] || '' }; location.hash = 'publicaciones'; }
       else if (co.d.owner_id) { S.ownFocus = co.d.owner_id; location.hash = 'propietarios'; }
       else openPickOwner(co);
       break;
     }
-    case 'leadsOf': S.personOffer = arg; S.fProp = arg; S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fInmo = ''; S.fWhen = ''; S.pq = ''; location.hash = 'personas'; break;
+    case 'leadsOf': S.personOffer = arg; S.fProp = arg; S.pf = 'Todos'; S.fResp = 'todos'; S.fInt = 'Todas'; S.fTipo = null; S.fTag = null; S.fOrig = null; S.fInmo = ''; S.fWa = ''; S.fWhen = ''; S.pq = ''; location.hash = 'personas'; break;
     case 'share': if (o) openShare(o); break;
     case 'status': if (o && b.dataset.v !== o.status) run(() => saveOffer(o, { commercial_status: b.dataset.v }), 'Estado guardado. Se ve en la web.'); break;
     case 'editDT': if (o) { const k = b.dataset.k; openEdit({ title: b.dataset.l, value: o.d[k] || '', multi: true, onSave: (v) => run(() => saveDetail(o, { [k]: v })) }); } break;

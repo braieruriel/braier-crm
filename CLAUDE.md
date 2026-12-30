@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v98`, versión 1.76.0).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v99`, versión 1.77.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -137,3 +137,5 @@ Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones we
 **Numeritos en el menú (CRM 1.75.0, 30/12/2026, publicado):** pedido de Uriel: burbujas en el menú de abajo para tener un panorama al abrir la app. En rojo lo que hay que hacer: **Personas** (leads sin contestar, el mismo número de Inicio), **Completar** (propiedades activas con datos por completar) y **Cambios** (lo que hizo la otra persona desde la última vez que se entró; se apaga al entrar). En celeste, **Propiedades** (cuántas activas hay: Disponibles y Reservadas). Propiedades y Completar cuentan propiedades, no ofertas (venta y alquiler de la misma suman una). Los pone `tabNum`; el de Completar se calcula después de dibujar y una vez por bajada de datos (`tabComp`).
 
 **WhatsApp como lector (CRM 1.76.0, 30/12/2026, publicado):** el WhatsApp Business se conecta por YCloud (plan gratis, conexión oficial de Meta) y **solo se lee**: nada en el CRM puede mandar mensajes. La función `crm-whatsapp` recibe cada mensaje y lo guarda en `crm_wa_mensajes` / `crm_wa_chats`, unido al lead por teléfono. Una respuesta en vivo desde la app pasa el lead de "nuevo" a "contactado"; las charlas viejas no cambian a nadie. La ficha del lead muestra la caja "WhatsApp" (`waBox`) con el resumen y los últimos mensajes; si no hay charla, no aparece. El resumen y los datos que faltan los completa una rutina, sin pisar nada. Circuito, pasos de conexión y rutina: `docs/leer-whatsapp.md`; código: `supabase/whatsapp/`.
+
+**Cómo viene el lead según WhatsApp (CRM 1.77.0, 30/12/2026):** al lado del origen, la tarjeta de Personas muestra "Te escribió" si esa persona escribió por WhatsApp (el origen no cambia: sigue diciendo Zona Prop, La Voz o Web), y una sola burbuja de avance (`waAvance`, `WA_AV`): Te toca contestar, Muestra interés, Lo está pensando, Esperando que conteste, No contestó (3 días), Se enfrió (10 días), No le interesa u Ojo, complicado. Lo de los días sale de `ultimo_in`/`ultimo_out`; lo demás lo escribe la rutina en `crm_wa_chats.avance`. También muestra el renglón "Falta:" del resumen y suma el filtro "WhatsApp". La rutina además mueve el estado (`crm_wa_avance`: solo hacia adelante o a descartado con motivo; nunca cierra) y carga a quien escribe y no estaba (`crm_wa_crear_lead`, une por teléfono antes de crear). SQL: `supabase/whatsapp/avance.sql`.
