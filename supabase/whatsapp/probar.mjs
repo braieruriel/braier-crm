@@ -30,4 +30,17 @@ ok('si el lead se carga después, se vincula', () => { q(`insert into crm_people
 ok('ignorar borra y no vuelve a guardar', () => { q(`select crm_wa_ignorar('3514444444')`); manda(entra('d3', '5493514444444', 'depto')); assert.equal(q(`select count(*) from crm_wa_mensajes where tel_key='3514444444'`), '0'); });
 ok('limpieza de desconocidos a los 7 días', () => { manda(entra('v1', '5493515555555', 'che')); q(`update crm_wa_chats set updated_at=now()-interval '8 days' where tel_key='3515555555'; select crm_wa_limpiar()`); assert.equal(q(`select count(*) from crm_wa_chats where tel_key='3515555555'`), '0'); });
 ok('sin permisos para anónimos ni para la app (salvo ver e ignorar)', () => { for (const [r, s] of [['anon', 'select * from crm_wa_mensajes'], ['authenticated', 'delete from crm_wa_mensajes'], ['authenticated', 'select * from crm_wa_config'], ['authenticated', 'select crm_wa_pendientes()'], ['anon', "select crm_wa_ignorar('1')"], ['authenticated', "select crm_wa_recibir('llave','{}')"]]) assert.throws(() => q(`set role ${r}; ${s}`), s); });
+// ---- Formato de Kapso
+const kap = (id, dir, tel, body, origin, extra = {}) => ({ phone_number_id: '99', conversation: { contact_name: 'Dani', phone_number: '+' + tel }, message: { ...txt(id, tel, body), ...(dir === 'inbound' ? { to: undefined } : { from: undefined }), kapso: { direction: dir, origin, ...extra } } });
+const D = '5493516666666'; q(`insert into crm_people(nombre,telefono) values ('Dani','0351 156666666')`);
+const dani = () => q(`select estado from crm_people where nombre='Dani'`);
+ok('Kapso: mensaje que llega', () => { assert.equal(manda(kap('k1', 'inbound', D, 'Hola', 'cloud_api'))[0].guardados, 1); assert.equal(q(`select c.nombre||m.direccion from crm_wa_mensajes m join crm_wa_chats c using(tel_key) where id='k1'`), 'Daniin'); });
+ok('Kapso: lista de la API con charlas viejas no cambia al lead', () => { const l = [kap('k2', 'outbound', D, 'Viejo', 'history_sync').message, kap('k3', 'inbound', D, 'Viejo', 'history_sync').message]; assert.equal(leer({ data: l }, '99').lotes[0].numero_id, '99'); const r = leer({ data: l }, '99').lotes.map((x) => JSON.parse(q(`select crm_wa_recibir('llave', ${lit(x)}::jsonb)`))); assert.equal(r[0].guardados, 2); assert.equal(dani(), 'nuevo'); });
+ok('Kapso: lo que mandás desde la app marca contactado, también si no trae "to"', () => { const e = kap('k4', 'outbound', D, 'Hola Dani', 'business_app'); delete e.message.to; manda(e); assert.equal(dani(), 'contactado'); });
+ok('Kapso: tanda y repetidos', () => assert.deepEqual(manda({ batch: true, data: [kap('k1', 'inbound', D, 'Hola'), kap('k5', 'inbound', D, 'Otra')] }).map((r) => [r.guardados, r.repetidos]), [[1, 1]]));
+ok('Kapso: audio transcripto y foto', () => { const a = kap('k6', 'inbound', D, '', '', { transcript: { text: 'busco dos dormitorios' } }); a.message.type = 'audio'; a.message.audio = {}; assert.equal(leer(a).lotes[0].items[0].texto, '[Audio] busco dos dormitorios'); });
+ok('Kapso: avisos sin mensaje no rompen', () => { assert.deepEqual(leer({ message: { id: 'x' } }).lotes, []); assert.deepEqual(leer({ conversation: {} }).lotes, []); });
+// La función no puede mandar mensajes: no hay ningún pedido hacia afuera salvo la consulta de la lista.
+import { readFileSync } from 'node:fs';
+ok('el código no tiene envío', () => { const s = readFileSync(new URL('./funcion/index.ts', import.meta.url), 'utf8'); assert.equal((s.match(/fetch\(/g) || []).length, 1); assert.ok(!/method: ?'(POST|PUT|PATCH|DELETE)/.test(s)); });
 console.log(n + ' pruebas bien');
