@@ -3,7 +3,7 @@
 create table if not exists public.crm_wa_config (
   id boolean primary key default true check (id),
   hash bytea,                             -- huella de la llave de la dirección que recibe
-  numero_id text not null default '',     -- si está cargado, solo se aceptan mensajes de ese número
+  numero_id text not null default '',     -- si está cargado, solo se aceptan mensajes de ese número (con YCloud: el número completo, solo dígitos)
   quien text not null default 'uriel' check (quien in ('uriel','papa')),
   activo boolean not null default false
 );

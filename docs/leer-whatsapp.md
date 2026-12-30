@@ -2,11 +2,11 @@
 
 Solo lectura: **nunca se manda un mensaje**. No existe ninguna función para enviar y no hay que agregarla.
 
-**Circuito:** app WhatsApp Business → conexión oficial de Meta ("coexistence") por **Kapso**, plan gratis: 2.000 mensajes por mes, contando enviados y recibidos → función `crm-whatsapp` de Supabase → `crm_wa_recibir` → `crm_wa_chats` y `crm_wa_mensajes`. Código en `supabase/whatsapp/` (`base.sql`, `funcion/`, `probar.mjs` con mensajes falsos sobre una base local).
+**Circuito:** app WhatsApp Business → conexión oficial de Meta ("coexistence") por **YCloud**, plan Free → función `crm-whatsapp` de Supabase → `crm_wa_recibir` → `crm_wa_chats` y `crm_wa_mensajes`. Código en `supabase/whatsapp/` (`base.sql`, `funcion/`, `probar.mjs` con mensajes falsos sobre una base local).
 
 **Qué pasa solo:** el chat se une al lead por teléfono. Si se le contesta, el lead "nuevo" pasa a "contactado" y queda una nota. El historial viejo se guarda pero no cambia el estado de nadie. Un número que no es lead queda "posible" si habla de propiedades o "desconocido" si no; lo desconocido no se lee y se borra a los 7 días. `crm_wa_ignorar` borra un chat personal y no vuelve a guardarlo.
 
-**Kapso:** webhook con los eventos `whatsapp.message.received` y `whatsapp.message.sent` hacia `crm-whatsapp?k=<llave>`. Las charlas viejas se traen con `POST crm-whatsapp?k=<llave>&importar=<id del número>` (repetir con `&after=` hasta que vuelva vacío); usa `KAPSO_API_KEY`, guardada solo en los secretos de Supabase. Esa clave de Kapso permitiría enviar, pero el código solo consulta. Kapso reintenta un aviso apenas 50 segundos: la misma importación recupera lo que se haya perdido. Antes de conectar: apagar "model improvement". Vigilar el consumo; si pasa de 2.000 por mes, evaluar Dualhook (la función también entiende el formato de Meta).
+**YCloud:** en Developer > Webhooks va `crm-whatsapp?k=<llave>` con los eventos `whatsapp.inbound_message.received`, `whatsapp.smb.message.created`, `whatsapp.smb.message.echoes` y `whatsapp.smb.history`. **El webhook tiene que estar andando antes de conectar el número**: las charlas viejas llegan una sola vez y YCloud no permite pedir después los mensajes recibidos. No cargar saldo ni crear claves de API: no hacen falta. Plan B: Dualhook (la función también entiende el formato de Meta).
 
 ## Rutina
 1. `select crm_wa_pendientes(40);` Si viene vacío, terminar sin escribir nada.
