@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.73.1';
+const VERSION = '1.74.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -536,6 +536,9 @@ function hVa(q) {
 }
 const hEst = (o) => { const Q = pqOf(o, true), n = Q.filter((q) => !hSuma(q)).length, f = hFalta(o), ok = !n && Object.keys(HT).every((t) => hLista(o, f, t)); return { o, n, f, ok, Q, pc: ok ? 100 : Math.min(99, pqComp(o).pc) }; };
 // Verde: completa. Amarillo: falta poco. Rojo: falta mucho (4 datos o más, o menos de la mitad cargada).
+// El % de cada propiedad para la lista de Propiedades: revisar todas las fichas cuesta, así que se guarda hasta la próxima bajada de datos.
+let pcDe = null, pcM = new Map();
+const hPc = (o) => { if (pcDe !== S.offers) { pcDe = S.offers; pcM = new Map(); } if (!pcM.has(o.key)) pcM.set(o.key, hEst(o).pc); return pcM.get(o.key); };
 const hNiv = (n, pc, ok) => ok ? 'v' : n >= 4 || pc < 50 ? 'r' : 'a';
 const N_C = { v: 've', a: 'am', r: 'ro' };
 const hPz = (o, f, t) => hNiv(f[t].length, (t === 'wa' && f.sinWa) || (t === 'ds' && !String(o.desc || '').trim()) ? 0 : 100, hLista(o, f, t));
@@ -925,6 +928,7 @@ function locParts(o) {
   return out;
 }
 const subShort = (o) => (locParts(o)[0] || '').split(/\s+/).slice(0, 4).join(' ');
+const pcPill = (o) => { const pc = hPc(o); return `<span class="prpc n-${hNiv(0, pc, pc === 100)}" style="--p:${pc}" role="button" data-act="cardPc" data-k="${esc(o.key)}" aria-label="${pc}% completa. Abrir en Completar"><i></i>${pc}%</span>`; };
 function listProps() {
   const q = S.q.trim().toLowerCase();
   const hit = S.offers.filter((o) => (!q || (o.name + ' ' + o.loc + ' ' + o.d.tipo).toLowerCase().includes(q)) && ownMatch(o));
@@ -947,7 +951,7 @@ function listProps() {
     const portal = (k, t) => { const r = k === 'web' ? pubGet(o, 'web') : S.pubs?.get(o.key + '|' + k); const e = r ? (k === 'youtube' && r.estado !== 'publicado' ? '' : r.estado) : ''; const nm = (PUB_L.find((x) => x.k === k) || {}).n || k; return `<i class="pp-${k} ${e === 'publicado' ? 'on' : e === 'falta' || e === 'desactualizado' ? 'falta' : ''}" title="${esc(nm)}: ${esc(PUB_TXT[e] || 'No usado')}">${t}</i>`; };
     const chips = (pregPend(o).length ? '<span class="pregchip">❓</span>' : '') + (infoPend(o).length ? '<span class="infochip">✏️</span>' : '') + (numCheck(o).length ? '<span class="warnchip">⚠</span>' : '');
     return `<a class="item card prc" href="#ficha/${encodeURIComponent(o.key)}">
-      <div class="prb sb-${esc(String(o.status || '').split(' ')[0])}"><span>${esc(o.status)}</span><span class="prbr">${chips}<span class="prop">${esc(o.op)}</span></span></div>
+      <div class="prb sb-${esc(String(o.status || '').split(' ')[0])}"><span>${esc(o.status)}</span><span class="prbr">${chips}${act && !o.p.catalog_archived ? pcPill(o) : ''}<span class="prop">${esc(o.op)}</span></span></div>
       <div class="prr"><div class="prm"><p class="prt">${esc(o.name)}</p>${sub ? `<p class="prs">${ICON.pin}<span>${esc(sub)}</span></p>` : ''}
         <div class="prd"><span class="prp">${esc(o.price || 'Precio a confirmar')}</span><span class="prc2 ${exp ? '' : 'wt'}"><b>EXP.</b>${esc(exp || 'Consultar')}</span>${ing ? `<span class="prc2 ${/inmediat/i.test(ing) ? 'ok' : 'wt'}"><b>${o.op === 'Venta' ? 'ENTREGA' : 'INGRESO'}</b>${esc(ing)}</span>` : ''}</div>
         ${act ? `<p class="prmeta"><span class="${pd >= 45 ? 'old' : ''}">Precio igual hace ${pd} ${pd === 1 ? 'día' : 'días'}</span>${falta.length ? ` · <span class="miss">Falta: ${esc(falta.join(', '))}</span>` : ''}</p>` : ''}</div>
@@ -3440,6 +3444,7 @@ document.addEventListener('click', async (e) => {
     case 'visRes': { const v = S.visitas.find((x) => x.id === b.dataset.id); if (v) visResultado(v, b.dataset.r); break; }
     case 'chWho': S.chWho = b.dataset.v; S.chMax = 60; render(); break;
     case 'chMas': S.chMax = (S.chMax || 60) + 60; hRe(); break;
+    case 'cardPc': e.preventDefault(); e.stopPropagation(); location.hash = hIr(b.dataset.k); break;
     case 'cardLeads': case 'cardPubs': case 'cardOwner': case 'cardDrive': {
       e.preventDefault(); e.stopPropagation();
       const co = S.byKey.get(b.dataset.k); if (!co) break;
