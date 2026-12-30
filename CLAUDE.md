@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v96`, versión 1.74.0).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v97`, versión 1.75.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -133,3 +133,5 @@ Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones we
 **Datos de la ficha con nombres claros (CRM 1.73.1, 29/12/2026, publicado):** pedido de Uriel: "Cubiertos" y "Totales" sueltos confundían; ahora dicen **M2 totales**, **M2 cubiertos** y **M2 terreno**, y "Estado" (del inmueble) dice **Conservación**, para no mezclarlo con Disponible/Reservada. Orden de la grilla (`fiGrilla`, que también ordena los Datos para los portales): disponibilidad, dormitorios, baños, cochera, M2 totales (terreno en casas), M2 cubiertos, antigüedad, orientación (conservación en casas) y ambientes. Los valores largos ocupan hasta dos renglones en vez de cortarse. Los tres textos y Más datos llevan un botoncito **Ver** (`.fver`), para que se entienda que se abren. **Regla:** ninguna etiqueta puede quedar ambigua leída sola.
 
 **Porcentaje completo en la lista de Propiedades (CRM 1.74.0, 30/12/2026, publicado):** cada panel de Cartera propia muestra en la franja de color, junto a Venta/Alquiler/Temporal, un anillo chico con el % de información completa (`pcPill`, elegida por Uriel entre tres opciones). Es el mismo número de la Ficha y de Completar; al tocarlo abre esa propiedad en Completar (`cardPc`). Solo Disponibles y Reservadas. El cálculo se guarda por bajada de datos (`hPc`).
+
+**Numeritos en el menú (CRM 1.75.0, 30/12/2026):** pedido de Uriel: burbujas en el menú de abajo para tener un panorama al abrir la app. En rojo lo que hay que hacer: **Personas** (leads sin contestar, el mismo número de Inicio), **Completar** (propiedades activas con datos por completar) y **Cambios** (lo que hizo la otra persona desde la última vez que se entró; se apaga al entrar). En celeste, **Propiedades** (cuántas activas hay: Disponibles y Reservadas). Propiedades y Completar cuentan propiedades, no ofertas (venta y alquiler de la misma suman una). Los pone `tabNum`; el de Completar se calcula después de dibujar y una vez por bajada de datos (`tabComp`).

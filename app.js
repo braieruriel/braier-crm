@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.74.0';
+const VERSION = '1.75.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -356,6 +356,18 @@ window.addEventListener('popstate', () => {
   if ($('#sheet').classList.contains('show')) sheetVolver(); else history.back(); // la hoja ya se había cerrado con un botón: ese paso no cuenta
 });
 
+// Numeritos del menú: rojo lo que hay que hacer (leads sin contestar, propiedades sin completar, cambios sin ver); celeste, cuántas propiedades activas hay.
+function tabNum(t, n, dice) {
+  const a = document.querySelector(`#tabs a[data-tab=${t}]`); if (!a) return;
+  a.classList.toggle('has-new', n > 0); a.dataset.n = n > 999 ? '999+' : String(n);
+  if (n) a.setAttribute('aria-label', a.textContent.trim() + ', ' + dice); else a.removeAttribute('aria-label');
+}
+// Contar las incompletas revisa todas las fichas: se hace una sola vez por cada bajada de datos y después de dibujar, para no frenar la pantalla.
+let compDe = null, compT = 0;
+function tabComp() {
+  if (compDe === S.offers) return;
+  clearTimeout(compT); compT = setTimeout(() => { compDe = S.offers; const n = physCount(pubOffers().filter((o) => hPc(o) < 100)); tabNum('completar', n, hPl(n, 'propiedad sin completar', 'propiedades sin completar')); }, 80);
+}
 function render() {
   if (!S.ready) return;
   const { view, arg } = route();
@@ -364,8 +376,11 @@ function render() {
   if (view !== 'cambios') { S.chMax = 60; S.chSince = undefined; S.chWho = 'todos'; }
   if (view !== 'preguntas' && view !== 'completar' && view !== 'ficha' && view !== 'rapidas') S.pqNum = null;
   if (!store.get('crm-ch-seen') && S.changes[0]) store.set('crm-ch-seen', S.changes[0].fecha_registro);
-  const nNew = view === 'cambios' ? 0 : unseenChanges(), tabC = document.querySelector('#tabs a[data-tab=cambios]');
-  if (tabC) { tabC.classList.toggle('has-new', nNew > 0); tabC.dataset.n = nNew > 9 ? '9+' : String(nNew); }
+  const nNew = view === 'cambios' ? 0 : unseenChanges(), nSin = hLeads().filter(hSin).length, nAct = physCount(pubOffers());
+  tabNum('cambios', nNew, hPl(nNew, 'cambio nuevo', 'cambios nuevos'));
+  tabNum('personas', nSin, hPl(nSin, 'lead sin contestar', 'leads sin contestar'));
+  tabNum('propiedades', nAct, hPl(nAct, 'propiedad activa', 'propiedades activas'));
+  tabComp();
   $('#shareBar').innerHTML = '';
   $('#tabs').classList.remove('hide');
   $('#main').classList.toggle('wide', view === 'publicaciones' || view === 'faltantes');
@@ -433,7 +448,7 @@ const hSum = (l, f) => l.reduce((a, x) => a + f(x), 0);
 // Pestaña Completar: la lista de propiedades con lo que les falta, y adentro de cada una sus preguntas.
 function vCompletar(key) {
   const o = key && S.byKey.get(key);
-  if (!o) top('Completar', `${pubOffers().length} publicaciones`);
+  if (!o) top('Completar', `${hPl(physCount(pubOffers()), 'propiedad', 'propiedades')} · ${hPl(pubOffers().length, 'publicación', 'publicaciones')}`);
   const h = hComp(key); // también arma el orden de la lista (H.cola)
   if (o) { const { j, n, otra } = hOrden(o); top(`${j + 1} de ${n}`, '', { back: 'Todas', right: `<span class="hnav"><a class="hx" href="${hIr(otra(-1))}" aria-label="Propiedad anterior">‹</a><a class="hx" href="${hIr(otra(1))}" aria-label="Propiedad siguiente">›</a></span>` }); }
   $('#main').innerHTML = `<div class="view hview"><div id="hbody">${h}</div></div>`; flot();
