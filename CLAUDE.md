@@ -14,7 +14,7 @@ CRM instalable (PWA) de Braier Propiedades (inmobiliaria, Córdoba, Argentina). 
 
 ## Cómo publicar un cambio
 
-1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v100`, versión 1.78.0).
+1. Subir `VERSION` en `app.js` y el nombre de caché en `sw.js` (hoy `crm-braier-v101`, versión 1.79.0).
 2. Probar con datos falsos (mocks), **nunca contra la base real**.
 3. Commit y push. Trabajar en la rama `claude/...` de la sesión; a `main` solo con OK explícito de Uriel (publica solo en GitHub Pages).
 
@@ -141,3 +141,5 @@ Los puntos que requieren aplicar SQL en Supabase pueden fallar desde sesiones we
 **Cómo viene el lead según WhatsApp (CRM 1.77.0, 30/12/2026, publicado):** al lado del origen, la tarjeta de Personas muestra "Te escribió" si esa persona escribió por WhatsApp (el origen no cambia: sigue diciendo Zona Prop, La Voz o Web), y una sola burbuja de avance (`waAvance`, `WA_AV`): Te toca contestar, Muestra interés, Lo está pensando, Esperando que conteste, No contestó (3 días), Se enfrió (10 días), No le interesa u Ojo, complicado. Lo de los días sale de `ultimo_in`/`ultimo_out`; lo demás lo escribe la rutina en `crm_wa_chats.avance`. También muestra el renglón "Falta:" del resumen y suma el filtro "WhatsApp". La rutina además mueve el estado (`crm_wa_avance`: solo hacia adelante o a descartado con motivo; nunca cierra) y carga a quien escribe y no estaba (`crm_wa_crear_lead`, une por teléfono antes de crear). SQL: `supabase/whatsapp/avance.sql`.
 
 **Tope real de WhatsApp Business (CRM 1.78.0, 30/12/2026, sin publicar):** al cargar una respuesta rápida en el iPhone, WhatsApp la cortó justo en 1.000 caracteres, con cada emoji contado como 1. `QR_MAX` pasó de 1.024 a 1.000 y `wrLen` cuenta así; lo usan el contador, el aviso "es muy larga" y el armado automático. Para acortar, el cierre corto es "Si cumplís, coordinamos una visita."; nunca sacar plata, requisitos ni fecha.
+
+**Todo lo que falta se puede contestar (CRM 1.79.0, 31/12/2026, sin publicar):** pedido de Uriel: Completar decía "falta 1" y no mostraba qué. Regla: **ningún faltante puede quedar sin salida**. Lo ya contestado que espera la próxima pasada no cuenta como faltante: va aparte (`hFalta(o).cam`, `hCam`) y se ve "en camino", con la respuesta y la hora (`PASADAS`, `hProx`; si cambia el horario de la rutina, cambiarlo ahí). Si la respuesta ya figura en el texto (`wrYaEsta`, medidas y cantidades), la propiedad queda completa. "Muy larga" no es un dato: dice cuánto sobra y tiene "Que la acorte Claude" (`wrCut`, entra como Info nueva "Respuesta rápida: …"). Lo cargado en un lado y no en otro se pasa con un toque (`wrFill`). Para cualquier otra cosa, `hHuerf` arma la pregunta. Un renglón que sigue en "consultar" después de aplicada la respuesta se vuelve a preguntar. El numerito de Completar no cuenta las que están en camino. **Si se suma un control a `wrAudit`, tiene que tener su pregunta en `hPide`.**

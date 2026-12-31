@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.78.0';
+const VERSION = '1.79.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -369,7 +369,7 @@ function tabNum(t, n, dice) {
 let compDe = null, compT = 0;
 function tabComp() {
   if (compDe === S.offers) return;
-  clearTimeout(compT); compT = setTimeout(() => { compDe = S.offers; const n = physCount(pubOffers().filter((o) => hPc(o) < 100)); tabNum('completar', n, hPl(n, 'propiedad sin completar', 'propiedades sin completar')); }, 80);
+  clearTimeout(compT); compT = setTimeout(() => { compDe = S.offers; const n = physCount(pubOffers().filter((o) => !hNada(o))); tabNum('completar', n, hPl(n, 'propiedad sin completar', 'propiedades sin completar')); }, 80);
 }
 function render() {
   if (!S.ready) return;
@@ -542,9 +542,48 @@ function hFalta(o) {
   const fi = GAPS.filter((g) => g.f && g.pr !== 3 && g.app(o) && g.miss(o) && !gCerrado(o, g) && !hResp(o, g)).map(it);
   const wa = a.st === 'falta' ? GAPS.filter((g) => !g.po && (g.wa || (!g.ds && g.f)) && g.pr !== 3 && g.app(o) && g.miss(o) && !gCerrado(o, g)).map(it) : a.l.map((i) => ({ k: i.k === 'num' ? 'num-' + i.w.k : i.k === 'linea' ? 'linea-' + normTxt(i.t).replace(/[^a-z0-9]+/g, '-') : i.k, n: i.t, i }));
   const we = [...ds, ...fi.filter((x) => H_WEB.includes(x.k) && !ds.some((y) => y.k === x.k))];
-  return { ds, wa, fi, we, sinWa: a.st === 'falta' };
+  // Lo que ya contestaron y espera la próxima pasada no es un faltante: va aparte (cam), con la respuesta que lo cubre.
+  const f = { ds, wa, fi, we }, cam = {};
+  for (const t of Object.keys(f)) { cam[t] = []; f[t] = f[t].filter((m) => { const r = hCam(o, m); if (r) cam[t].push({ ...m, r }); return !r; }); }
+  return { ...f, cam, sinWa: a.st === 'falta' };
 }
-const hLista = (o, f, t) => !f[t].length && !(t === 'wa' && f.sinWa) && !((t === 'ds' || t === 'we') && !String(o.desc || '').trim());
+// La pregunta que corresponde a algo que falta, tal como queda guardada al contestarla.
+const UBI_Q = '¿Qué ubicación ponemos en la respuesta de WhatsApp?';
+function hPide(o, m) {
+  const g = wrGapF(m.k); if (g) return g.q(o);
+  return m.k === 'dia' ? wrDiaQ(o) : m.k === 'ubicacion' ? UBI_Q : m.i && m.i.k === 'num' ? m.i.w.q : m.i && m.i.k === 'linea' ? wrLineaQ(m.i.t) : '';
+}
+const hVale = (r) => r.estado === 'respondida' && r.respuesta !== 'No sé';
+function hCam(o, m) {
+  if (m.i && m.i.r) return hVale(m.i.r) ? m.i.r : null; const q = hPide(o, m);
+  return (q && wrRows(o).find((r) => hVale(r) && r.pregunta === q)) || S.preg.find((r) => r.created_by !== 'app' && r.property_id === o.pid && hVale(r) && wrMatch(m.i || { k: m.k }, r)) || null;
+}
+/* Red de seguridad: todo lo que figura como faltante tiene que poder contestarse. Si algo quedó sin pregunta (y no se arregla
+   pasando un dato que ya está cargado, ni es que el texto quedó largo), acá se arma. */
+function hHuerf(o, Q) {
+  const todos = (f) => [...f.wa, ...f.ds, ...f.fi], out = [], M = todos(hFalta(o)).filter((m) => m.k !== 'largo' && !hPreg(m, Q)); if (!M.length) return out;
+  const s = txSync(o), y = { ...o, desc: s.ds || o.desc, d: { ...o.d, ...(s.wa ? { condiciones_requisitos: s.wa } : {}) } }, quedan = s.wa || s.ds ? todos(hFalta(y)) : M;
+  for (const m of M) {
+    if (!quedan.some((x) => x.k === m.k) || hPreg(m, out)) continue;
+    const cl = S.preg.find((r) => r.created_by !== 'app' && r.estado === 'pendiente' && (r.property_id === o.pid || (m.i && m.i.k === 'num')) && wrMatch(m.i || { k: m.k }, r));
+    if (cl) { out.push(pqDeco(cl, o)); continue; }
+    const pregunta = hPide(o, m), g = wrGapF(m.k === 'dia' ? 'fecha' : m.k); if (!pregunta || (!g && m.k !== 'ubicacion')) continue;
+    const v = !g ? o.loc : g.f ? (g.w === 'o' ? o.price : o.d[g.f]) : '', ya = !gVacio(v) && m.k !== 'dia' ? [{ t: 'Lo que ya está cargado: ' + short(String(v), 70), v: String(v) }] : [];
+    const ubi = (y, x) => { const L = wrText(y).split('\n'), j = L.findIndex((l) => !l.trim()); L.splice(j < 0 ? L.length : j, 0, '📍 ' + x); return wrFin(y, L); };
+    const gap = { ...(g || { n: 'ubicación', pr: 2, op: () => [{ t: 'Otra ubicación', txt: true, save: true }] }), k: m.k, q: () => pregunta, miss: (z) => todos(hFalta(z)).some((x) => x.k === m.k),
+      ...(m.k === 'dia' ? { patch: (z, x) => wrPatch(z, 'fecha', x) } : m.k === 'ubicacion' ? { patch: ubi } : {}) };
+    out.push({ id: 'gap~' + m.k + '~' + o.key, gap, also: [], property_id: o.pid, operation: o.op, pregunta, os: [...ya, ...gap.op(o)], multi: gap.multi, pri: pqPri(o, typeof gap.pr === 'function' ? gap.pr(o) : gap.pr), use: 'Para completar los textos' });
+  }
+  return out;
+}
+// Cuándo pasa Claude a ordenar lo contestado (hora de Córdoba).
+const PASADAS = ['8:43', '11:43', '14:43', '17:43', '19:43'];
+function hProx() { const d = new Date(), x = d.getHours() * 60 + d.getMinutes(), p = PASADAS.find((t) => { const [h, m] = t.split(':'); return h * 60 + +m > x; }); return p ? 'hoy a las ' + p : 'mañana a las ' + PASADAS[0]; }
+const hLargo = (o) => wrLen(wrText(o)) - QR_MAX;
+// Qué queda por hacer cuando ya no hay preguntas: nada (está en camino), acortar o pasar un dato de un lado al otro.
+const hQueda = (f) => { const l = [...f.wa, ...f.ds, ...f.fi]; return !l.length ? 'cam' : l.some((m) => m.k === 'largo') ? 'largo' : 'pasar'; };
+const HQ = { cam: 'todo contestado, Claude lo está pasando', largo: 'hay que acortar la respuesta de WhatsApp', pasar: 'falta pasar un dato a los textos' };
+const hLista = (o, f, t) => !f[t].length && !f.cam[t].length && !(t === 'wa' && f.sinWa) && !((t === 'ds' || t === 'we') && !String(o.desc || '').trim());
 // La pregunta que resuelve algo que falta (del catálogo, de un renglón suelto o de las que deja Claude).
 const hPreg = (x, Q) => Q.find((q) => q.gap && q.gap.k === x.k) || Q.find((q) => !q.gap && (x.i ? x.i.r === q || wrMatch(x.i, q) : pqTemas(q.pregunta).some((t) => t[0] === x.k)));
 // A qué piezas va un dato. Null: lo reparte Claude en la próxima pasada.
@@ -556,7 +595,8 @@ const hEst = (o) => { const Q = pqOf(o, true), n = Q.filter((q) => !hSuma(q)).le
 // Verde: completa. Amarillo: falta poco. Rojo: falta mucho (4 datos o más, o menos de la mitad cargada).
 // El % de cada propiedad para la lista de Propiedades: revisar todas las fichas cuesta, así que se guarda hasta la próxima bajada de datos.
 let pcDe = null, pcM = new Map();
-const hPc = (o) => { if (pcDe !== S.offers) { pcDe = S.offers; pcM = new Map(); } if (!pcM.has(o.key)) pcM.set(o.key, hEst(o).pc); return pcM.get(o.key); };
+const hPc = (o) => { if (pcDe !== S.offers) { pcDe = S.offers; pcM = new Map(); } if (!pcM.has(o.key)) { const e = hEst(o); pcM.set(o.key, [e.pc, e.ok || (!e.n && hQueda(e.f) === 'cam')]); } return pcM.get(o.key)[0]; };
+const hNada = (o) => (hPc(o), pcM.get(o.key)[1]); // completa o con todo contestado: no hay nada para hacer
 const hNiv = (n, pc, ok) => ok ? 'v' : n >= 4 || pc < 50 ? 'r' : 'a';
 const N_C = { v: 've', a: 'am', r: 'ro' };
 const hPz = (o, f, t) => hNiv(f[t].length, (t === 'wa' && f.sinWa) || (t === 'ds' && !String(o.desc || '').trim()) ? 0 : 100, hLista(o, f, t));
@@ -573,7 +613,7 @@ function hComp(key) {
     <p class="hley"><span class="v">Completa</span><span class="a">Falta poco</span><span class="r">Falta mucho</span></p>
     <div class="hseg">${[['falta', 'Incompletas'], ['lista', 'Completas'], ['todas', 'Todas']].map(([k, n]) => `<button class="${H.cf === k ? 'on' : ''}" aria-pressed="${H.cf === k}" data-act="hCf" data-v="${k}">${n} ${g[k].length}</button>`).join('')}</div>
     <div class="hord"><p class="hs">Ordenar por</p><div class="hseg" role="group" aria-label="Ordenar por">${Object.entries(H_ORD).map(([k, [n]]) => `<button class="${H.ord === k ? 'on' : ''}" aria-pressed="${H.ord === k}" data-act="hOrdC" data-v="${k}">${n}</button>`).join('')}</div></div>
-    <div class="hpan hlis">${l.map(({ o, n, f, ok, pc, nl, t }) => `<div class="hgr"><a class="hgb hfill n-${hNiv(n, pc, ok)}" style="--p:${pc}%" href="${hIr(o.key)}"><span class="hgt"><b>${esc(o.name)}</b><small>${esc(o.op)}${o.status === 'Reservada' ? ' · <span class="am">Reservada</span>' : ''} · ${pc}% completo${H.ord === 'leads' ? ' · ' + hPl(nl, 'lead', 'leads') : H.ord === 'nuevas' && t ? ' · entró el ' + new Date(t).toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' }) : ''}${hItems(o).length ? ` · <span class="ve">${hItems(o).length} sin guardar</span>` : ''}</small><span class="hpi">${Object.keys(HT).map((t) => { const y = hLista(o, f, t); return `<i class="n-${hPz(o, f, t)}">${y ? '✓ ' : ''}${HT[t]}</i>`; }).join('')}</span></span><span class="hnu">${ok ? '<b class="ve">✓</b><small>lista</small>' : n ? `<b class="${N_C[hNiv(n, pc)]}">${n}</b><small>${n === 1 ? 'dato falta' : 'datos faltan'}</small>` : '<b class="mu">…</b><small>en revisión</small>'}</span><em>›</em></a></div>`).join('') || '<p class="hs" style="padding:14px 2px">Ninguna en este grupo.</p>'}</div>
+    <div class="hpan hlis">${l.map(({ o, n, f, ok, pc, nl, t }) => `<div class="hgr"><a class="hgb hfill n-${hNiv(n, pc, ok)}" style="--p:${pc}%" href="${hIr(o.key)}"><span class="hgt"><b>${esc(o.name)}</b><small>${esc(o.op)}${o.status === 'Reservada' ? ' · <span class="am">Reservada</span>' : ''} · ${pc}% completo${H.ord === 'leads' ? ' · ' + hPl(nl, 'lead', 'leads') : H.ord === 'nuevas' && t ? ' · entró el ' + new Date(t).toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' }) : ''}${hItems(o).length ? ` · <span class="ve">${hItems(o).length} sin guardar</span>` : ''}</small><span class="hpi">${Object.keys(HT).map((t) => { const y = hLista(o, f, t); return `<i class="n-${hPz(o, f, t)}">${y ? '✓ ' : ''}${HT[t]}</i>`; }).join('')}</span></span><span class="hnu">${ok ? '<b class="ve">✓</b><small>lista</small>' : n ? `<b class="${N_C[hNiv(n, pc)]}">${n}</b><small>${n === 1 ? 'dato falta' : 'datos faltan'}</small>` : hQueda(f) === 'cam' ? '<b class="mu">…</b><small>en camino</small>' : `<b class="am">1</b><small>${hQueda(f) === 'largo' ? 'acortar' : 'pasar'}</small>`}</span><em>›</em></a></div>`).join('') || '<p class="hs" style="padding:14px 2px">Ninguna en este grupo.</p>'}</div>
     <a class="hlk" href="#preguntas">Ver todas las preguntas juntas ›</a>`;
 }
 const hMk = (k) => '⟦' + k + '⟧';
@@ -590,25 +630,31 @@ function hTexto(o, t, f) {
   }
   return { s: wrText(x), libre };
 }
-function hHueco(m, Q) {
-  const q = m && hPreg(m, Q); return q ? `<button class="hue" data-act="hQ" data-v="${esc(q.id)}">Falta: ${esc(m.n)}</button>` : m ? `<span class="hue no">Falta: ${esc(m.n)}</span>` : '';
+function hHueco(m, Q, o) {
+  const q = m && hPreg(m, Q), k = `data-k="${esc(o.key)}"`; if (!m) return '';
+  if (q) return `<button class="hue" data-act="hQ" data-v="${esc(q.id)}">${m.i && m.i.r ? 'Falta confirmar: ' + esc(short(pqText(q.pregunta), 110)) : 'Falta: ' + esc(m.n)}</button>`;
+  if (m.k === 'largo') return `<button class="hue" data-act="editDT" data-k="condiciones_requisitos" data-l="Respuesta de WhatsApp">Sobran ${hPl(hLargo(o), 'letra', 'letras')}: tocá para acortarla</button>`;
+  return `<button class="hue" data-act="wrFill" ${k}>Ya está cargado, falta pasarlo acá: ${esc(m.n)}</button>`;
 }
+// Lo contestado que todavía no llegó al texto: qué se preguntó y qué contestaron.
+const hEnCam = (l) => [...new Map(l.map((m) => [m.r.id, m.r])).values()].map((r) => `<p>${esc(short(pqText(r.pregunta), 140))} <b>${esc(short(r.respuesta, 90))}</b></p>`).join('');
 function hVista(o, t, f, Q) {
-  const nw = H.nw || {}, hu = (s, L) => s.replace(/⟦([^⟧]+)⟧/g, (_, k) => hHueco(L.find((m) => esc(m.k) === k), Q));
+  const nw = H.nw || {}, hu = (s, L) => s.replace(/⟦([^⟧]+)⟧/g, (_, k) => hHueco(L.find((m) => esc(m.k) === k), Q, o));
+  const cam = f.cam[t].length ? `<div class="hcam"><p class="hti">Ya contestado</p>${hEnCam(f.cam[t])}<p class="hvac">Claude lo pasa acá ${hProx()}. No hay que hacer nada.</p></div>` : '';
   if (t === 'ds' || t === 'wa') {
     const { s, libre } = hTexto(o, t, f), nuevas = new Set(nw[t] || []);
-    if (!s) return `<p class="hvac">Todavía no hay texto. Se arma con lo que vayas contestando.</p>${libre.map((m) => `<p>${hHueco(m, Q)}</p>`).join('')}`;
-    return s.split('\n').map((l) => { const h = hu(t === 'wa' ? wrHtml(l) : esc(l), f[t]); return `<p class="${t === 'ds' && dsHead(l) ? 'hti' : ''}">${l.trim() && nuevas.has(l) ? `<mark>${h}</mark>` : h}</p>`; }).join('') + (libre.length ? `<p class="hti">Falta también</p>${libre.map((m) => `<p>${hHueco(m, Q)}</p>`).join('')}` : '');
+    if (!s) return `<p class="hvac">Todavía no hay texto. Se arma con lo que vayas contestando.</p>${libre.map((m) => `<p>${hHueco(m, Q, o)}</p>`).join('')}${cam}`;
+    return s.split('\n').map((l) => { const h = hu(t === 'wa' ? wrHtml(l) : esc(l), f[t]); return `<p class="${t === 'ds' && dsHead(l) ? 'hti' : ''}">${l.trim() && nuevas.has(l) ? `<mark>${h}</mark>` : h}</p>`; }).join('') + (libre.length ? `<p class="hti">${libre.every((m) => m.k === 'largo') ? 'Muy larga para WhatsApp' : 'Falta también'}</p>${libre.map((m) => `<p>${hHueco(m, Q, o)}</p>`).join('')}` : '') + cam;
   }
   const val = (g) => String((g.w === 'o' ? o.price : o.d[g.f]) || '').trim(), mk = (g, v) => (nw.fi || []).includes(g.k) ? `<mark>${esc(v)}</mark>` : esc(v), falta = (g) => f.fi.find((m) => m.k === g.k);
   if (t === 'fi') return `<button class="hfr" data-act="statusPick"><span>situación</span><span>${esc(o.status)}</span></button>` + GAPS.filter((g) => g.f && g.app(o)).map((g) => { const m = falta(g), v = val(g), q = m && hPreg(m, Q), txt = g.f === 'dormitorios' || g.f === 'antiguedad' ? fmtTile(g.f, v) : /^sup_/.test(g.f) && v ? feM2(v) : v;
     const ed = `data-act="fe" data-k="${g.f}"`;
     return `<button class="hfr" ${m && q ? `data-act="hQ" data-v="${esc(q.id)}"` : ed}><span>${esc(g.n)}</span><span class="${m ? 'fa' : ''}">${m ? 'Falta' : v ? mk(g, short(txt, 90)) : 'Está en el texto'}</span></button>`; }).join('');
   const foto = fotoUrl(o.pid, 760, 360), D = String(o.desc || '').replace(PROX, '').trim(), nd = new Set(nw.ds || []);
-  const chips = H_WEB.slice(1).map(wrGapF).filter((g) => g.app(o)).map((g) => { const m = f.we.find((x) => x.k === g.k), v = val(g); return m ? hHueco(m, Q) : v && !gVacio(v) && g.fr(v, o) ? `<span>${mk(g, g.fr(v, o))}</span>` : ''; }).join('');
+  const chips = H_WEB.slice(1).map(wrGapF).filter((g) => g.app(o)).map((g) => { const m = f.we.find((x) => x.k === g.k), v = val(g); return m ? hHueco(m, Q, o) : v && !gVacio(v) && g.fr(v, o) ? `<span>${mk(g, g.fr(v, o))}</span>` : ''; }).join('');
   const pm = f.we.find((x) => x.k === 'precio'), resto = f.we.filter((x) => !H_WEB.includes(x.k));
-  return `${foto ? `<img class="hfoto" src="${esc(foto)}" alt="Foto de portada">` : '<p class="hvac">Sin foto de portada</p>'}<p class="hs2">${esc(o.d.tipo || 'Propiedad')} en ${esc(o.op.toLowerCase())}${gVacio(o.d.zona) ? '' : ' · ' + esc(o.d.zona)}</p><p class="hpre">${pm ? hHueco(pm, Q) : mk(wrGapF('precio'), o.price || 'Consultar precio')}</p>${chips ? `<div class="hchi">${chips}</div>` : ''}
-    ${D ? D.split('\n').map((l) => `<p class="${dsHead(l) ? 'hti' : ''}">${l.trim() && nd.has(l) ? `<mark>${esc(l)}</mark>` : esc(l)}</p>`).join('') : '<p class="hvac">Sin descripción todavía</p>'}${resto.map((m) => `<p>${hHueco(m, Q)}</p>`).join('')}`;
+  return `${foto ? `<img class="hfoto" src="${esc(foto)}" alt="Foto de portada">` : '<p class="hvac">Sin foto de portada</p>'}<p class="hs2">${esc(o.d.tipo || 'Propiedad')} en ${esc(o.op.toLowerCase())}${gVacio(o.d.zona) ? '' : ' · ' + esc(o.d.zona)}</p><p class="hpre">${pm ? hHueco(pm, Q, o) : mk(wrGapF('precio'), o.price || 'Consultar precio')}</p>${chips ? `<div class="hchi">${chips}</div>` : ''}
+    ${D ? D.split('\n').map((l) => `<p class="${dsHead(l) ? 'hti' : ''}">${l.trim() && nd.has(l) ? `<mark>${esc(l)}</mark>` : esc(l)}</p>`).join('') : '<p class="hvac">Sin descripción todavía</p>'}${resto.map((m) => `<p>${hHueco(m, Q, o)}</p>`).join('')}`;
 }
 /* Las preguntas de una propiedad, todas juntas en renglones. Lo que se va contestando queda en este celular (HD) hasta tocar Guardar:
    se guarda todo de una vez, y mientras tanto la vista de abajo muestra cómo van a quedar los cuatro lugares.
@@ -684,11 +730,11 @@ async function hGuardar(o) {
 function hRow(o, q) {
   const d = hDr(o)[q.id] || {}, os = hOpts(q), ns = os.filter((x) => x.num), it = hItem(q, d), k = `data-k="${esc(o.key)}" data-id="${esc(q.id)}"`;
   const ch = (c, t, on, cl = '', n = t) => `<button class="hch ${cl} ${on ? 'sel' : ''}" aria-pressed="${!!on}" data-act="hA" ${k} data-c="${c}" data-v="${esc(t)}">${on ? '✓ ' : ''}${esc(n)}</button>`;
-  const u = ns.find((x) => x.t === d.u) || ns[0], post = u && (u.num === 'm²' || u.num === 'años'), nose = (S.pregBy.get(o.key) || []).find((r) => r.respuesta === 'No sé' && r.pregunta === q.pregunta), va = hVa(q);
+  const u = ns.find((x) => x.t === d.u) || ns[0], post = u && (u.num === 'm²' || u.num === 'años'), nose = q.gap && (S.pregBy.get(o.key) || []).find((r) => r.estado !== 'pendiente' && r.pregunta === q.pregunta), va = hVa(q);
   const num = u ? `<label class="hnm">${ns.length === 1 && !/^Poner/.test(u.t) ? `<span>${esc(u.t)}</span>` : ''}${post ? '' : `<span>${u.num === 'USD' ? 'USD' : '$'}</span>`}<input data-hd="n" ${k} inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="${u.num === 'años' ? 3 : 13}" placeholder="${u.num === 'años' ? 'Ej: 12' : post ? 'Número' : 'Monto'}" aria-label="${esc(q.pregunta)}" value="${esc(d.n || '')}">${post ? `<span>${u.num}</span>` : ''}</label>` : '';
   const txt = os.filter((x) => x.txt), abre = txt.length ? txt.map((x) => ch('w', x.t, d.w === x.t, 'wri', x.t)).join('') : ch('w', '~', d.w === '~', 'wri', q.multi ? 'Agregar otra…' : 'Otra…');
   return `<div class="hqr ${it ? 'ok' : ''}" data-q="${esc(q.id)}"><b>${esc(pqText(q.pregunta))}</b>
-    <small>${nose ? `<em>${esc(pqWho(nose.respondida_por))} puso "No sé" ${pqAgo(nose.respondida_at || nose.created_at)}.</em> ` : ''}${q.gap && q.gap.po ? 'Completa los datos para los portales' : va ? 'Completa ' + va.map((x) => HT[x]).join(', ') : 'Claude la reparte en la próxima pasada'}</small>
+    <small>${nose ? `<em>${esc(pqWho(nose.respondida_por))} puso "${esc(short(nose.respuesta, 60))}" ${pqAgo(nose.respondida_at || nose.created_at)}.</em> ` : ''}${q.gap && q.gap.po ? 'Completa los datos para los portales' : va ? 'Completa ' + va.map((x) => HT[x]).join(', ') : 'Claude la reparte en la próxima pasada'}</small>
     <div class="hcs">${num}${ns.length > 1 ? ns.map((x) => ch('u', x.t, u === x, 'uni')).join('') : ''}${os.filter((x) => !x.num && !x.txt).map((x) => { const m = q.multi && x.v && !x.no && !x.dir; return ch(m ? 'm' : 't', x.t, m ? (d.m || []).includes(x.t) : d.t === x.t); }).join('')}${abre}</div>
     ${d.w ? `<textarea data-hd="x" ${k} rows="2" placeholder="Escribí o dictá" aria-label="Tu respuesta">${esc(d.x || '')}</textarea>` : ''}</div>`;
 }
@@ -739,11 +785,11 @@ function hVer(o) {
   const n = e.Q.filter((q) => !hSuma(q) && !hecho.has(q)).length, c = pqComp(o), ok = !n && !enc.length && Object.keys(HT).every((t) => hLista(y, f, t));
   return { ...e, y, f, n, its, enc, ok, pc: ok ? 100 : Math.min(99, Math.floor((c.ok + e.n - n) / c.n * 100)) };
 }
-const hCab = (o, { n, pc, ok, its }) => `<div class="hpan hpad hfill n-${hNiv(n, pc, ok)}" style="--p:${pc}%"><h3>${esc(o.name)}</h3><p class="hs">${esc(o.op)} · <button class="hun" data-act="statusPick">${esc(o.status)}</button> · ${pc}% · ${ok ? '<span class="ve">todo completo</span>' : n ? `<span class="${N_C[hNiv(n, pc)]}">${n === 1 ? 'falta 1 dato' : `faltan ${n} datos`}</span>` : 'sin preguntas, falta un repaso'}${its.length ? ' <span class="ve">(sin guardar)</span>' : ''}</p></div>`;
+const hCab = (o, { n, pc, ok, its, f }) => `<div class="hpan hpad hfill n-${hNiv(n, pc, ok)}" style="--p:${pc}%"><h3>${esc(o.name)}</h3><p class="hs">${esc(o.op)} · <button class="hun" data-act="statusPick">${esc(o.status)}</button> · ${pc}% · ${ok ? '<span class="ve">todo completo</span>' : n ? `<span class="${N_C[hNiv(n, pc)]}">${n === 1 ? 'falta 1 dato' : `faltan ${n} datos`}</span>` : HQ[hQueda(f)]}${its.length ? ' <span class="ve">(sin guardar)</span>' : ''}</p></div>`;
 function hPrev(o, { y, f, Q, its, enc }) {
   const t = H.tx, li = hLista(y, f, t), txt = t === 'ds' ? String(y.desc || '').trim() : t === 'wa' ? wrText(y) : '', paso = wrPaso(o), nw = its.length ? hDif(hFoto(o), hFoto(y)) : H.nw, g0 = H.nw; H.nw = nw;
   const h = `<h2>${its.length ? 'Así va a quedar' : 'Así va quedando'}</h2>
-    <div class="hseg hpie">${Object.keys(HT).map((x) => { const m = f[x].length, ya = hLista(y, f, x), nu = nw && nw.ya && nw[x].length; return `<button class="${t === x ? 'on' : ''} ${ya ? 'ok' : 'n-' + hPz(y, f, x)} ${nu ? 'nu' : ''}" aria-pressed="${t === x}" data-act="hTx" data-v="${x}">${HT[x]}<small>${ya ? '✓ lista' : m ? (m === 1 ? 'falta 1' : 'faltan ' + m) : 'sin armar'}</small></button>`; }).join('')}</div>
+    <div class="hseg hpie">${Object.keys(HT).map((x) => { const m = f[x].length, ya = hLista(y, f, x), nu = nw && nw.ya && nw[x].length; return `<button class="${t === x ? 'on' : ''} ${ya ? 'ok' : 'n-' + hPz(y, f, x)} ${nu ? 'nu' : ''}" aria-pressed="${t === x}" data-act="hTx" data-v="${x}">${HT[x]}<small>${ya ? '✓ lista' : m ? (x === 'wa' && f.wa.every((z) => z.k === 'largo') ? 'muy larga' : m === 1 ? 'falta 1' : 'faltan ' + m) : f.cam[x].length ? 'en camino' : 'sin armar'}</small></button>`; }).join('')}</div>
     <div class="hpap ${li ? 'ok' : ''}">${t === 'wa' && f.sinWa ? '<p class="hvac">Borrador con lo que ya está cargado. Todavía no está guardado.</p>' : ''}${hVista(y, t, f, Q)}</div>
     ${enc.length ? `<p class="hs">Lo que escribiste de ${esc(enc.join(', '))} lo pasa Claude a los textos en la próxima pasada.</p>` : ''}
     ${t === 'wa' && txt ? `<p class="hs" style="text-align:right">${wrLen(txt)} de 1.000 caracteres${its.length ? '' : paso === 'cargada' ? ' · <span class="ve">ya está en WhatsApp Business</span>' : paso === 'cambio' ? ' · <span class="am">cambió: actualizala en WhatsApp</span>' : ''}</p>` : ''}
@@ -757,11 +803,13 @@ const hOrden = (o) => { const C = (H.cola || []).includes(o.key) ? H.cola : hPro
 function hProp(o) {
   hNuevo(o);
   const v = hVer(o), e = hEst(o), { f, Q } = e, { otra } = hOrden(o);
-  // Lo que falta y no tiene pregunta: ya está contestado y espera la próxima pasada, o hay que pedirlo.
-  const sin = [...new Set([...f.wa, ...f.ds, ...f.fi].filter((m) => !hPreg(m, Q)).map((m) => m.k === 'largo' ? 'la respuesta de WhatsApp pasa los 1.000 caracteres' : m.n))], s = e.ok ? {} : txSync(o), sig = hIr(otra(1));
+  // Lo que falta y no tiene pregunta: está cargado en otro lado (se pasa con un toque), el texto quedó largo o ya lo contestaron.
+  const sin = [...new Set([...f.wa, ...f.ds, ...f.fi].filter((m) => m.k !== 'largo' && !hPreg(m, Q)).map((m) => m.n))], cam = Object.values(f.cam).flat(), larga = f.wa.some((m) => m.k === 'largo'), sig = hIr(otra(1)), k = `data-k="${esc(o.key)}"`;
+  const pidio = infoPend(o).some((x) => x.texto === WR_CUT), caja = (t, h) => `<div class="hok gris"><b>${t}</b>${h}</div>`;
   const resto = e.ok ? `<div class="hok"><b class="ve">Todo completo</b><p class="hs">Los cuatro lugares quedaron listos.</p><a class="btn" href="${sig}">Siguiente propiedad ›</a></div>`
-    : sin.length || !Q.length ? `<div class="hok gris"><b>${Q.length ? 'Además' : 'No quedan preguntas'}</b>${s.wa || s.ds ? `<p class="hs">Hay datos que ya están cargados en un lado y faltan en otro${sin.length ? ': ' + esc(sin.join(', ')) : ''}.</p><button class="btn" data-act="wrFill" data-k="${esc(o.key)}">Pasarlos a los textos</button>`
-      : `<p class="hs">${sin.length ? 'Queda por repasar: ' + esc(sin.join(', ')) + '. ' : ''}Lo ya contestado se pasa a los textos en la próxima pasada (8:43, 11:43, 14:43, 17:43 o 19:43).</p>`}<button class="btn2" data-act="wrAsk" data-k="${esc(o.key)}">Pedir un cambio</button></div>` : '';
+    : (sin.length ? caja('Falta pasarlo a los textos', `<p class="hs">Ya está cargado en un lado y falta en otro: ${esc(sin.join(', '))}.</p><button class="btn" data-act="wrFill" ${k}>Pasarlo a los textos</button>`) : '')
+    + (larga ? caja('La respuesta de WhatsApp es muy larga', `<p class="hs">No falta ningún dato: ${hLargo(o) === 1 ? 'sobra 1 letra' : `sobran ${hLargo(o)} letras`} y WhatsApp la cortaría.${pidio ? ` Ya se lo pediste a Claude: la acorta ${hProx()}.` : ''}</p>${pidio ? '' : `<button class="btn" data-act="wrCut" ${k}>Que la acorte Claude</button>`}<button class="btn2" data-act="editDT" data-k="condiciones_requisitos" data-l="Respuesta de WhatsApp">Acortarla a mano</button>`) : '')
+    + (cam.length ? caja(Q.length ? 'Ya contestado' : 'No hay nada para contestar', `${hEnCam(cam)}<p class="hs">Claude lo pasa a los textos ${hProx()}.</p>`) : '');
   return `<div id="hcab">${hCab(o, v)}</div>${Q.length ? hForm(o, Q) : ''}${resto}<div id="hprev">${hPrev(o, v)}</div>
     ${infoBox(o)}<a class="btn2" href="${sig}">Siguiente propiedad ›</a>`;
 }
@@ -1595,13 +1643,14 @@ function gapsOf(o, todo) {
 const pqOpts = (q) => [...(q.os || (Array.isArray(q.opciones) ? q.opciones : []).map((t) => ({ t: pqLabel(t), raw: t, num: PQ_NUM(t) ? '$' : '', txt: !PQ_NUM(t) && PQ_TXT(t) }))), { t: 'No sé', dim: true }];
 function pqDeco(r, o) { const te = pqTemas(r.pregunta); let p = te.length ? Math.min(...te.map((x) => x[2])) : 2; if (te.length && te.every((x) => x[0] === 'expensas') && o.op !== 'Alquiler') p = 2;
   return Object.assign(r, { pri: pqPri(o, p), tema: te.length === 1 ? te[0][0] : '' }); }
-const pqOf = (o, todo) => [...pregPend(o).map((r) => pqDeco(r, o)), ...(PUB_OK.includes(o.status) && !o.p.catalog_archived ? gapsOf(o, todo) : [])].sort((a, b) => a.pri - b.pri);
+const pqOf = (o, todo) => { const act = PUB_OK.includes(o.status) && !o.p.catalog_archived, Q = [...pregPend(o).map((r) => pqDeco(r, o)), ...(act ? gapsOf(o, todo) : [])]; if (act && todo) Q.push(...hHuerf(o, Q)); return Q.sort((a, b) => a.pri - b.pri); };
 // Todas, de la más importante a la menos: prioridad → propiedades con más interesados → primero las dudas de Claude.
 function pqPending() {
   const n = new Map(S.offers.map((o) => [o.key, clientsOf(o).length]));
-  return S.offers.flatMap(pqOf).sort((a, b) => a.pri - b.pri || qWa(b) - qWa(a) || n.get(pqKey(b)) - n.get(pqKey(a)) || !!a.gap - !!b.gap);
+  return S.offers.flatMap((o) => pqOf(o)).sort((a, b) => a.pri - b.pri || qWa(b) - qWa(a) || n.get(pqKey(b)) - n.get(pqKey(a)) || !!a.gap - !!b.gap);
 }
-const pqFind = (id) => S.preg.find((x) => x.id === id) || (String(id).startsWith('gap~') ? gapsOf(S.byKey.get(id.split('~').slice(2).join('~')) || {}).find((q) => q.id === id) : null);
+const pqFind = (id) => S.preg.find((x) => x.id === id) || (String(id).startsWith('gap~') ? pqDe(S.byKey.get(id.split('~').slice(2).join('~')), id) : null);
+const pqDe = (o, id) => o ? gapsOf(o).find((q) => q.id === id) || pqOf(o, true).find((q) => q.id === id) : null;
 // Qué tan completa está cada ficha (datos que le corresponden y ya están).
 function pqComp(o) { const l = GAPS.filter((g) => g.pr !== 3 && g.app(o)), rows = S.pregBy.get(o.key) || [], ok = l.filter((g) => !g.miss(o) || gCerrado(o, g) || rows.some((r) => r.estado !== 'pendiente' && r.respuesta !== 'No sé' && r.pregunta === gapPregunta(g, o))).length, n = l.length + wrExtras(o).length; return { ok, n, pc: Math.floor(ok / n * 100) }; }
 function pqTotal() { const l = pubOffers(), c = l.map(pqComp), s = (k) => c.reduce((a, x) => a + x[k], 0); return { pc: Math.floor(s('ok') / (s('n') || 1) * 100), full: c.filter((x) => x.pc === 100).length, n: l.length }; }
@@ -1820,7 +1869,7 @@ function fiEst(o, k, f = hFalta(o)) {
   if (k === 'ds' && !String(o.desc || '').trim()) return { n: 1, t: 'Todavía no hay texto' };
   if (k === 'wa') { if (!wrText(o)) return { n: 1, t: 'Todavía no hay texto' }; if (numCheck(o).length) return { n: f.wa.length, t: 'Revisá los números', c: 'fxf' }; }
   if (!PUB_OK.includes(o.status)) return { n: 0, t: 'Tocá para verla' };
-  const n = f[k].length; if (n) return { n, t: `Falta${n > 1 ? 'n' : ''} ${hPl(n, 'dato', 'datos')}` };
+  const n = f[k].length; if (k === 'wa' && n && f.wa.every((m) => m.k === 'largo')) return { n, t: 'Muy larga para WhatsApp', c: 'fxf' }; if (!n && f.cam[k].length) return { n: 0, t: 'Ya contestado, en camino' }; if (n) return { n, t: `Falta${n > 1 ? 'n' : ''} ${hPl(n, 'dato', 'datos')}` };
   const p = k === 'wa' ? wrPaso(o) : ''; return p === 'cambio' ? { n: 0, t: 'Cambió: actualizala en WhatsApp', c: 'fxf' } : { n: 0, ok: 1, t: p === 'cargada' ? 'Ya está en WhatsApp Business' : 'Lista para copiar' };
 }
 const fOpen = (key, id) => !!S.fOpen[key + '|' + id];
@@ -2098,7 +2147,7 @@ const wrVacio = (o, k) => { const g = wrGapF(k); return g && g.f ? gVacio(g.w ==
 const WR_KEEP = 'Se deja en consultar';
 const wrDejado = (o, preg) => wrRows(o).some((r) => r.pregunta === preg && r.estado !== 'pendiente' && /oculto a prop|no se publica|se deja en consultar|est[aá] bien as[ií]/i.test(r.respuesta || ''));
 const wrLineaQ = (l) => `La respuesta de WhatsApp dice "${cap(l)}: consultar". ¿Qué le decimos al cliente?`;
-const wrDiaQ = (o) => `La respuesta de WhatsApp dice "${String(o.d.disponible_desde || '').toLowerCase()}, día exacto a confirmar". ¿Ya se sabe?`;
+const wrDiaQ = (o) => gVacio(o.d.disponible_desde) ? '¿Qué día exacto se puede entrar?' : `La respuesta de WhatsApp dice "${String(o.d.disponible_desde || '').toLowerCase()}, día exacto a confirmar". ¿Ya se sabe?`;
 function wrAudit(o) {
   const t = wrText(o); if (t.length < 40) return { st: 'falta', l: [], note: '' };
   const l = [], add = (k, x, m) => { if (!l.some((y) => y.t === x)) l.push({ k, t: x, ...m }); }, has = (re) => re.test(t), rent = o.op === 'Alquiler', viv = isViv(o); let note = '';
@@ -2138,7 +2187,8 @@ function wrAudit(o) {
     if (!l.some((i) => wrMatch(i, r))) add('duda', te.length === 1 && te[0][0] !== 'stock' ? 'confirmar ' + ({ fecha: 'fecha de ingreso', precio: /gesti[oó]n/i.test(r.pregunta) ? 'gestión' : 'precio' }[te[0][0]] || te[0][0]) : 'confirmar un dato', { r }); }
   return { st: l.length ? 'inc' : 'ok', l, note };
 }
-const wrYaEsta = (t, resp) => { const m = /(?:USD\s?|\$)\s?([\d.]{3,})/.exec(resp || ''); return m ? t.includes(m[1]) : /^no paga/i.test(resp || '') && /expensas:\*?\s*no paga/i.test(t); };
+const wrYaEsta = (t, resp) => { const u = /^(?:(?:aprox(?:imadamente)?|unos|son)\.?\s*)?([\d.,]+)\s*(m²|m2|años|dormitorios?|baños?)\.?$/i.exec(String(resp || '').trim()); if (u) return new RegExp('(?<![\\d.,])' + u[1].replace(/[.,]/g, '\\$&') + '\\s*' + (/^m/i.test(u[2]) ? 'm[²2]' : u[2]), 'i').test(t);
+  const m = /(?:USD\s?|\$)\s?([\d.]{3,})/.exec(resp || ''); return m ? t.includes(m[1]) : /^no paga/i.test(resp || '') && /expensas:\*?\s*no paga/i.test(t); };
 const wrMiss = (o, k) => { const a = wrAudit(o); return a.st === 'falta' || a.l.some((i) => i.k === k); };
 // ¿Esta pregunta de Claude habla de esto que falta? (por tema o por las palabras del renglón)
 function wrMatch(i, r) {
@@ -2156,10 +2206,12 @@ function wrExtras(o, todo) {
   if (!PUB_OK.includes(o.status) || o.p.catalog_archived) return [];
   const rows = wrRows(o), out = [], keep = { t: WR_KEEP, keep: true };
   const cl = S.preg.filter((r) => r.created_by !== 'app' && r.property_id === o.pid && (r.estado === 'pendiente' || (r.estado === 'respondida' && r.respuesta !== 'No sé')));
-  const push = (k, pregunta, os, pr, patch, f) => { if (pqYa(rows, pregunta, todo)) return;
+  const push = (k, pregunta, os, pr, patch, f) => {
+    // Si el renglón sigue en "consultar" aunque la respuesta ya se haya aplicado ("Tengo que averiguar"), se vuelve a preguntar.
+    if (rows.some((r) => r.pregunta === pregunta && r.estado !== 'pendiente' && (hVale(r) || !todo && Date.now() - new Date(r.respondida_at || r.created_at) < 7 * 864e5))) return;
     out.push({ id: 'gap~' + k + '~' + o.key, gap: { k, f, q: () => pregunta, patch, miss: (y) => wrExtras(y, true).some((z) => z.pregunta === pregunta) }, also: [], property_id: o.pid, operation: o.op, pregunta, os, pri: pqPri(o, pr), use: 'Para WhatsApp' }); };
   wrAudit(o).l.forEach((i) => {
-    if (i.k === 'num') { if (S.preg.some((r) => r.created_by !== 'app' && r.estado !== 'aplicada' && wrMatch(i, r))) return;
+    if (i.k === 'num') { if (S.preg.some((r) => r.created_by !== 'app' && (r.estado === 'pendiente' || hVale(r)) && wrMatch(i, r))) return;
       push('num-' + i.w.k, i.w.q, [{ t: 'Corregir a ' + fmtARS(i.w.n[1]), v: 'ok' }, { t: `${fmtARS(i.w.n[0])} está bien así` }], 1, (y) => { const w = numCheck(y).find((z) => z.q === i.w.q), L = wrText(y).split('\n'), j = w ? L.findIndex((x) => x === w.line) : -1; if (j < 0) return null; L[j] = L[j].replace(pqMiles(w.n[0]), pqMiles(w.n[1])); return L.join('\n'); }); return; }
     if (cl.some((r) => wrMatch(i, r))) return;
     if (i.k === 'dia') { const m = String(o.d.disponible_desde || '').toLowerCase(); if (!/^[a-z]+ \d{4}$/.test(m)) return;
@@ -2172,7 +2224,7 @@ function wrExtras(o, todo) {
 }
 // Cada cosa que falta, con lo que la resuelve: una pregunta, un dato que ya está en la ficha, o una respuesta en camino.
 function wrFalta(o) {
-  const a = wrAudit(o), qs = pqOf(o), rows = wrRows(o);
+  const a = wrAudit(o), qs = pqOf(o, true), rows = wrRows(o);
   if (a.st === 'falta') return qs.filter(qWa).map((q) => ({ k: q.id, t: '', q, est: 'preg' }));
   return a.l.map((i) => {
     const cl = i.r || S.preg.find((r) => r.created_by !== 'app' && r.estado !== 'aplicada' && (r.property_id === o.pid || i.k === 'num') && wrMatch(i, r));
@@ -2181,7 +2233,7 @@ function wrFalta(o) {
     const id = i.k === 'num' ? 'num-' + i.w.k : i.k === 'linea' ? 'linea-' + normTxt(i.t).replace(/[^a-z0-9]+/g, '-') : i.k, q = qs.find((x) => x.gap && x.gap.k === id);
     if (q) return { ...i, est: 'preg', q };
     const preg = i.k === 'num' ? i.w.q : i.k === 'linea' ? wrLineaQ(i.t) : i.k === 'dia' ? wrDiaQ(o) : g ? g.q(o) : '', r = rows.find((x) => x.pregunta === preg && x.estado !== 'pendiente');
-    return { ...i, est: r ? (r.respuesta === 'No sé' ? 'nose' : 'resp') : 'man' };
+    return { ...i, est: r ? (r.respuesta === 'No sé' ? 'nose' : hVale(r) ? 'resp' : 'man') : 'man' };
   });
 }
 /* Pasa un dato al texto sin tocar el resto. Solo casos claros (completa un "consultar" o agrega el renglón que falta); si no, devuelve null y lo redacta Claude. */
@@ -2343,6 +2395,7 @@ function wrNext(o, paso) {
   const L = wrList(), i = L.indexOf(S.byKey.get(o.key)), x = [...L.slice(i + 1), ...L.slice(0, Math.max(i, 0))].find((y) => wrPaso(y) === paso);
   location.hash = x ? wrHref(x) : '#rapidas';
 }
+const WR_CUT = `Respuesta rápida: acortala para que entre en los ${pqMiles(1000)} caracteres de WhatsApp, sin sacar ningún dato importante.`;
 async function wrAct(act, key) {
   const o = S.byKey.get(key);
   if (act === 'wrDel') { const [pid, op] = key.split('|'); await run(async () => { const { error } = await sb.from('crm_respuestas_rapidas').update({ cargada_at: null, cargada_texto: null, updated_at: new Date().toISOString() }).eq('property_id', pid).eq('operation', op); if (error) throw error; }, 'Listo'); return; }
@@ -2354,6 +2407,7 @@ async function wrAct(act, key) {
   if (act === 'wrOk') { if (await wrSave(o, { revisada_at: now, revisada_por: viewer(), revisada_texto: t }, 'Lista para copiar')) wrNext(o, 'revisar'); return; }
   if (act === 'wrDone') { const p = wrPaso(o); if (await wrSave(o, { revisada_at: now, revisada_por: viewer(), revisada_texto: t, cargada_at: now, cargada_por: viewer(), cargada_texto: t }, 'Anotada como cargada')) wrNext(o, p); return; }
   if (act === 'wrEdit') return openEdit({ title: 'Respuesta de WhatsApp', value: t.length >= 40 ? t : qrText(o), multi: true, hint: t.length >= 40 ? 'Lo que va entre *asteriscos* sale en negrita en WhatsApp.' : 'Armada con lo que ya está cargado en la ficha. Revisala y tocá Guardar.', onSave: (v) => run(() => saveDetail(o, { condiciones_requisitos: v })) });
+  if (act === 'wrCut') { if (!viewer()) return askViewer(() => wrAct(act, key)); if (infoPend(o).some((x) => x.texto === WR_CUT)) return; return run(async () => { const { error } = await sb.from('crm_info_nueva').insert({ property_id: o.pid, operation: o.op, texto: WR_CUT, autor: viewer(), created_by: S.user?.email || '' }); if (error) throw error; }, 'Pedido anotado'); }
   if (act === 'wrAsk') return openEdit({ title: '¿Qué le cambiamos?', multi: true, placeholder: 'Escribí o dictá, por ejemplo: sacá lo del gas y poné que acepta mascotas.', hint: 'Claude lo aplica en la próxima pasada (8:43, 11:43, 14:43, 17:43 o 19:43).', onSave: (v) => run(async () => { const { error } = await sb.from('crm_info_nueva').insert({ property_id: o.pid, operation: o.op, texto: 'Respuesta rápida: ' + v, autor: viewer(), created_by: S.user?.email || '' }); if (error) throw error; }, 'Anotado') });
   if (act === 'wrAt') return openEdit({ title: 'Atajo en WhatsApp', value: wrAtajo(o), hint: 'Hasta 25 caracteres, sin espacios. Es lo que escribís en el chat para que aparezca la respuesta.', onSave: (v) => { const x = '/' + normTxt(v).replace(/[^a-z0-9]/g, '').slice(0, 24); if (x.length < 2) { toast('Escribí un atajo.', true); return false; } if (pubOffers().some((y) => y !== o && wrAtajo(y) === x)) { toast('Ese atajo ya lo usa otra propiedad.', true); return false; } return wrSave(o, { atajo: x }, 'Atajo guardado'); } });
 }
@@ -3558,7 +3612,7 @@ document.addEventListener('click', async (e) => {
     case 'goPreg': location.hash = '#preguntas'; break;
     case 'wrQ': S.wrF.q = S.wrF.q === b.dataset.v ? null : b.dataset.v; render(); break;
     case 'wrP': S.wrF.p = S.wrF.p === b.dataset.v ? null : b.dataset.v; render(); break;
-    case 'wrCopy': case 'wrCopyAt': case 'wrOk': case 'wrDone': case 'wrDel': case 'wrFill': case 'wrEdit': case 'wrAsk': case 'wrAt': wrAct(act, b.dataset.k); break;
+    case 'wrCopy': case 'wrCopyAt': case 'wrOk': case 'wrDone': case 'wrDel': case 'wrFill': case 'wrCut': case 'wrEdit': case 'wrAsk': case 'wrAt': wrAct(act, b.dataset.k); break;
     case 'pqTab': S.pqF.tab = b.dataset.v; render(); window.scrollTo(0, 0); break;
     case 'pqModo': S.pqF.modo = b.dataset.v; render(); window.scrollTo(0, 0); break;
     case 'pqSec': { const p = b.dataset.v; S.pqF.sec[p] = b.getAttribute('aria-expanded') !== 'true'; const y = window.scrollY; render(); window.scrollTo(0, y); break; }
