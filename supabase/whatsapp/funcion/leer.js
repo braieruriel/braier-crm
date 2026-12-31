@@ -16,7 +16,8 @@ function item(m, direccion, telefono, nombre, historial) {
     const x = m[m.type] || {};
     return { accion: m.type === 'edit' ? 'editar' : 'borrar', original: x.original_message_id || '', texto: m.type === 'edit' ? textoDe(x.message) : '' };
   }
-  return { id: m.id, telefono: dig(telefono), nombre: nombre || '', direccion, tipo: m.type || 'text', texto: textoDe(m), fecha: Number(m.timestamp), historial: !!historial };
+  const au = m.type === 'audio' || m.type === 'voice' ? m[m.type]?.link : '';
+  return { ...(au ? { audio: au } : {}), id: m.id, telefono: dig(telefono), nombre: nombre || '', direccion, tipo: m.type || 'text', texto: textoDe(m), fecha: Number(m.timestamp), historial: !!historial };
 }
 /* YCloud (el puente elegido): un aviso por mensaje. Lo que llega viene en whatsappInboundMessage y lo que se manda desde la app en whatsappMessage.
    Con la app conectada, un mensaje nuevo también puede venir como "history": es viejo solo si trae phase/progress o si se mandó hace más de un día. */
