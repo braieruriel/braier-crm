@@ -5,7 +5,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL = 'https://mgoffihhtcnksdhsqpyp.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nb2ZmaWhodGNua3NkaHNxcHlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDA1MDcsImV4cCI6MjEwODExNjUwN30.3nejA0n3tkkbdwTpFSGwRKf5aKXG0Eb2ze22v3rHCS4';
 const WEB = 'https://braierpropiedades.com';
-const VERSION = '1.77.0';
+const VERSION = '1.78.0';
 
 // Cada pedido a la base lleva quién usa este dispositivo (Uriel o Bernardo). Así Cambios sabe quién hizo cada cambio y los avisos le llegan al otro.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -746,7 +746,7 @@ function hPrev(o, { y, f, Q, its, enc }) {
     <div class="hseg hpie">${Object.keys(HT).map((x) => { const m = f[x].length, ya = hLista(y, f, x), nu = nw && nw.ya && nw[x].length; return `<button class="${t === x ? 'on' : ''} ${ya ? 'ok' : 'n-' + hPz(y, f, x)} ${nu ? 'nu' : ''}" aria-pressed="${t === x}" data-act="hTx" data-v="${x}">${HT[x]}<small>${ya ? '✓ lista' : m ? (m === 1 ? 'falta 1' : 'faltan ' + m) : 'sin armar'}</small></button>`; }).join('')}</div>
     <div class="hpap ${li ? 'ok' : ''}">${t === 'wa' && f.sinWa ? '<p class="hvac">Borrador con lo que ya está cargado. Todavía no está guardado.</p>' : ''}${hVista(y, t, f, Q)}</div>
     ${enc.length ? `<p class="hs">Lo que escribiste de ${esc(enc.join(', '))} lo pasa Claude a los textos en la próxima pasada.</p>` : ''}
-    ${t === 'wa' && txt ? `<p class="hs" style="text-align:right">${wrLen(txt)} de 1.024 caracteres${its.length ? '' : paso === 'cargada' ? ' · <span class="ve">ya está en WhatsApp Business</span>' : paso === 'cambio' ? ' · <span class="am">cambió: actualizala en WhatsApp</span>' : ''}</p>` : ''}
+    ${t === 'wa' && txt ? `<p class="hs" style="text-align:right">${wrLen(txt)} de 1.000 caracteres${its.length ? '' : paso === 'cargada' ? ' · <span class="ve">ya está en WhatsApp Business</span>' : paso === 'cambio' ? ' · <span class="am">cambió: actualizala en WhatsApp</span>' : ''}</p>` : ''}
     ${its.length ? '' : `<div class="hbt">${t === 'fi' ? `<button class="btn ${li ? 'wa' : ''}" data-act="share">Compartir ficha</button><a class="btn2" href="#ficha/${encodeURIComponent(o.key)}">Abrir la ficha</a>`
       : t === 'we' ? (o.p.published ? `<a class="btn ${li ? 'wa' : ''}" href="${esc(webLink(o))}" target="_blank" rel="noopener">Ver en la web</a>` : `<a class="btn2" href="#ficha/${encodeURIComponent(o.key)}/pub">Está oculta en la web. Abrir la ficha</a>`)
       : `${txt ? `<button class="${li ? 'btn wa' : 'btn2'}" data-act="copyTxt" data-k="${t === 'ds' ? 'description' : 'condiciones_requisitos'}">${ICON.copy}${li ? 'Copiar' : 'Copiar así'}</button>` : ''}${t === 'ds' ? '<button class="btn2" data-act="editWeb" data-k="description" data-l="Descripción comercial">Editar a mano</button>' : txt ? '<button class="btn2" data-act="editDT" data-k="condiciones_requisitos" data-l="Respuesta de WhatsApp">Editar a mano</button>' : '<button class="btn2" data-act="condTpl">Revisar y guardar el borrador</button>'}`}</div>
@@ -758,7 +758,7 @@ function hProp(o) {
   hNuevo(o);
   const v = hVer(o), e = hEst(o), { f, Q } = e, { otra } = hOrden(o);
   // Lo que falta y no tiene pregunta: ya está contestado y espera la próxima pasada, o hay que pedirlo.
-  const sin = [...new Set([...f.wa, ...f.ds, ...f.fi].filter((m) => !hPreg(m, Q)).map((m) => m.k === 'largo' ? 'la respuesta de WhatsApp pasa los 1.024 caracteres' : m.n))], s = e.ok ? {} : txSync(o), sig = hIr(otra(1));
+  const sin = [...new Set([...f.wa, ...f.ds, ...f.fi].filter((m) => !hPreg(m, Q)).map((m) => m.k === 'largo' ? 'la respuesta de WhatsApp pasa los 1.000 caracteres' : m.n))], s = e.ok ? {} : txSync(o), sig = hIr(otra(1));
   const resto = e.ok ? `<div class="hok"><b class="ve">Todo completo</b><p class="hs">Los cuatro lugares quedaron listos.</p><a class="btn" href="${sig}">Siguiente propiedad ›</a></div>`
     : sin.length || !Q.length ? `<div class="hok gris"><b>${Q.length ? 'Además' : 'No quedan preguntas'}</b>${s.wa || s.ds ? `<p class="hs">Hay datos que ya están cargados en un lado y faltan en otro${sin.length ? ': ' + esc(sin.join(', ')) : ''}.</p><button class="btn" data-act="wrFill" data-k="${esc(o.key)}">Pasarlos a los textos</button>`
       : `<p class="hs">${sin.length ? 'Queda por repasar: ' + esc(sin.join(', ')) + '. ' : ''}Lo ya contestado se pasa a los textos en la próxima pasada (8:43, 11:43, 14:43, 17:43 o 19:43).</p>`}<button class="btn2" data-act="wrAsk" data-k="${esc(o.key)}">Pedir un cambio</button></div>` : '';
@@ -1994,7 +1994,7 @@ function shareText(o) {
 /* ---------- Respuesta rápida de WhatsApp Business ---------- */
 // Arma, con lo que ya está cargado en la Ficha, el texto para pegar como "respuesta rápida" (título y fecha arriba, datos, precios, requisitos).
 // No inventa nada: lo que no está cargado no aparece. Si no entra en el límite de WhatsApp, lo va achicando por pasos. Se puede editar antes de copiar.
-const QR_MAX = 1024;
+const QR_MAX = 1000; // tope real de WhatsApp Business en iPhone, visto por Uriel el 30/12/2026 (cada emoji cuenta como 1)
 const qrLead = (s) => String(s).replace(/^[^\p{L}\p{N}$]+/u, '').trim();
 function qrSections(text) {
   const secs = []; let cur = null;
@@ -2078,7 +2078,7 @@ function qrBuild(o, lvl) {
 }
 function qrText(o) {
   let t = '';
-  for (let lvl = 0; lvl <= 4; lvl++) { t = qrBuild(o, lvl); if (t.length <= QR_MAX) break; }
+  for (let lvl = 0; lvl <= 4; lvl++) { t = qrBuild(o, lvl); if (wrLen(t) <= QR_MAX) break; }
   return t;
 }
 /* ---------- Respuestas rápidas de WhatsApp Business: control de qué texto está completo, revisado y cargado en el celular ----------
@@ -2088,7 +2088,7 @@ const WR_MAX = 50; // tope de respuestas rápidas de WhatsApp Business
 const WR_Q = { falta: { n: 'Falta', c: 'r', e: '🔴' }, inc: { n: 'Incompleta', c: 'y', e: '🟡' }, ok: { n: 'Completa', c: 'v', e: '🟢' } };
 const WR_P = { falta: { n: 'Sin texto' }, revisar: { n: 'Por revisar' }, lista: { n: 'Lista para copiar' }, cargada: { n: 'En WhatsApp' }, cambio: { n: 'Cambió: actualizar en WhatsApp' } };
 const wrText = (o) => String(o.d.condiciones_requisitos || '').trim();
-const wrLen = (t) => [...String(t)].reduce((a, c) => a + (c.codePointAt(0) > 0xFFFF ? 2 : 1), 0);
+const wrLen = (t) => [...String(t)].length;
 const wrRow = (o) => S.wr.get(o.key) || {};
 // Qué le falta al texto para que un cliente no tenga que volver a preguntar. Cada cosa lleva su clave (k): con eso se busca o se arma la pregunta.
 const WR_K = [[/requisit|garant/i, 'requisitos'], [/contrato/i, 'contrato'], [/ajuste|actualizaci/i, 'ajuste'], [/para ingresar|gastos de ingreso/i, 'ingreso'], [/escritura/i, 'escritura'], [/^expensas/i, 'expensas'], [/forma de pago/i, 'pago'], [/^servicios/i, 'serv']];
